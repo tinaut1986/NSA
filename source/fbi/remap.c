@@ -21,6 +21,9 @@
 #define REMAP_OFF_PATH REMAP_DIR "/off.ips"
 #define REMAP_IR_PATH "sdmc:/luma/sysmodules/0004013000003302.ips"
 #define REMAP_IR_OFF_PATH REMAP_DIR "/off_ir.ips"
+// Written when a save puts hooks on the SD card that the console may not be running yet (no NSA patch there before, or
+// one of an older NSA): until the next start, games' own files are read by the old hooks, or by none.
+#define REMAP_HOOKS_NEW_PATH REMAP_DIR "/hooks-new"
 #define REMAP_SYSMODULES_DIR "sdmc:/luma/sysmodules"
 #define REMAP_FILE_MAX 4096
 
@@ -310,6 +313,20 @@ Result remap_save(const remap_config* config, const char** why) {
         return R_APP_SKIPPED;
     }
 
+    // Whether the hooks there already are this NSA's (then the console runs them, or the same ones from the next start).
+    remap_config before;
+    bool hooksSame = true;
+    if(!remap_read_patch(REMAP_IPS_PATH, &before, &hooksSame)) {
+        hooksSame = false;
+    }
+
+    if(irWhy == NULL) {
+        bool irSame = true;
+        if(!remap_read_ir_patch(REMAP_IR_PATH, &before, &irSame) || !irSame) {
+            hooksSame = false;
+        }
+    }
+
     u8 patch[REMAP_IPS_MAX];
     size_t size = remap_ips_build(config, remap_hook_code, REMAP_HOOK_SIZE, REMAP_HID_COMMAND_ENTRY, patch, sizeof(patch));
     if(size == 0) {
@@ -334,6 +351,16 @@ Result remap_save(const remap_config* config, const char** why) {
         }
 
         remove(REMAP_IR_OFF_PATH);
+    }
+
+    if(!hooksSame) {
+        mkdir("sdmc:" APP_DATA_DIR, 0777);
+        mkdir(REMAP_DIR, 0777);
+        FILE* mark = fopen(REMAP_HOOKS_NEW_PATH, "wb");
+        if(mark != NULL) {
+            fputc('1', mark);
+            fclose(mark);
+        }
     }
 
     remap_games_upgrade();
@@ -380,6 +407,10 @@ static bool remap_newer_than_start(const char* path) {
 
 bool remap_restart_pending() {
     return remap_exists(REMAP_IPS_PATH) && (remap_newer_than_start(REMAP_IPS_PATH) || remap_newer_than_start(REMAP_IR_PATH));
+}
+
+bool remap_hooks_pending() {
+    return remap_exists(REMAP_IPS_PATH) && remap_newer_than_start(REMAP_HOOKS_NEW_PATH);
 }
 
 // ---- a game's own remapping ----

@@ -2148,6 +2148,7 @@ const i18n_entry i18n_ja[] = {
         {"The remapping of every title that has none of its own, HOME Menu too. It changes when the console restarts. A game with a remapping of its own uses only that one.", "自分の割り当てがないすべてのタイトルの割り当てです。HOMEメニューも含みます。本体の再起動で変わります。自分の割り当てがあるゲームはそれだけを使います。"},
         {"Title %016llX is not on the console. Its remapping stays in /nsa/remap until you delete it.", "タイトル %016llX は本体にありません。割り当ては削除するまで /nsa/remap に残ります。"},
         {"Choose a game installed on the console: its remapping is used instead of the global one, from the next time it starts. No restart needed.", "本体にインストールされたゲームを選んでください。次に起動したときから、共通の割り当ての代わりにそのゲームの割り当てが使われます。再起動は不要です。"},
+        {"Saved. NSA's patch changed since the console started: this game's remapping works once the console restarts.", "保存しました。本体の起動後にNSAのパッチが変わったため、このゲームの割り当ては本体を再起動すると有効になります。"},
         {"NSA's remapping is on. Choose every game's remapping, or add a game, below: it applies when the console starts again.", "NSAの割り当てがオンです。下ですべてのゲームの割り当てを選ぶか、ゲームを追加してください：本体を次に起動したときに反映されます。"},
         {"Rehid is uninstalled and NSA's remapping has its remappings. Both change when the console starts again.\n\nRestart it now?", "Rehidをアンインストールし、NSAの割り当てにRehidの割り当てを移しました。どちらも本体を次に起動したときに変わります。\n\n今すぐ再起動しますか？"},
         {"Brings Rehid's remappings, then uninstalls Rehid", "Rehidの割り当てを移してから、Rehidをアンインストールします"},

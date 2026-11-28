@@ -29,6 +29,7 @@
 #define REMAP_DEADZONE_MAX 155
 #define REMAP_STICK_RANGE 156   // a Circle Pad position: -156..156 on each axis
 #define REMAP_TURBO_MAX 30      // presses per second
+#define REMAP_TURBO_SELF 10     // a button made the turbo of itself (the same buttons pressed and got) starts at this
 
 // The buttons' bits (the same as libctru's KEY_*). HID's:
 #define REMAP_KEY_A 0x00000001u

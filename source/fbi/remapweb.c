@@ -231,7 +231,8 @@ json_t* remap_web(const char* command, const char* query, const char* body, char
         }
 
         remapview_changed_elsewhere();
-        return json_pack("{s:b}", "restart", titleId == 0 && remap_restart_pending());
+        // A game's own one waits for a restart only when the hooks themselves are new since the console started.
+        return json_pack("{s:b}", "restart", titleId == 0 ? remap_restart_pending() : remap_hooks_pending());
     }
 
     if(strcmp(command, "delete") == 0) {

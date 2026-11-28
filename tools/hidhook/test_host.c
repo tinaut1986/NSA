@@ -209,6 +209,19 @@ int main(void) {
     f = sample(KA, 0, 0, 0, 0, 0);
     CHECK(f.cur == KB);   // pressed again: given at once
 
+    // Turbo of a button on itself: B -> B, B comes and goes while held (the real B hidden when off).
+    c->rules[0] = (rule) {KB, KB};
+    f = sample(0, 0, 0, 0, 0, 0);
+    f = sample(KB, 0, 0, 0, 0, 0);
+    CHECK(f.cur == KB);
+    int offs = 0, ons = 0;
+    for(int i = 0; i < 60; i++) {
+        f = sample(KB, 0, 0, 0, 0, 0);
+        offs += f.cur == 0;
+        ons += f.cur == KB;
+    }
+    CHECK(offs >= 10 && ons >= 10 && offs + ons == 60);
+
     printf(fails ? "%d FAILED\n" : "all OK\n", fails);
     return fails != 0;
 }

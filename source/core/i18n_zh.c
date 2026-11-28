@@ -2117,6 +2117,7 @@ const i18n_entry i18n_zh[] = {
         {"The remapping of every title that has none of its own, HOME Menu too. It changes when the console restarts. A game with a remapping of its own uses only that one.", "所有没有自己映射的软件使用的映射，HOME 菜单也一样。主机重启后生效。有自己映射的游戏只使用它自己的。"},
         {"Title %016llX is not on the console. Its remapping stays in /nsa/remap until you delete it.", "软件 %016llX 不在主机上。它的映射会留在 /nsa/remap 中，直到你删除。"},
         {"Choose a game installed on the console: its remapping is used instead of the global one, from the next time it starts. No restart needed.", "选择主机上已安装的游戏：从它下次启动起，会使用它的映射而不是全局映射。无需重启。"},
+        {"Saved. NSA's patch changed since the console started: this game's remapping works once the console restarts.", "已保存。主机启动后NSA的补丁已更改：此游戏的按键映射将在主机重启后生效。"},
         {"NSA's remapping is on. Choose every game's remapping, or add a game, below: it applies when the console starts again.", "NSA 的映射已开启。在下面选择“所有游戏”的映射，或添加游戏：主机再次启动时生效。"},
         {"Rehid is uninstalled and NSA's remapping has its remappings. Both change when the console starts again.\n\nRestart it now?", "Rehid 已卸载，NSA 的映射已获得它的映射。两者都会在主机再次启动时更改。\n\n立即重启吗？"},
         {"Brings Rehid's remappings, then uninstalls Rehid", "导入 Rehid 的映射，然后卸载 Rehid"},

@@ -2118,6 +2118,7 @@ const i18n_entry i18n_tw[] = {
         {"The remapping of every title that has none of its own, HOME Menu too. It changes when the console restarts. A game with a remapping of its own uses only that one.", "所有沒有自己對應的軟體使用的對應，HOME 選單也一樣。主機重新啟動時生效。有自己對應的遊戲只使用它自己的。"},
         {"Title %016llX is not on the console. Its remapping stays in /nsa/remap until you delete it.", "軟體 %016llX 不在主機上。它的對應會留在 /nsa/remap 中，直到你刪除。"},
         {"Choose a game installed on the console: its remapping is used instead of the global one, from the next time it starts. No restart needed.", "選擇主機上已安裝的遊戲：從它下次啟動起，會使用它的對應，而不是全域對應。不需要重新啟動。"},
+        {"Saved. NSA's patch changed since the console started: this game's remapping works once the console restarts.", "已儲存。主機啟動後NSA的修補已變更：此遊戲的按鍵對應將在主機重新啟動後生效。"},
         {"NSA's remapping is on. Choose every game's remapping, or add a game, below: it applies when the console starts again.", "NSA 的對應已開啟。在下方選擇所有遊戲的對應，或新增遊戲：主機下次啟動時生效。"},
         {"Rehid is uninstalled and NSA's remapping has its remappings. Both change when the console starts again.\n\nRestart it now?", "Rehid 已解除安裝，NSA 的對應已取得它的各項對應。兩者都在主機下次啟動時生效。\n\n要立即重新啟動？"},
         {"Brings Rehid's remappings, then uninstalls Rehid", "移入 Rehid 的各項對應，然後解除安裝 Rehid"},

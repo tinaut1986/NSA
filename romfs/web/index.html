@@ -2369,8 +2369,8 @@ function rmDraw(){
     h('div', {class:'rmacts'}, addBtn(T.r_addbutton, c.keys.length>=L.keys, async () => {
       const press = await pickKeys(T.r_press, RK_ALL); if(press==null) return;
       const get = await pickKeys(T.r_get, RK_ALL, {none:true}); if(get==null) return;
-      if(get===press){ toast(T.r_same, 'err'); return; }
-      c.keys.push({press, get, turbo:0}); rmChanged(); })));
+      // The same buttons: their own turbo (10 a second to start with; the row changes it).
+      c.keys.push({press, get, turbo:get===press ? 10 : 0}); rmChanged(); })));
 
   const screenCard = h('div', {class:'card'}, h('h3', {}, ic('device-mobile', 16), T.r_touch), h('p', {class:'note', text:T.r_touchsub}),
     rmTouchCanvas(),

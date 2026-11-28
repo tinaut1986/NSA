@@ -510,6 +510,11 @@ static void ed_save(ed_data* ed) {
         remapview_global_changed = true;
     } else {
         ed->fileExists = true;
+        if(remap_hooks_pending()) {
+            // The hooks the console runs are not the ones on the SD card yet: leaving offers to restart.
+            remapview_global_changed = true;
+            prompt_display_notify(_("Button remapping"), _("Saved. NSA's patch changed since the console started: this game's remapping works once the console restarts."), COLOR_TEXT, NULL, NULL, NULL);
+        }
     }
 
     remapview_dirty = true;
@@ -728,16 +733,14 @@ static void ed_key_got(void* data, u32 keys) {
         return;
     }
 
-    if(keys == ed->pendingKeys) {
-        prompt_display_notify(_("Button remapping"), _("The game would get the same buttons that are pressed: nothing to change."), COLOR_TEXT, NULL, NULL, NULL);
-        return;
-    }
-
+    // The same buttons pressed and got only make sense as their own turbo: it starts on (its speed is changed on the row).
     remap_config* c = &ed->config;
+    bool self = keys == ed->pendingKeys;
     if(ed->actionKind == ED_KEY && ed->actionIndex < c->keyCount) {
-        c->keys[ed->actionIndex] = (remap_key) {ed->pendingKeys, keys, c->keys[ed->actionIndex].turbo};   // its turbo stays
+        u8 turbo = c->keys[ed->actionIndex].turbo;   // its turbo stays
+        c->keys[ed->actionIndex] = (remap_key) {ed->pendingKeys, keys, self && turbo == 0 ? REMAP_TURBO_SELF : turbo};
     } else if(c->keyCount < REMAP_KEYS_MAX) {
-        c->keys[c->keyCount++] = (remap_key) {ed->pendingKeys, keys, 0};
+        c->keys[c->keyCount++] = (remap_key) {ed->pendingKeys, keys, self ? REMAP_TURBO_SELF : 0};
     }
 
     ed_save(ed);

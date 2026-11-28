@@ -43,6 +43,9 @@ Result remap_save(const remap_config* config, const char** why);
 bool remap_turn_off();
 // The patch was written after the console started: it is not in use yet.
 bool remap_restart_pending();
+// The hooks themselves are new since the console started (NSA's patch put there, or one of an older NSA replaced): a
+// game's own remapping waits for the next start too. Only the table changing leaves games working at once.
+bool remap_hooks_pending();
 
 // ---- a game's own remapping ----
 //

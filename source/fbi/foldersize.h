@@ -13,5 +13,8 @@ void foldersize_open_sd();
 bool foldersize_cached(u32 archiveId, const char* path, u64* bytes, u32* files, u32* folders);
 // Forgets every size: something changed files.
 void foldersize_forget_all();
+// Counts `path` ("/dir/", with its slash) here and now, through the same cache (any thread): false when something in it
+// could not be read (the totals are what could).
+bool foldersize_count_now(FS_Archive archive, u32 archiveId, const char* path, u64* bytes, u32* files, u32* folders);
 // Changes each time the sizes are forgotten.
 u32 foldersize_version();

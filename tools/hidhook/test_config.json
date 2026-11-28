@@ -1,0 +1,52 @@
+{
+  "deadzone": 40,
+  "keys": [
+    {
+      "press": "A",
+      "get": "B"
+    },
+    {
+      "press": "B",
+      "get": "A"
+    },
+    {
+      "press": "X+Y",
+      "get": "R"
+    },
+    {
+      "press": "L",
+      "get": "A",
+      "turbo": 10
+    }
+  ],
+  "touch_to_key": [
+    {
+      "box": [
+        0,
+        0,
+        50,
+        50
+      ],
+      "key": "START"
+    }
+  ],
+  "key_to_touch": [
+    {
+      "key": "SELECT",
+      "at": [
+        160,
+        120
+      ]
+    }
+  ],
+  "stick": "swap",
+  "key_to_stick": [
+    {
+      "key": "R",
+      "at": [
+        -78,
+        0
+      ]
+    }
+  ]
+}

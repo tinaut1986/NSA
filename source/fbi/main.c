@@ -30,6 +30,7 @@
 #include "linkserver.h"
 #include "udslink.h"
 #include "selftest.h"
+#include "remap.h"
 #include "relaunch.h"
 #include "settings.h"
 #include "update.h"
@@ -362,6 +363,9 @@ int main(int argc, const char* argv[]) {
 
     settings_load();
     settings_apply();
+    // A remapping changes the buttons NSA reads too: its own screens take them as pressed.
+    remap_mode remapMode = remap_get_mode();
+    input_use_physical(remapMode == REMAP_MODE_NSA || remapMode == REMAP_MODE_REHID);
     ui_set_status(ftpserver_corner, main_notice, main_activity);
     ui_set_status_tap(main_toast_tap);
 

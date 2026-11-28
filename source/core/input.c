@@ -23,11 +23,52 @@ static volatile u16 inject_x_to = 0;
 static volatile u32 inject_total = 0;   // A drag: how many frames it lasts.
 static u32 injected_last = 0;
 
+// libctru's mapping of HID's shared memory. A remapping (NSA's patch of HID, Rehid) changes only the entries libctru
+// reads: the headers keep the hardware's state. Pad header: the buttons as read (0x1C), the Circle Pad's raw position
+// (0x20); touch header (at 0xA8): the raw touch, its "pressed" byte at 0xC4.
+extern vu32* hidSharedMem;
+
+#define PHYSICAL_BUTTONS 0x00000FFFu   // A to Y: the Circle Pad's bits are left as HID gives them
+
+// ZL, ZR and the C-Stick (ir:rst): NSA's IR hook leaves them as pressed in ir:rst's shared memory, past its ring, with a
+// mark (tools/hidhook/irhook.c).
+extern vu32* irrstSharedMem;
+#define PHYSICAL_IR_KEYS 0x0F00C000u
+#define PHYSICAL_IR_OFFSET 0x100
+#define PHYSICAL_IR_MAGIC 0x53594850u   // "PHYS"
+
+static bool physical = false;
+
+void input_use_physical(bool on) {
+    physical = on;
+}
+
+static void input_physical(u32* held, touchPosition* pos) {
+    // Emulators fill only the entries: no raw Circle Pad position at all (the hardware's centre is far from 0).
+    if(hidSharedMem == NULL || hidSharedMem[8] == 0) {
+        return;
+    }
+
+    *held = (*held & ~PHYSICAL_BUTTONS) | (hidSharedMem[7] & PHYSICAL_BUTTONS);
+    if(irrstSharedMem != NULL && irrstSharedMem[PHYSICAL_IR_OFFSET / 4 + 1] == PHYSICAL_IR_MAGIC) {
+        *held = (*held & ~PHYSICAL_IR_KEYS) | (irrstSharedMem[PHYSICAL_IR_OFFSET / 4] & PHYSICAL_IR_KEYS);
+    }
+
+    if((hidSharedMem[49] & 0xFF) == 0) {
+        *held &= ~KEY_TOUCH;
+        pos->px = 0;
+        pos->py = 0;
+    }
+}
+
 void input_scan() {
     hidScanInput();
 
     u32 held = hidKeysHeld();
     hidTouchRead(&touch);
+    if(physical) {
+        input_physical(&held, &touch);
+    }
 
     u32 injected = 0;
     if(inject_frames > 0) {

@@ -336,26 +336,30 @@ What `release` holds, in the order it was built:
   aside), a drag with no room, hiding by dragging to the tray, a tap bringing one back, the save and a 0.16 layout
   converted, Spanish, the bubble in Cards and Pixel, `menu_layout` saved and read back after a restart. Not tried: a
   console, HOME's theme, the guide chapter, the shake (not seen in a still).
-- [ ] Button remapping with Rehid (2026-11-22, `feat/rehid`; the owner asked for a GUI for hax0kartik/rehid inside NSA).
-  Utilities -> Button remapping (`rehid.c`: module, files, limits; `rehidview.c`: screens), and "Button remapping" in a
-  game's sheet in Titles once Rehid is on the SD card. Rehid is a HID module Luma3DS loads (`/luma/sysmodules/
-  0004013000001D02.cxi`, needs "Enable loading external FIRMs and modules"); its repo has **no licence**, so NSA never
-  carries it: it downloads the latest release's module from GitHub, checks the SHA-256 GitHub gives, keeps the one it
-  replaces in `sdmc:/nsa/rehid/previous.cxi` ("Go back to the previous version"). Off/on renames the module and its IR
-  patch to rehidhelper's names (`rehid.cxi`, `rehid_ir.ips`). Remappings: `/rehid/rehid.json` (global, HOME Menu too) and
-  `/rehid/<TID>/rehid.json` (a game's file replaces the global one whole). The editor writes every change at once, read back
-  first, keeping Rehid's limits it does not check itself: **10 entries per list** (an 11th overflows Rehid's arrays),
-  key/touch/cpad entries with exactly two fields, whole-number coordinates; a game's file that is not JSON stops that game
-  with an error screen, so NSA offers to delete one. NSA's own title keeps a `{}` file, so NSA always has the console's
-  buttons. Buttons are taken by pressing them (a screen takes every key down until all are let go; Cancel is a tap). If the
-  buttons stop working: hold POWER, start holding SELECT, untick the Luma option (in the screen's help), or
-  `SITE REHID OFF` over FTP. Claude, Azahar: the list, global and game editors (keys, turbo, touch point, touch zone with
-  `/api/input/drag?x2=`, Circle Pad, Circle Pad as D-Pad, HOME combo), a file of 13 entries (10 kept, "4 entries... go"),
-  a damaged file (deleted from the question), off/on renames, Luma's option written in config.ini, the game picker.
-  Azahar answers any HID command with success, so there the state always reads "Running". 2026-11-25, the owner on the
-  New 3DS XL: Rehid v5.0 installed from NSA (download and checksum) and remappings work in games. The guide has a chapter
-  for it (0.17, "Button remapping") and two new Utilities steps, not tried on a console yet. Not tried: `SITE REHID`, the
-  web page (no editor there yet: phase 2), an Old 3DS (no ZL/ZR/C-Stick: the editor still offers them).
+- [ ] NSA's own button remapping, in place of Rehid (2026-11-27/28, `feat/nsa-remapper`; users found Rehid unreliable:
+  its turbo toggles every 4 ms sample, its HOME combo fires in bursts, an unknown key name makes a rule that always
+  fires, XOR rules cancel, no JSON checks, a 32 KB heap it crashes on). Rehid replaces the whole HID module; NSA instead
+  patches the console's own one: `/luma/sysmodules/0004013000001D02.ips` (only "Enable loading external FIRMs and
+  modules"), written by NSA, holding a redirected call (0x103908, HID's pad read), NSA's hook (`tools/hidhook/hook.c`,
+  built by `tools/hidhook/build.py` into `source/fbi/remaphook.h`) and the global table in HID's unused read-only data
+  (0x10B300). No Nintendo code is in it; NSA writes it only after checking the console's HID by SHA-256 (the same on the
+  New 3DS XL and the 2DS). The hook: dead zone (radial, rescaled), Circle Pad <-> D-Pad, touch zones -> buttons, button
+  rules (combos first, a rule's buttons hidden: no XOR), buttons -> a touch. Games' own remappings: the hook asks Luma's
+  pm:dbg which application runs every 2 s and reads `/nsa/remap/<title ID>.bin` (the same 300-byte table) when it
+  changes; Luma lets HID read the SD card (it patches Process9's access check). A game's file needs no restart; the
+  global one (and a new hook) applies from the next start. `remapips.c` (pure, `tests/remapips_test.c`), `remap.c`
+  (mode, HID check, save, off/on, games, Rehid import and uninstall), `remapview.c` (list: mode, global, games, add a
+  game; editor per remapping; Titles has Button remapping in a game's sheet). NSA's own screens read the buttons as
+  pressed while a remapping is on the SD card (`input_use_physical`: HID's shared memory keeps them in its header), and
+  drop touches a button makes up. Rehid: the mode row says so, nothing to edit; NSA offers to move its global and games'
+  remappings (what has nothing like it, turbo, HOME combo, ZL/ZR/C-Stick..., is listed first) and uninstall it (its IR
+  patch only when its SHA-256 is one Rehid writes). `SITE REMAP [OFF]` replaces `SITE REHID`; DEBUG `SITE HIDMEM`.
+  Research and hook tests (Unicorn, real HID code with faked services): `../hidpatch-work/README.md` on the owner's PC.
+  The owner on the 2DS: buttons, combos, dead zone + swap, touch <-> buttons (2026-11-27), NSA reads physical buttons
+  (also hwtest), SELECT not touching inside NSA, the HID experiment (pm:dbg and the SD from inside HID), games' own
+  remappings applied and changed without restart (2026-11-28). Not tried: moving from a real Rehid (New 3DS XL), the
+  guide chapter, languages other than Spanish (English shown), a damaged game file, Luma's option turned on from NSA.
+  Not done: ZL/ZR/C-Stick (another module, ir), touch zones hide touches from NSA's own screens too.
 - [ ] Game card in Titles (2026-11-22, `feat/game-card-title`). Tried on the New 3DS XL with a CTR card: it is listed with a grey
   background, the "Game card" tag and a gamepad badge, rounded icon corners, save backup works. Not tried: taking the card out
   and putting it in with the list open (it must go and come back by itself), restoring a backup onto the card's save (writes

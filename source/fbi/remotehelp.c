@@ -82,8 +82,8 @@ const char remote_help_text[] =
         "SITE DRAG <x> <y1> <y2> [frames]  slides a finger up or down.  SITE SWIPE <x1> <y> <x2> [frames]  left or right.\n"
         "SITE INSTALL <path to a .cia>     installs a CIA from the SD card at once (NSA itself restarts into the new one).\n"
         "SITE SDBENCH <MB> [buffer KB] [PRE]   SD card write and read speed.\n"
-        "SITE REHID [ON|OFF]   Rehid's state (button remapping), or turns it on or off from the next start.\n"
+        "SITE REMAP [OFF]   what remaps the buttons (NSA's remapping or Rehid), or turns it off from the next start.\n"
         "DEBUG builds also answer: TEST (UI describes the screen; TITLES, EXPORT, SEND...), MEM, CPU, CPULIMIT, SHA256, FAULT,\n"
-        "  UNARCHIVE, MINIRE, EXEFS, HOMEICON, LED, NETDUMP, CFG, CFGSET, LCD, LCDSET, LCDCMD, EXTIDS, TESTSAVE, POLL, SAVEORDER, FTPPRIO, SENDCHUNK, PASVBUF, CONNS,\n"
+        "  UNARCHIVE, MINIRE, EXEFS, HIDMEM, REMAPIR, HOMEICON, LED, NETDUMP, CFG, CFGSET, LCD, LCDSET, LCDCMD, EXTIDS, TESTSAVE, POLL, SAVEORDER, FTPPRIO, SENDCHUNK, PASVBUF, CONNS,\n"
         "  WIFIREAD, WIFIKEYCHECK, WIFIROUNDTRIP, CLOCK, CLOCKADD, RTCADD, NTP, BACKDROP (test helpers; see source/fbi/ftpserver.c).\n"
         "Example, install a CIA: curl -T app.cia ftp://IP:5021/nsa/app.cia -Q \"+ALLO <size>\" -Q \"-SITE INSTALL /nsa/app.cia\"\n";

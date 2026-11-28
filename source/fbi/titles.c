@@ -6,8 +6,8 @@
 #include <3ds.h>
 
 #include "resources.h"
+#include "remap.h"
 #include "chain.h"
-#include "rehid.h"
 #include "section.h"
 #include "action/action.h"
 #include "task/uitask.h"
@@ -714,7 +714,7 @@ static void titles_delete(void* data) { titles_run(data, action_delete_title); }
 static void titles_delete_ticket(void* data) { titles_run(data, action_delete_title_ticket); }
 static void titles_remap_buttons(void* data) {
     titles_data* listData = (titles_data*) data;
-    rehidview_open_title(((title_info*) listData->actionSelected->data)->titleId);
+    remapview_open_title(((title_info*) listData->actionSelected->data)->titleId);
 }
 
 static void titles_extract_smdh(void* data) { titles_run(data, action_extract_smdh); }
@@ -1045,8 +1045,8 @@ static void titles_actions_open(titles_data* data, linked_list* items, list_item
             actions[count++] = (sheet_action) {ICON_WORLD_DOWNLOAD, _("SpotPass data"), false, titles_manage_boss, true};
         }
 
-        // Its button remapping (Rehid), once Rehid is on the SD card or the game already has one.
-        if(title_kind_of(info->titleId) == TITLE_KIND_GAME && (rehid_get_state() != REHID_NOT_INSTALLED || rehid_config_exists(info->titleId))) {
+        // Its own button remapping, while NSA's remapping is on.
+        if(title_kind_of(info->titleId) == TITLE_KIND_GAME && remap_get_mode() == REMAP_MODE_NSA) {
             actions[count++] = (sheet_action) {ICON_DEVICE_GAMEPAD_2, _("Button remapping"), false, titles_remap_buttons, true};
         }
 

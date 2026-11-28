@@ -14,10 +14,10 @@ void utilities_luma_toggle();
 long utilities_luma_option_find(const char* key, char* value);
 bool utilities_luma_option_set(long offset, char value);
 void utilities_restart_open();
-// Utilities -> Button remapping (rehidview.c): Rehid's module and its remappings.
-void rehidview_open();
-// The remapping of one game, from its sheet in Titles.
-void rehidview_open_title(u64 titleId);
+// Utilities -> Button remapping (remapview.c): NSA's own remapping, and moving away from Rehid.
+void remapview_open();
+// A game's own remapping, from its sheet in Titles.
+void remapview_open_title(u64 titleId);
 void utilities_power_off_open();
 void wificonnections_open();
 // System -> Console settings -> Screen brightness (brightnessview.c).

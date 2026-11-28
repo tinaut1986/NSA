@@ -6,9 +6,9 @@
 #include <3ds.h>
 
 // Rehid (hax0kartik/rehid): a HID module that Luma3DS loads instead of the console's own (as an external module), and
-// that remaps buttons in every game from a JSON file on the SD card. NSA does not carry it (its repository has no
-// licence): it downloads its release from GitHub, and writes the files Rehid reads. What Rehid accepts, as its
-// Remapper.cpp reads them (v5.0):
+// that remaps buttons in every game from a JSON file on the SD card. NSA 1.0 installed it and edited its files; NSA has
+// its own remapping since (remap.h), and only reads Rehid's global file to move it over, before Rehid is uninstalled.
+// What Rehid accepts, as its Remapper.cpp reads them (v5.0):
 //
 //   /rehid/rehid.json                    every title that has no file of its own (HOME Menu too)
 //   /rehid/<title ID, 16 upper hex>/rehid.json   that title only: the global file is not read at all then
@@ -19,12 +19,6 @@
 //   "touchtokeys": [{"get":"A", "press":[x,y,h,w]}] touching that box presses `get`
 //   "cpad":  [{"get":[x,y], "press":"L"}]           `press` holds the Circle Pad at x,y
 //   "cpadtodpad": true, "dpadtocpad": true, "overridecpadpro": true, "homebutton":"L+R+START"
-//
-// Rehid reads the file each time a title opens HID (a game starting): a change applies the next time the game starts.
-// Its limits, which NSA keeps because Rehid itself does not check them:
-// - at most 10 entries in each list: an 11th writes past Rehid's arrays (every game can lose its buttons);
-// - "keys", "touch", "touchtokeys" and "cpad" entries with exactly two fields (others are skipped);
-// - a title's file that is not JSON stops that title with an error screen (the global one is just ignored).
 
 #define REHID_TITLE_ID 0x0004013000001D02ULL
 #define REHID_MODULE_PATH "sdmc:/luma/sysmodules/0004013000001D02.cxi"
@@ -43,31 +37,9 @@
 
 // ---- the module ----
 
-typedef enum {
-    REHID_NOT_INSTALLED,     // No module in /luma/sysmodules.
-    REHID_OFF,               // Turned off (rehid.cxi): not loaded at the next start.
-    REHID_NEEDS_LUMA,        // On the SD card, but Luma3DS does not load external modules.
-    REHID_NEEDS_RESTART,     // On the SD card and Luma3DS would load it: the console has not started with it yet.
-    REHID_RUNNING            // Loaded: HID answers Rehid's own command.
-} rehid_state;
-
 // Luma3DS's "Enable loading external FIRMs and modules" (/luma/config.ini): 1 on, 0 off, -1 not found.
 int rehid_luma_modules();
 bool rehid_set_luma_modules(bool on);
-
-// Asks HID whether it is Rehid (a command only Rehid answers), and looks at the SD card.
-rehid_state rehid_get_state();
-// Off: moves the module and its IR patch aside (rehidhelper's names); on: puts them back. Takes effect at the next start.
-bool rehid_set_enabled(bool on);
-
-// Downloads Rehid's latest release from GitHub into /luma/sysmodules, checked against the SHA-256 GitHub gives; the
-// module that was there before goes to sdmc:/nsa/rehid/ (rehid_restore_previous). `version` gets the release's tag.
-// Blocking (a few seconds): run it on a thread. `why` gets a reason worth telling (a literal), or NULL.
-Result rehid_install_latest(char* version, size_t versionSize, const char** why);
-bool rehid_has_previous();
-bool rehid_restore_previous();
-// The tag of the release last installed by NSA ("v5.0"), or "" when not known.
-void rehid_installed_version(char* out, size_t size);
 
 // ---- remappings ----
 
@@ -137,16 +109,8 @@ void rehid_config_path(u64 titleId, char* out, size_t size);
 bool rehid_config_exists(u64 titleId);
 // Reads the file (none: an empty remapping). `why` gets a reason when it is not one NSA can edit.
 Result rehid_config_load(u64 titleId, rehid_config* config, const char** why);
-// Writes it whole: into a file of its own first, read back, then put in place.
-Result rehid_config_save(u64 titleId, const rehid_config* config);
-bool rehid_config_delete(u64 titleId);
-// The JSON Rehid gets for `config` (malloc'd), for the save and the tests.
-char* rehid_config_dump(const rehid_config* config);
 // Reads JSON text as rehid_config_load does.
 Result rehid_config_parse(const char* text, rehid_config* config, const char** why);
-
-// Writes "{}" for NSA's own title when it has no file yet (Rehid gives NSA the console's buttons then).
-void rehid_protect_nsa();
 
 // The title IDs that have a file in /rehid (up to `max`); how many.
 u32 rehid_list_titles(u64* out, u32 max);

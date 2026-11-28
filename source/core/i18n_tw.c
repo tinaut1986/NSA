@@ -2148,6 +2148,7 @@ const i18n_entry i18n_tw[] = {
         {"A touch zone is not valid (it cannot press ZL, ZR or the C-Stick yet).", "某個觸控區域無效（它目前還無法按下 ZL、ZR 或 C 搖桿）。"},
         {"%lu button rule past NSA's limit (or with unknown buttons)", "%lu 條超出 NSA 上限（或含未知按鈕）的按鈕規則"},
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu 條超出 NSA 上限（或含未知按鈕）的按鈕規則"},
+        {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 選擇   \uE003 檢視   \uE004 篩選   \uE005 搜尋   \uE001 返回"},
 };
 
 const u32 i18n_tw_count = sizeof(i18n_tw) / sizeof(*i18n_tw);

@@ -2178,6 +2178,7 @@ const i18n_entry i18n_it[] = {
         {"A touch zone is not valid (it cannot press ZL, ZR or the C-Stick yet).", "Una zona touch non è valida (non può ancora premere ZL, ZR o lo stick C)."},
         {"%lu button rule past NSA's limit (or with unknown buttons)", "%lu regola oltre il limite di NSA (o con tasti sconosciuti)"},
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu regole oltre il limite di NSA (o con tasti sconosciuti)"},
+        {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 scegli   \uE003 vista   \uE004 filtro   \uE005 cerca   \uE001 indietro"},
 };
 
 const u32 i18n_it_count = sizeof(i18n_it) / sizeof(*i18n_it);

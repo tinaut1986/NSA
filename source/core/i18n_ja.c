@@ -2178,6 +2178,7 @@ const i18n_entry i18n_ja[] = {
         {"A touch zone is not valid (it cannot press ZL, ZR or the C-Stick yet).", "タッチ範囲が正しくありません（ZL、ZR、Cスティックはまだ押せません）。"},
         {"%lu button rule past NSA's limit (or with unknown buttons)", "NSAの上限を超えるボタンのルール %lu 個（または不明なボタンを含むもの）"},
         {"%lu button rules past NSA's limit (or with unknown buttons)", "NSAの上限を超えるボタンのルール %lu 個（または不明なボタンを含むもの）"},
+        {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 選ぶ   \uE003 表示   \uE004 絞り込み   \uE005 検索   \uE001 戻る"},
 };
 
 const u32 i18n_ja_count = sizeof(i18n_ja) / sizeof(*i18n_ja);

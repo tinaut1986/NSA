@@ -1752,104 +1752,14 @@ static void rv_mode_open(rv_data* d) {
     sheet_display_list(_("Button remapping"), 0, actions, count, d);
 }
 
-// -- picking a game --
+// -- picking a game: Titles' own screen (rows or grid, filters, search) --
 
-typedef struct {
-    populate_titles_data populateData;
-    bool populated;
-    bool sorted;
-    u32 sortedReady;
-} rv_pick;
-
-static int rv_pick_compare(void* data, const void* p1, const void* p2) {
-    return strcasecmp(((const list_item*) p1)->name, ((const list_item*) p2)->name);
-}
-
-static bool rv_pick_filter(void* data, u64 titleId, FS_MediaType mediaType) {
-    return title_kind_of(titleId) == TITLE_KIND_GAME || title_kind_of(titleId) == TITLE_KIND_DEMO;
-}
-
-static void rv_pick_draw_top(ui_view* view, void* data, float x1, float y1, float x2, float y2, list_item* selected) {
-    if(selected != NULL && selected->data != NULL) {
-        task_draw_title_info(view, selected->data, x1, y1, x2, y2);
-    }
-}
-
-static void rv_pick_close(ui_view* view, rv_pick* p, linked_list* items) {
-    if(!p->populateData.finished) {
-        task_stop_populate(p->populateData.cancelEvent, &p->populateData.finished);
-    }
-
-    ui_pop();
-    task_clear_titles(items);
-    list_destroy(view);
-    free(p);
-}
-
-// Its name and icon are loaded, for the title bar's count.
-static bool rv_pick_ready(list_item* item) {
-    return ((title_info*) item->data)->loaded;
-}
-
-static void rv_pick_update(ui_view* view, void* data, linked_list* items, list_item* selected, bool selectedTouched) {
-    rv_pick* p = (rv_pick*) data;
-    if(hidKeysDown() & KEY_B) {
-        if(!list_clear_search(view)) {
-            rv_pick_close(view, p, items);
-        }
-
-        return;
-    }
-
-    if(hidKeysDown() & KEY_R) {
-        list_open_search(view);
-        return;
-    }
-
-    if(!p->populated) {
-        p->populateData.items = items;
-        p->populateData.filter = rv_pick_filter;
-        p->populateData.userData = p;
-        Result res = task_populate_titles(&p->populateData);
-        if(R_FAILED(res)) {
-            error_display_res(NULL, NULL, res, "Failed to initiate title list population.");
-        }
-
-        p->populated = true;
-    }
-
-    // By name, again as names come in (they load after the list is made).
-    u32 ready = list_count_progress(view, items, !p->populateData.finished, rv_pick_ready);
-    if(ready != p->sortedReady || (p->populateData.finished && !p->sorted)) {
-        linked_list_sort(items, p, rv_pick_compare);
-        p->sortedReady = ready;
-        p->sorted = p->populateData.finished;
-    }
-
-    if(selected != NULL && selected->data != NULL && (selectedTouched || (hidKeysDown() & KEY_A))) {
-        title_info* info = (title_info*) selected->data;
-        u64 titleId = info->titleId;
-        char name[128];
-        string_copy(name, selected->name, sizeof(name));
-        rv_pick_close(view, p, items);
-        ed_open(titleId, name);
-    }
+static void rv_chosen(void* data, u64 titleId, FS_MediaType mediaType, const char* name) {
+    ed_open(titleId, name);
 }
 
 static void rv_pick_open() {
-    rv_pick* p = (rv_pick*) calloc(1, sizeof(rv_pick));
-    if(p == NULL) {
-        return;
-    }
-
-    p->populateData.finished = true;
-    ui_view* view = list_display(_("Choose a game"), _(G_A " choose    R search    " G_B " back"), p, rv_pick_update, rv_pick_draw_top);
-    if(view == NULL) {
-        free(p);
-        return;
-    }
-
-    list_add_search_tool(view, _("Search games"));
+    titles_choose(_("Choose a game"), NULL, rv_chosen);
 }
 
 // -- the list itself --

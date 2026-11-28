@@ -60,6 +60,9 @@ void store_exit();
 void systemsavedata_open();
 void tickets_open();
 void titles_open();
+// Titles as a picker of one game (or demo): the same rows or grid, search, storage and region filters and sort; A calls
+// `chosen` with the game's ID, storage and name once the screen has closed, B leaves without it.
+void titles_choose(const char* title, void* data, void (*chosen)(void* data, u64 titleId, FS_MediaType mediaType, const char* name));
 void startup_run();
 void settingsmenu_open();
 // The web page's address and PIN as a QR code in a square of `side` pixels (Settings, and Remote install's web button).

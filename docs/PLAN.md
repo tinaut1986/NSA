@@ -364,8 +364,10 @@ What `release` holds, in the order it was built:
   hook sends its keys to HID's hook with a new HID command (0x7E, at the dispatcher's unknown-command branch) and gets
   HID's back. Turbo per rule (5-30 a second, timed by the system tick) and buttons that hold the Circle Pad somewhere
   (HID's own direction bits, 0x104958): tables version 2 (432 bytes; games' files 864; version 1 still read and written
-  again on save). Not tried: turbo and buttons that hold the Circle Pad on a console, the guide chapter, a damaged game
-  file, Luma's option turned on from NSA. Known: a game that never opens ir:rst gets no ZL/ZR (the IR module does not
+  again on save). Add a game opens Titles' own screen as a picker (`titles_choose`: rows or grid, search, storage, region
+  and sort; games and demos). Tried on the New 3DS XL (2026-11-28): the guide chapter, a damaged game file (Damaged,
+  opens empty), choosing a game with A. Not tried: turbo and buttons that hold the Circle Pad in a game, Luma's option
+  turned on from NSA. Known: a game that never opens ir:rst gets no ZL/ZR (the IR module does not
   sample; ir:rst has two sessions, the games'); HOME Menu uses a suspended game's remapping (pm:dbg reports the app);
   touch zones hide touches from NSA's own screens too. Not done (the owner did not want it): Rehid's HOME combo.
 - [ ] The web page catches up with the app (2026-11-28, `feat/web-catchup`, cut from `feat/nsa-remapper`; tried with
@@ -379,8 +381,17 @@ What `release` holds, in the order it was built:
   several titles at once, and the page in the console's eleven languages (`romfs/web/lang/`). The general piece:
   `web_main_call` runs a request on the main thread. Tried on the console with answers "No" (and undone): every
   question shows on the page, settings, brightness, zone, clock sync, a Wi-Fi copy made and deleted, a game's
-  remapping saved and deleted, the Store's question. Not tried: answering "Yes" to the actions that install, send,
-  extract or delete, the page in a browser on the console's address, the other languages read by people.
+  remapping saved and deleted, the Store's question. Later (2026-11-28): the phone's bar is up to four favourite
+  screens and More (all of them in a sheet, stars), the page's own dropdowns for every select and the settings' choices,
+  a Wi-Fi connection deleted from the page, Settings read again every 5 s, songs sent to /nsa/music/ and chosen there,
+  Add a game on Titles' screen. Tried on the console with answers "Yes" (`../hidpatch-work/webtests/console_yes.py`,
+  test data only, all deleted): a copy of a connection written into an empty one and that one deleted, the icon, the
+  ExeFS and a CIA of a game, a save backed up now, a zip extracted here, a song chosen, a damaged remapping file, the
+  global remapping saved again (same patch), NSA's CIA installed from the SD card. The console's own page in a headless
+  Chrome (`page_check.mjs`): every screen at phone and desktop sizes with no script error or sideways overflow, More,
+  a dropdown, the seven animated backgrounds. Not tried: sending to another console, installing from the Store or
+  URLs, the deletes of real data (tickets, extra data, titles, mods), the page with a finger on a phone, the other
+  languages read by people.
 - [ ] Game card in Titles (2026-11-22, `feat/game-card-title`). Tried on the New 3DS XL with a CTR card: it is listed with a grey
   background, the "Game card" tag and a gamepad badge, rounded icon corners, save backup works. Not tried: taking the card out
   and putting it in with the list open (it must go and come back by itself), restoring a backup onto the card's save (writes

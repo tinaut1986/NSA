@@ -1,5 +1,17 @@
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
+
+struct json_t;
+
+// A request run on the main thread (webserver.c's web_main_call): `query` is the request's, `body` its text ("" for none).
+// Returns the answer (an object; "ok" is added), or NULL with `error` and `status` set.
+typedef struct json_t* (*web_main_fn)(const char* command, const char* query, const char* body, char* error, size_t errorSize, int* status);
+
+// A value of a request's query (URL-decoded); false when it is not there.
+bool webserver_query(const char* query, const char* key, char* out, size_t cap);
+
 // A small web server running in the background while NSA is open (and the owner turned it on in
 // Settings): a page to manage the console from a computer's browser.
 //
@@ -51,8 +63,12 @@
 //   POST   /api/input/tap?x=&y=&frames=    touch the bottom screen
 //   POST   /api/input/drag?x=&y1=&y2=[&x2=]&frames=   slide a finger (x2: sideways too)
 //   GET    /api/system                     {console{model,user,region,language,country,serial,deviceId,screens,system,kernel,mcu,luma,cia}, uptime, network{...}, storage{..., media[{id,free,total}]}, battery{percent,charging,samples[]...}}: what the console's System screens show
-//   GET    /api/settings                   {theme, themes[{id,name}], accent, accents[{id,name,day,night}], night, language, sounds, soundVolume, music, musicVolume}
-//   POST   /api/settings?theme=&accent=&night=off|on|auto&language=system|en|es|ca|fr|de|it|pt|ru|ja|zh|tw&sounds=0-2&soundVolume=0-100&music=0-3&musicVolume=0-100
+//   GET    /api/settings                   {theme, themes[{id,name}], accent, accents[{id,name,day,night}], night, language, sounds, soundVolume, music,
+//                                           musicVolume, musicSong, songs[], clock24, monthFirst, backdrop, backdrops, channel, autoUpdate, ftp,
+//                                           ftpPort, ftpPorts[], ftpPausesMusic, links, serversAwake, clock, dateOrder, summer, syncOnStart}
+//   POST   /api/settings?theme=&accent=&night=off|on|auto&language=system|en|es|ca|fr|de|it|pt|ru|ja|zh|tw&sounds=0-2&soundVolume=0-100&music=0-4&musicVolume=0-100&musicSong=
+//                                           &backdrop=&channel=stable|beta&autoUpdate=0|1&ftp=0|1&ftpPort=&ftpPausesMusic=0|1&links=0|1
+//                                           &serversAwake=0|1&clock=0-2&dateOrder=0-2&summer=0-2&syncOnStart=0|1 (the web server's own: console only)
 //                                           only the named ones change; applied and saved by the main thread, as the Settings screen does
 //   GET    /api/theme/edit?id=             {id, custom, theme}: a theme (the one in use without id; id=blank the blank
 //                                          template) as a theme file's JSON (docs/themes.md), named for saving: a built-in one "<Name> 2"
@@ -62,6 +78,22 @@
 //                                          `editing` when that is one from the SD card and new is not 1, else as a new file;
 //                                          then in use. {theme: its id}
 //   POST   /api/theme/delete?id=sd:<name>  deletes that theme's file (the first built-in one is used if it was in use)
+//   GET    /api/queue, POST /api/queue/add|pause|resume|clear|item   the download queue (dlqueue.c's dlqueue_web)
+//   GET    /api/remap, POST /api/remap/save|delete|off|luma|restart  button remapping (remapweb.h)
+//   POST   /api/title/action?id=&media=&action=extract-icon|extract-exefs|export-cia|send-cia|import-seed|sv-import|sv-export|sv-delete
+//   POST   /api/save/action?id=&media=&kind=&action=backup|send|send-backup[&path=][&name=]
+//   POST   /api/file/action?path=&action=run|home|nds-home|extract|extract-here|view-archive|send|install-delete|ticket|ticket-delete|
+//          delete-cias|delete-tickets|install-all|install-all-delete[&dir=1]   (each on the console, as Titles and Files run it)
+//   GET    /api/dir/size?path=              {files, folders, size} under a folder of the SD card
+//   GET    /api/brightness, /api/datetime, /api/wifi; POST /api/brightness/set, /api/datetime/zone, /api/datetime/sync,
+//          /api/wifi/backup|restore|delete-backup, /api/titles/send|export|delete|delete-ticket   (websystem.h)
+//   GET    /api/store/sources               {stores:[{key, title, author, description, url, cache, cacheTime, installed}]}
+//   GET    /api/store/icon?source=&slug=    an app's 48x48 icon, raw (A B G R bytes per pixel)
+//   POST   /api/store/install?source=&slug=&what=cia|3dsx|other[&index=]   the console asks, as the Store's sheet
+//   GET    /api/pending, /api/mods; POST /api/ticket/delete, tickets/unused, extdata/delete, pending/delete, pending/all,
+//          mods/delete   cleaning up (webmanage.h): the deletes ask on the console first
+//   GET    /api/utilities, POST /api/utilities/dsp-dump|dsp-opendsp|dsp-delete|luma|restart|poweroff   (webmanage.h)
+//   GET    /api/help                       (public) the whole reference, for people and AIs (remotehelp.c): kept up to date there
 // What opens a question on the console runs on the main thread, one request at a time (409 while the last one is open).
 //
 // Port 8080 (the ports 5000-5085 are Remote Install, the transfers and the FTP server).

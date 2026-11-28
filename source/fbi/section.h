@@ -7,6 +7,8 @@ void dumpnand_open();
 void utilities_refresh();
 const char* utilities_dsp_value();
 void utilities_dsp_toggle();
+// The same choices without the sheet (the web page's): 0 dump the console's, 1 OpenDSP, 2 delete.
+void utilities_dsp_do(u32 which);
 const char* utilities_luma_value();
 void utilities_luma_toggle();
 // An option of Luma3DS's /luma/config.ini that is 0 or 1 ("enable_game_patching"): the offset of its value and the
@@ -18,6 +20,10 @@ void utilities_restart_open();
 void remapview_open();
 // A game's own remapping, from its sheet in Titles.
 void remapview_open_title(u64 titleId);
+// The remapping was changed from elsewhere (the web page): the list reads it again when shown.
+void remapview_changed_elsewhere();
+// The console asks whether to restart now (the remapping changes with it).
+void remapview_ask_restart();
 void utilities_power_off_open();
 void wificonnections_open();
 // System -> Console settings -> Screen brightness (brightnessview.c).

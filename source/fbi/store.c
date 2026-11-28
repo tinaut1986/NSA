@@ -22,6 +22,7 @@
 #include "storescript.h"
 #include "thumbs.h"
 #include "viewers.h"
+#include "webserver.h"
 #include "action/action.h"
 #include "../core/core.h"
 #include "../core/task/dataop.h"
@@ -729,6 +730,8 @@ static void store_write_cache(const store_data* store, const store_app* apps, u3
     }
 }
 
+static bool store_app_from_json(json_t* entry, store_app* app);
+
 // The copy on the SD card; -1 when there is none or it is not readable.
 static int store_read_cache(const store_data* store, store_app** out, store_meta* meta) {
     char path[FILE_PATH_MAX];
@@ -751,80 +754,9 @@ static int store_read_cache(const store_data* store, store_app** out, store_meta
 
     u32 count = 0;
     for(size_t i = 0; i < json_array_size(list); i++) {
-        json_t* entry = json_array_get(list, i);
-        store_app* app = &apps[count];
-        string_copy(app->title, store_str(entry, "t"), sizeof(app->title));
-        if(!json_is_object(entry) || app->title[0] == '\0') {
-            continue;
+        if(store_app_from_json(json_array_get(list, i), &apps[count])) {
+            count++;
         }
-
-        string_copy(app->author, store_str(entry, "a"), sizeof(app->author));
-        string_copy(app->version, store_str(entry, "v"), sizeof(app->version));
-        string_copy(app->categoryId, store_str(entry, "c"), sizeof(app->categoryId));
-        app->category = store_category_index(app->categoryId);
-        json_t* stars = json_object_get(entry, "st");
-        app->stars = json_is_integer(stars) && json_integer_value(stars) > 0 ? (u32) json_integer_value(stars) : 0;
-        string_copy(app->updated, store_str(entry, "u"), sizeof(app->updated));
-        json_t* uniqueId = json_object_get(entry, "id");
-        app->uniqueId = json_is_integer(uniqueId) && json_integer_value(uniqueId) > 0 ? (u32) json_integer_value(uniqueId) : 0;
-        string_copy(app->description, store_str(entry, "d"), sizeof(app->description));
-        string_copy(app->slug, store_str(entry, "s"), sizeof(app->slug));
-        if(store_str(entry, "cu")[0] != '\0') {
-            app->ciaUrl = strdup(store_str(entry, "cu"));
-            string_copy(app->ciaSize, store_str(entry, "cs"), sizeof(app->ciaSize));
-        }
-
-        if(store_str(entry, "du")[0] != '\0') {
-            app->dsxUrl = strdup(store_str(entry, "du"));
-            string_copy(app->dsxSize, store_str(entry, "ds"), sizeof(app->dsxSize));
-            string_copy(app->dsxName, store_str(entry, "dn"), sizeof(app->dsxName));
-        }
-
-        if(store_str(entry, "cx")[0] != '\0') {
-            app->ciaScript = strdup(store_str(entry, "cx"));
-        }
-
-        if(store_str(entry, "dx")[0] != '\0') {
-            app->dsxScript = strdup(store_str(entry, "dx"));
-        }
-
-        if(store_str(entry, "i")[0] != '\0') {
-            app->iconUrl = strdup(store_str(entry, "i"));
-        }
-
-        if(store_str(entry, "pm")[0] != '\0') {
-            app->preMessage = strdup(store_str(entry, "pm"));
-        }
-
-        if(store_str(entry, "f")[0] != '\0') {
-            app->files = strdup(store_str(entry, "f"));
-        }
-
-        if(store_str(entry, "ss")[0] != '\0') {
-            app->shots = strdup(store_str(entry, "ss"));
-        }
-
-        string_copy(app->console, store_str(entry, "co"), sizeof(app->console));
-        json_t* others = json_object_get(entry, "o");
-        if(json_is_array(others) && json_array_size(others) > 0) {
-            app->others = (store_other*) calloc(STORE_OTHERS_MAX, sizeof(store_other));
-            size_t index;
-            json_t* other;
-            json_array_foreach(others, index, other) {
-                if(app->others == NULL || app->otherCount >= STORE_OTHERS_MAX || !json_is_string(json_array_get(other, 2))) {
-                    continue;
-                }
-
-                store_other* o = &app->others[app->otherCount];
-                string_copy(o->name, json_is_string(json_array_get(other, 0)) ? json_string_value(json_array_get(other, 0)) : "", sizeof(o->name));
-                string_copy(o->size, json_is_string(json_array_get(other, 1)) ? json_string_value(json_array_get(other, 1)) : "", sizeof(o->size));
-                if((o->script = strdup(json_string_value(json_array_get(other, 2)))) != NULL) {
-                    app->otherCount++;
-                }
-            }
-        }
-
-        count++;
     }
 
     json_t* rev = json_object_get(root, "revision");
@@ -833,6 +765,83 @@ static int store_read_cache(const store_data* store, store_app** out, store_meta
     json_decref(root);
     *out = apps;
     return (int) count;
+}
+
+// One app of the copy on the SD card (store_app_to_json's object) into `app` (zeroed); false when it is not one.
+static bool store_app_from_json(json_t* entry, store_app* app) {
+    memset(app, 0, sizeof(*app));
+    string_copy(app->title, store_str(entry, "t"), sizeof(app->title));
+    if(!json_is_object(entry) || app->title[0] == '\0') {
+        return false;
+    }
+
+    string_copy(app->author, store_str(entry, "a"), sizeof(app->author));
+    string_copy(app->version, store_str(entry, "v"), sizeof(app->version));
+    string_copy(app->categoryId, store_str(entry, "c"), sizeof(app->categoryId));
+    app->category = store_category_index(app->categoryId);
+    json_t* stars = json_object_get(entry, "st");
+    app->stars = json_is_integer(stars) && json_integer_value(stars) > 0 ? (u32) json_integer_value(stars) : 0;
+    string_copy(app->updated, store_str(entry, "u"), sizeof(app->updated));
+    json_t* uniqueId = json_object_get(entry, "id");
+    app->uniqueId = json_is_integer(uniqueId) && json_integer_value(uniqueId) > 0 ? (u32) json_integer_value(uniqueId) : 0;
+    string_copy(app->description, store_str(entry, "d"), sizeof(app->description));
+    string_copy(app->slug, store_str(entry, "s"), sizeof(app->slug));
+    if(store_str(entry, "cu")[0] != '\0') {
+        app->ciaUrl = strdup(store_str(entry, "cu"));
+        string_copy(app->ciaSize, store_str(entry, "cs"), sizeof(app->ciaSize));
+    }
+
+    if(store_str(entry, "du")[0] != '\0') {
+        app->dsxUrl = strdup(store_str(entry, "du"));
+        string_copy(app->dsxSize, store_str(entry, "ds"), sizeof(app->dsxSize));
+        string_copy(app->dsxName, store_str(entry, "dn"), sizeof(app->dsxName));
+    }
+
+    if(store_str(entry, "cx")[0] != '\0') {
+        app->ciaScript = strdup(store_str(entry, "cx"));
+    }
+
+    if(store_str(entry, "dx")[0] != '\0') {
+        app->dsxScript = strdup(store_str(entry, "dx"));
+    }
+
+    if(store_str(entry, "i")[0] != '\0') {
+        app->iconUrl = strdup(store_str(entry, "i"));
+    }
+
+    if(store_str(entry, "pm")[0] != '\0') {
+        app->preMessage = strdup(store_str(entry, "pm"));
+    }
+
+    if(store_str(entry, "f")[0] != '\0') {
+        app->files = strdup(store_str(entry, "f"));
+    }
+
+    if(store_str(entry, "ss")[0] != '\0') {
+        app->shots = strdup(store_str(entry, "ss"));
+    }
+
+    string_copy(app->console, store_str(entry, "co"), sizeof(app->console));
+    json_t* others = json_object_get(entry, "o");
+    if(json_is_array(others) && json_array_size(others) > 0) {
+        app->others = (store_other*) calloc(STORE_OTHERS_MAX, sizeof(store_other));
+        size_t index;
+        json_t* other;
+        json_array_foreach(others, index, other) {
+            if(app->others == NULL || app->otherCount >= STORE_OTHERS_MAX || !json_is_string(json_array_get(other, 2))) {
+                continue;
+            }
+
+            store_other* o = &app->others[app->otherCount];
+            string_copy(o->name, json_is_string(json_array_get(other, 0)) ? json_string_value(json_array_get(other, 0)) : "", sizeof(o->name));
+            string_copy(o->size, json_is_string(json_array_get(other, 1)) ? json_string_value(json_array_get(other, 1)) : "", sizeof(o->size));
+            if((o->script = strdup(json_string_value(json_array_get(other, 2)))) != NULL) {
+                app->otherCount++;
+            }
+        }
+    }
+
+    return true;
 }
 
 // ---- the loading thread ----
@@ -3620,4 +3629,115 @@ void store_open_source(const store_source* source) {
     list_add_tool(view, ICON_FILTER, store_filter_active, store_filter_open);
     list_add_tile_tool(view, &settings_get()->store.tile);
     list_add_view_tools(view, store_view_changed);
+}
+
+// ---- the web page (webserver.c) ----
+//
+// The page reads a store's copy on the SD card (store_web_entry, on the server's thread) and asks for an app's CIA, .3dsx
+// or other download: the same as its sheet here, on a Store with no screen (or the one on screen, when it is that store),
+// so what is installed is noted as the Store notes it.
+
+char* store_web_entry(const store_source* source, const char* slug) {
+    char path[FILE_PATH_MAX];
+    store_source_file(source, STORE_FILE_CACHE, path, sizeof(path));
+    json_error_t error;
+    json_t* root = json_load_file(path, 0, &error);
+    json_t* list = root != NULL ? json_object_get(root, "apps") : NULL;
+    char* text = NULL;
+    size_t index;
+    json_t* entry;
+    json_array_foreach(list, index, entry) {
+        if(strcmp(store_str(entry, "s"), slug) == 0) {
+            text = json_dumps(entry, JSON_COMPACT);
+            break;
+        }
+    }
+
+    json_decref(root);
+    return text;
+}
+
+static store_data* store_web_data(const store_source* source) {
+    if(store_active != NULL && strcmp(store_active->source.url, source->url) == 0) {
+        return store_active;
+    }
+
+    static store_data* web = NULL;
+    if(web != NULL && strcmp(web->source.url, source->url) != 0) {
+        store_release(web);   // the page's hold; an install still running keeps it until it ends
+        web = NULL;
+    }
+
+    if(web == NULL) {
+        web = (store_data*) calloc(1, sizeof(store_data));
+        if(web == NULL) {
+            return NULL;
+        }
+
+        web->source = *source;
+        web->recheck = -1;
+        LightLock_Init(&web->lock);
+        web->users = 1;
+    }
+
+    // What the Store noted may have changed (its screen, another install): read again.
+    web->recordCount = 0;
+    store_records_load(web);
+    store_written_load(web);
+    return web;
+}
+
+json_t* store_web(const char* command, const char* query, const char* body, char* error, size_t errorSize, int* status) {
+    *status = 200;
+    if(strcmp(command, "install") != 0) {
+        *status = 404;
+        string_copy(error, "unknown request", errorSize);
+        return NULL;
+    }
+
+    char key[16] = "";
+    char what[8] = "";
+    char index[8] = "";
+    webserver_query(query, "source", key, sizeof(key));
+    webserver_query(query, "what", what, sizeof(what));
+    webserver_query(query, "index", index, sizeof(index));
+
+    store_source source;
+    json_error_t jsonError;
+    json_t* entry = json_loads(body, 0, &jsonError);
+    store_app* app = (store_app*) calloc(1, sizeof(store_app));
+    store_data* store = NULL;
+    bool ok = storelist_find(key, &source) && app != NULL && store_app_from_json(entry, app) && (store = store_web_data(&source)) != NULL;
+    json_decref(entry);
+    if(!ok) {
+        store_free_apps(app, app != NULL ? 1 : 0);
+        *status = 400;
+        string_copy(error, "no such app in that store", errorSize);
+        return NULL;
+    }
+
+    char message[700];
+    u32 other = (u32) strtoul(index, NULL, 10);
+    if(strcmp(what, "cia") == 0 && app->ciaUrl != NULL) {
+        store_ask_text(message, sizeof(message), app, _("Download and install %s?"), app->title);
+        store_start(store, app, true, message);
+    } else if(strcmp(what, "3dsx") == 0 && app->dsxUrl != NULL) {
+        store_ask_text(message, sizeof(message), app, _("Download %s into /3ds/?"), app->title);
+        store_start(store, app, false, message);
+    } else if(strcmp(what, "other") == 0 && other < app->otherCount) {
+        store_sheet_store = store;
+        store_sheet_app = app;
+        store_get_other(other);
+        store_sheet_store = NULL;
+        store_sheet_app = NULL;
+    } else {
+        store_free_apps(app, 1);
+        *status = 400;
+        string_copy(error, "what: cia, 3dsx or other (with index), as the app has", errorSize);
+        return NULL;
+    }
+
+    // What the Store's install needs was copied (its question, the links, the script).
+    store_free_apps(app, 1);
+    return json_pack("{s:b}", "asked", true);
 }

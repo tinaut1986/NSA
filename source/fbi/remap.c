@@ -218,7 +218,7 @@ bool remap_hid_supported(const char** why) {
                                   "NSA could not read the console's HID module to check it.", why);
 }
 
-static bool remap_ir_supported(const char** why) {
+bool remap_ir_supported(const char** why) {
     return remap_module_supported(REMAP_IR_TITLE_ID, remap_ir_sha256,
                                   "This console's IR module (ZL, ZR and the C-Stick) is a version NSA's remapping was not made for (another system version).",
                                   "NSA could not read the console's IR module (ZL, ZR and the C-Stick) to check it.", why);

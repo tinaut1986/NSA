@@ -357,9 +357,30 @@ What `release` holds, in the order it was built:
   Research and hook tests (Unicorn, real HID code with faked services): `../hidpatch-work/README.md` on the owner's PC.
   The owner on the 2DS: buttons, combos, dead zone + swap, touch <-> buttons (2026-11-27), NSA reads physical buttons
   (also hwtest), SELECT not touching inside NSA, the HID experiment (pm:dbg and the SD from inside HID), games' own
-  remappings applied and changed without restart (2026-11-28). Not tried: moving from a real Rehid (New 3DS XL), the
-  guide chapter, languages other than Spanish (English shown), a damaged game file, Luma's option turned on from NSA.
-  Not done: ZL/ZR/C-Stick (another module, ir), touch zones hide touches from NSA's own screens too.
+  remappings applied and changed without restart (2026-11-28). The owner on the New 3DS XL (2026-11-28): moving from
+  Rehid (test files), ZL/ZR/C-Stick captured, rules that mix them with other buttons.
+  ZL, ZR and the C-Stick (2026-11-28): the IR module's own patch (`/luma/sysmodules/0004013000003302.ips`, `irhook.c`,
+  built as Thumb), its sampling thread's keys and C-Stick (dead zone too); a rule may mix both modules' buttons: the IR
+  hook sends its keys to HID's hook with a new HID command (0x7E, at the dispatcher's unknown-command branch) and gets
+  HID's back. Turbo per rule (5-30 a second, timed by the system tick) and buttons that hold the Circle Pad somewhere
+  (HID's own direction bits, 0x104958): tables version 2 (432 bytes; games' files 864; version 1 still read and written
+  again on save). Not tried: turbo and buttons that hold the Circle Pad on a console, the guide chapter, a damaged game
+  file, Luma's option turned on from NSA. Known: a game that never opens ir:rst gets no ZL/ZR (the IR module does not
+  sample; ir:rst has two sessions, the games'); HOME Menu uses a suspended game's remapping (pm:dbg reports the app);
+  touch zones hide touches from NSA's own screens too. Not done (the owner did not want it): Rehid's HOME combo.
+- [ ] The web page catches up with the app (2026-11-28, `feat/web-catchup`, cut from `feat/nsa-remapper`; tried with
+  `../hidpatch-work/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
+  editor with a picture of the screen and the Circle Pad, `remapweb.c`), deleting tickets, extra data, pending titles
+  and mods (new screens; the console asks, `webmanage.c`), the rest of the settings and the clock's, a title's tools
+  (CIA export and send, icon, ExeFS, seed, secure value, mods), a save's backup now and sends, Files' actions (run,
+  HOME icon, install and delete, tickets, archives, send, a folder's installs and deletes, its size), Utilities on
+  System, the Store (`store_web`: the console's copy of each catalogue, icons, getting an app asks there), brightness,
+  time zone and clock, Wi-Fi connections and copies (`websystem.c`), game card titles and DSiWare, region filter,
+  several titles at once, and the page in the console's eleven languages (`romfs/web/lang/`). The general piece:
+  `web_main_call` runs a request on the main thread. Tried on the console with answers "No" (and undone): every
+  question shows on the page, settings, brightness, zone, clock sync, a Wi-Fi copy made and deleted, a game's
+  remapping saved and deleted, the Store's question. Not tried: answering "Yes" to the actions that install, send,
+  extract or delete, the page in a browser on the console's address, the other languages read by people.
 - [ ] Game card in Titles (2026-11-22, `feat/game-card-title`). Tried on the New 3DS XL with a CTR card: it is listed with a grey
   background, the "Game card" tag and a gamepad badge, rounded icon corners, save backup works. Not tried: taking the card out
   and putting it in with the list open (it must go and come back by itself), restoring a backup onto the card's save (writes
@@ -2075,7 +2096,7 @@ current, this list is the summary. What only the owner can test (local wireless)
       at the bottom on a phone), a status bar (console, SD space, battery from `info`, clock), screens by the URL's hash (`#titles`,
       `#files/dir/`, so the browser's back works). Lists are plain rows (or an icon grid) built once and filtered, sorted and filled in
       place; names and icons load one request at a time, the rows on screen first, icons kept as blobs. A click opens the item's
-      **sheet** (its card with cells, then the actions, as on the console; a bottom sheet on a phone). Install is four tiles (URLs, a CIA
+      **sheet** (its card with cells, then the actions, as on the console; a bottom sheet on a phone). Install is five tiles (URLs, the download queue, a CIA
       from the PC: uploaded to `/nsa/web-install/`, installed, deleted; history; log). Files: selection (Ctrl/Shift click, the icon),
       right-click menus, a clipboard (copy / cut, paste bar), **drag rows onto a folder or a breadcrumb to move** (Ctrl copies), drop
       files or whole folders from the computer (on a folder row: into it), upload panel with speed, picture viewer, audio player, text

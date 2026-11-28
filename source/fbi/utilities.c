@@ -703,6 +703,18 @@ const char* utilities_luma_value() {
     return utilities_luma_state > 0 ? _("On") : utilities_luma_state == 0 ? _("Off") : _("Not found");
 }
 
+// The DSP firmware's choices without the sheet (the web page shows its own): 0 dump, 1 OpenDSP, 2 delete.
+void utilities_dsp_do(u32 which) {
+    utilities_dsp_value();
+    if(which == 0) {
+        utilities_dsp_choose_dump(NULL);
+    } else if(which == 1) {
+        utilities_opendsp_start(NULL);
+    } else if(which == 2 && utilities_dsp_state != 0) {
+        utilities_dsp_choose_delete(NULL);
+    }
+}
+
 // Turns it the other way at once, then offers to restart (Luma reads it at boot).
 void utilities_luma_toggle() {
     char value = 0;

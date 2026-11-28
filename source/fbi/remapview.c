@@ -396,6 +396,14 @@ static void rm_ask_restart(const char* text) {
     prompt_display_yes_no(_("Restart"), text, COLOR_TEXT, NULL, NULL, rm_restart_answered);
 }
 
+void remapview_changed_elsewhere() {
+    remapview_dirty = true;
+}
+
+void remapview_ask_restart() {
+    rm_ask_restart(_("Restart the console now? The remapping changes with it."));
+}
+
 static void rm_restart(void* data) {
     rm_ask_restart(_("Restart the console now? The remapping changes with it."));
 }

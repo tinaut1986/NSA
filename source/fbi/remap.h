@@ -31,6 +31,8 @@ bool remap_set_luma_modules(bool on);
 // Whether the console's HID module is the one NSA's patch is made for (every check reads it from the NAND: a system
 // update could change it). `why` gets a reason worth telling (an English literal) when not.
 bool remap_hid_supported(const char** why);
+// The same for the IR module (ZL, ZR, the C-Stick).
+bool remap_ir_supported(const char** why);
 
 // The remapping on the SD card: the patch's when it is on, the one kept aside when it is off, else none. `hookCurrent`
 // (may be NULL) is false when the patch was written by an older NSA (saving it again updates it).

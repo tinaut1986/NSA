@@ -107,7 +107,7 @@ static const mainmenu_entry entries[] = {
         {ICON_ALERT_TRIANGLE, "Advanced", "The console's own memories and system data. Handle with care.", NULL, NULL, SYSTEM_MEDIATYPE_CTR_NAND, SYSTEM_MEDIATYPE_TWL_NAND, NULL, advanced, COUNT_OF(advanced), true},
         {ICON_BOLT, "Utilities", "What Luma3DS's Rosalina menu and GodMode9 were for.", NULL, NULL, -1, -1, NULL, utilities, COUNT_OF(utilities), false},
         {ICON_3DS, "System", "The console at a glance: model, versions, network, battery and space.", NULL, NULL, -1, -1, systeminfo_draw_top, system_groups, COUNT_OF(system_groups), false},
-        {ICON_SETTINGS, "Settings", "Theme, colours, language, updates and the FTP server.", NULL, settingsmenu_open, -1, -1},
+        {ICON_SETTINGS, "Settings", "Theme, colours, language, updates, and the FTP and web servers.", NULL, settingsmenu_open, -1, -1},
 };
 
 #define ENTRY_COUNT COUNT_OF(entries)

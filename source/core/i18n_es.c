@@ -67,7 +67,7 @@ const i18n_entry i18n_es[] = {
         {"Also saved as a .sha256 file next to it.", "También guardado en un archivo .sha256 junto a ella."},
         {"Dump NAND", "Copiar la NAND"},
         {"Copy the whole system memory to the SD card as a backup.", "Copia toda la memoria del sistema en la tarjeta SD como copia de seguridad."},
-        {"Theme, colours, language, updates and the FTP server.", "Tema, colores, idioma, actualizaciones y servidor FTP."},
+        {"Theme, colours, language, updates, and the FTP and web servers.", "Tema, colores, idioma, actualizaciones y servidores FTP y web."},
 
         // Settings
         {"Settings", "Ajustes"},
@@ -1721,7 +1721,7 @@ const i18n_entry i18n_es[] = {
         {"A browser asks for the web PIN:", "Un navegador pide el PIN de la web:"},
         {"Web PIN (6 digits)", "PIN web (6 dígitos)"},
         {" ok    delete    random    cancel", " aceptar    borrar    aleatorio    cancelar"},
-        {"A page to manage the console from a computer's browser: files, installing CIAs. It asks for the PIN shown here. Plain HTTP, only on your Wi-Fi.", "Una página para manejar la consola desde el navegador de un ordenador: archivos, instalar CIAs. Pide el PIN que se muestra aquí. HTTP sin cifrar, solo en tu Wi-Fi."},
+        {"A page to manage the console from a computer's browser: titles, saves, files, installing, the screen, button remapping, settings. It asks for the PIN shown here. Plain HTTP, only on your Wi-Fi.", "Una página para manejar la consola desde el navegador de un ordenador: títulos, partidas, archivos, instalar, la pantalla, la reasignación de botones, los ajustes. Pide el PIN que se muestra aquí. HTTP sin cifrar, solo en tu Wi-Fi."},
         {"Go down to Web PIN.", "Baja hasta PIN web."},
         {"Web PIN: Random makes a new PIN each time the server starts, Fixed keeps one between launches (you type it, or make a random one on the keypad), and None opens the page without a PIN, only for a network you trust.", "PIN web: Aleatorio hace uno nuevo cada vez que arranca el servidor, Fijo guarda uno entre arranques (lo escribes tú, o haces uno aleatorio en el teclado) y Ninguno abre la página sin PIN, solo para una red de confianza."},
         {"When a browser asks for the PIN, the console shows it at the bottom of the screen.", "Cuando un navegador pide el PIN, la consola lo muestra abajo en la pantalla."},
@@ -2097,6 +2097,9 @@ const i18n_entry i18n_es[] = {
         {"For a strong drift", "Para un drift fuerte"},
         {"Pressing the first buttons gives the game the second ones (a turbo presses them again and again while held). A combo is taken before a single button.", "Pulsar los primeros botones le da al juego los segundos (un turbo los pulsa una y otra vez mientras los mantienes). Una combinación va antes que un botón solo."},
         {"Turbo", "Turbo"},
+        {"Connection written.", "Conexión escrita."},
+        {"Write the copy of \"%s\" into connection %lu? What that connection has now is replaced.", "¿Escribir la copia de \"%s\" en la conexión %lu? Se sustituye lo que tiene ahora esa conexión."},
+        {"Delete the mods of %016llX (/luma/titles)? The game plays as it came.", "¿Borrar los mods de %016llX (/luma/titles)? El juego se juega tal como venía."},
         {"Turbo %u/s", "Turbo %u/s"},
         {"%u presses a second", "%u pulsaciones por segundo"},
         {"Held for as long as you hold it", "Pulsado mientras lo mantengas"},

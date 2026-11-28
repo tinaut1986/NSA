@@ -46,7 +46,8 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .tool{position:relative}
 
 /* the shell: status bar, menu, screen */
-.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
+.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;height:100vh;height:100dvh;position:relative;z-index:1}
+.bdcanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .topbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--card);border-bottom:var(--bw) solid var(--line);font-size:13px;color:var(--muted);min-height:44px}
 .brand{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;font-size:16px}
 .brand .logo{width:26px;height:26px;border-radius:7px;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;transition:background-color .45s}
@@ -242,7 +243,26 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .opt .l{flex:1;min-width:160px}
 .opt .l b{display:block;font-weight:600}
 .opt .l span{color:var(--muted);font-size:13px}
-.opt .ctl{display:flex;align-items:center;gap:10px}
+.opt .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%}
+.rmacts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 12px}
+.pickbar{position:sticky;bottom:10px;margin:0 18px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;z-index:3}
+.pickbar[hidden]{display:none}
+.titlebar .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.stdesc{margin:0 0 12px;line-height:1.45}
+.stshots{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}
+.stshots img{height:120px;border-radius:var(--rs);border:var(--bw) solid var(--line);display:block}
+.rmfoot{position:sticky;bottom:0;z-index:2}
+.rmcanvas{padding:6px 0 10px}
+.rmhint{display:flex;align-items:center;gap:8px;color:var(--accent);font-size:13px;margin-bottom:6px}
+.rmscr{width:100%;max-width:480px;aspect-ratio:4/3;display:block;background:var(--bg);border:var(--bw) solid var(--line);border-radius:var(--rs);touch-action:none}
+.rmstick{width:100%;max-width:240px;aspect-ratio:1;display:block;background:var(--bg);border-radius:50%;touch-action:none}
+.rmscr.placing,.rmstick.placing{cursor:crosshair;outline:2px solid var(--accent)}
+.rkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:4px 0 8px}
+.rkg small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.rkg>div{display:flex;flex-wrap:wrap;gap:6px}
+.rkb{min-width:42px;height:34px;padding:0 10px;border-radius:var(--rs);border:var(--bw) solid var(--line);background:var(--bg);font-weight:600}
+.rkb.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.rkb:disabled{opacity:.35;cursor:default}
 .vol{display:flex;align-items:center;gap:10px;width:100%;padding:0 0 10px 34px}
 .vol span{width:44px;text-align:right;color:var(--muted);font-size:13px}
 .themes{display:flex;gap:10px;flex-wrap:wrap}
@@ -419,7 +439,47 @@ en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wr
   te_edit:'Edit the theme',te_editsub:'Change it here and see it at once, on this page and on the console. A built-in theme is saved as a new one of yours.',te_name:'Name',te_from:'Start from',te_colours:'Colours of',te_day:'Day',te_night:'Night',te_alpha:'Opacity',te_c:{background:'Background',surface:'Surface',border:'Border',text:'Text',textMuted:'Secondary text',scrim:'Behind dialogs',success:'Success',successSoft:'Success badge',danger:'Danger',warning:'Warning'},te_radius:'Corners',te_blank:'Blank template',te_myname:'My theme',te_savenew:'Save as a new theme',te_delete:'Delete this theme',te_confirmdel:'Delete the theme "%s"? Its file is removed from the SD card.',te_deleted:'Theme deleted.',te_border:'Outline width',te_font:'Font',te_system:'System',te_bars:'Progress bars',te_smooth:'Smooth',te_blocks:'Blocks',te_dialogs:'Dialogs',te_window:'Window',te_sheet:'Sheet from below',te_menu:'Main menu',te_buttons:'Buttons',te_tiles:'Big tiles',te_grid:'Icon grids',te_scroll:'Scroll down',te_pages:'Pages sideways',te_live:'Show it on the console',te_livesub:'The console draws the theme as you edit it.',te_save:'Save',te_discard:'Discard',te_saved:'Theme saved and in use.',
   ap:'Appearance',theme:'Theme',themesub:'How every screen looks, here and on the console.',accent:'Accent colour',night:'Night mode',nightsub:'Auto: from 20:00 to 8:00 by the console\'s clock.',off:'Off',on:'On',auto:'Auto',language:'Language',lsystem:'Console\'s',
   snd:'Sound',sounds:'Interface sounds',soundssub:'Ticks and clicks; Alerts plays only success and error.',alerts:'Alerts',all:'All',music:'Background music',musicsub:'Made on the console as it plays.',m_lift:'Lift',m_calm:'Calm',m_shop:'Shop',m_songs:'My songs',m_all:'All my songs (shuffled)',m_songsub:'The MP3, WAV, FLAC and Ogg files in /nsa/music/ on the SD card.',
-  page:'This page',pmusic:'Console music here',pmusicsub:'Plays the song the console is playing, in its style and volume. Needs the console to have made it once.',psound:'Sounds in this page',psoundsub:'The console\'s tones, played by the browser (as set above).',pmotion:'Animations',pmotionsub:'Movement in lists, sheets and screens.',signout:'Sign out',signoutsub:'Forget the PIN in this browser.',about:'Console',address:'Address'},
+  page:'This page',pmusic:'Console music here',pmusicsub:'Plays the song the console is playing, in its style and volume. Needs the console to have made it once.',psound:'Sounds in this page',psoundsub:'The console\'s tones, played by the browser (as set above).',pmotion:'Animations',pmotionsub:'Movement in lists, sheets and screens.',signout:'Sign out',signoutsub:'Forget the PIN in this browser.',about:'Console',address:'Address',pbackdrop:'Animated background here',pbackdropsub:'The one chosen for the console, drawn behind this page by this browser.',card:'Game card',region:'Region',pick:'Mark several',picked:'%n marked',
+  bt_title:'Screen brightness',bt_custom:'Custom range',bt_customsub:'Off: the console\'s own levels. On: its five levels spread between the two bars (auto-brightness too).',bt_low:'Lowest',bt_high:'Highest',
+  dt_zone:'Time zone',dt_zonesub:'For summer time and setting the clock from the Internet.',dt_auto:'The country\'s',dt_sync:'The console\'s clock',dt_syncsub:'Set it now from the Internet.',dt_syncnow:'Set it now',dt_synced:'Clock set (it moved %n s).',
+  wf_title:'Wi-Fi connections',wf_slot:'Connection %n',wf_empty:'Empty',wf_inuse:'in use',wf_backup:'Copy',wf_copies:'Copies on the SD card',wf_restore:'Write into…',
+  wf_note:'Copies go to /3ds/WifiManager, as WifiManager keeps them. Writing a copy into a connection and deleting a copy ask on the console. Passwords stay on the console.',store:'Store',so_nocopy:'No copy yet',so_note:'The page reads the copy of each catalogue the console keeps: open a store on the console once (Store) to get it, and again to bring it up to date. Getting an app asks on the console.',
+  so_cat:'Category',so_updated:'Updated',so_stars:'Stars',so_console:'Console',so_onconsole:'on the console',so_install:'Download and install the CIA',so_reinstall:'Install the CIA again',
+  so_download:'Download the .3dsx into /3ds/',so_redownload:'Download the .3dsx again',so_others:'Other downloads',so_asks:'The console asks before it downloads (and offers the download queue).',
+  stc_game:'Games',stc_utility:'Utilities',stc_emulator:'Emulators',stc_app:'Apps',stc_save_tool:'Save tools',stc_firm:'Firmware',stc_theme:'Themes',stc_other:'Other',ut_title:'Utilities',ut_sub:'They run on the console, which asks there first.',ut_dsp:'DSP firmware',ut_dump:'Dump the console\'s',ut_luma:'Game patching (Luma3DS)',ut_toggle:'Turn the other way',
+  ut_power:'Restart or power off',ut_restart:'Restart',ut_off:'Power off',tools:'Tools',ta_sendcia:'Send to another 3DS as a CIA',ta_exportcia:'Export as CIA (to the SD card)',ta_icon:'Extract the icon',ta_exefs:'Extract the ExeFS',ta_seed:'Import its seed',
+  ta_svexport:'Export the secure value',ta_svimport:'Import the secure value',ta_svdelete:'Delete the secure value',ta_mods:'Delete its mods',
+  sv_backup:'Back up now (to the SD card)',sv_send:'Send it to another 3DS',sv_sendbackup:'Send this backup to another 3DS',
+  fa_installdel:'Install and delete',fa_ticket:'Install the ticket',fa_ticketdel:'Install the ticket and delete',fa_run:'Run the program',fa_home:'Install in the HOME Menu',
+  fa_view:'View its contents',fa_extract:'Extract to a folder',fa_extracthere:'Extract here',fa_send:'Send to another 3DS',fa_installall:'Install all CIAs and tickets',
+  fa_installalldel:'Install all and delete them',fa_size:'Calculate the size',fa_delcias:'Delete all CIAs',fa_deltickets:'Delete all tickets',fa_counting:'Counting…',fa_sizeis:'%s in %f files and %d folders.',pending:'Pending titles',mods:'Game mods',delticket1:'Delete this ticket',delunused:'Delete unused tickets',delext:'Delete this extra data',
+  delpending:'Delete this pending title',delpendingall:'Delete all pending titles',nopending:'No title is waiting to finish installing.',nomods:'No mods in /luma/titles.',
+  delmods:'Delete these mods',md_installed:'Installed',md_related:'Update or DLC installed',md_none:'Not installed',md_state:'Game',md_contents:'Contents',md_files:'Files',
+  md_romfs:'romfs',md_code:'code patch',md_exheader:'exheader',md_locale:'locale',md_other:'other files',
+  st_console:'Console and servers',st_backdrop:'Animated background',st_backdropsub:'On the console\'s top screen.',st_bd:['Off','Bubbles','Snow','Stars','Fireflies','Forest','Threads','Energy'],
+  st_channel:'Update channel',st_channelsub:'Beta gets new versions first.',st_stable:'Stable',st_auto:'Check at start',st_autosub:'NSA looks for a new version when it opens.',
+  st_ftp:'FTP server',st_ftpsub:'Files over FTP, on the port below.',st_ftpport:'FTP port',st_ftpportsub:'Clients connected on the old one are dropped.',st_ftpmusic:'Pause music for FTP',st_ftpmusicsub:'While a client sends or receives files.',
+  st_links:'Links from web pages',st_linkssub:'Pages that send links to the console (3ds.local).',st_awake:'Servers with the lid closed',st_awakesub:'The console does not sleep while a server is on.',
+  st_webonly:'The web server\'s own options (on/off, PIN) are changed on the console: from here they would cut this page off.',
+  st_clockcard:'Date and time',st_clock:'Clock',st_order:'Date order',st_summer:'Summer time',st_region:'By region',st_24:'24 hours',st_12:'12 hours',st_dm:'Day/month',st_md:'Month/day',
+  st_byzone:'By the zone',st_never:'Never',st_always:'Always',st_sync:'Set the clock at start',st_syncsub:'From the Internet, when NSA opens.',remap:'Button remapping',r_title:'Button remapping',r_face:'Buttons',r_shoulder:'Shoulders',r_system:'START and SELECT',r_dpad:'D-Pad',r_cpad:'Circle Pad',r_cstick:'C-Stick',r_nothing:'Nothing',
+  r_pickone:'Choose at least one button.',r_hidonly:'ZL, ZR and the C-Stick cannot do this yet.',r_active:'NSA\'s remapping is on',r_unsupported:'This console\'s HID module is not one NSA knows',
+  r_rehid:'Rehid is installed',r_rehidsub:'Move its remapping to NSA on the console: Utilities → Button remapping.',r_other:'Another patch of the HID module',r_othersub:'/luma/sysmodules has a patch that is not NSA\'s: delete it from a computer to use NSA\'s remapping.',
+  r_off:'Remapping off',r_offsub:'The console\'s own buttons. Turning it on keeps what was set before.',r_turnon:'Turn on',r_turnoff:'Turn off',r_confirmoff:'Turn the remapping off? The console\'s own buttons from the next start; games keep their own remappings for later.',
+  r_noluma:'Luma3DS does not load it',r_nolumasub:'Its option "Enable loading external FIRMs and modules" is off.',r_lumaon:'Turn that option on',r_pending:'Restart the console to apply the changes',r_pendingsub:'The global remapping changes when the console starts again.',
+  r_restart:'Restart the console',r_noir:'ZL, ZR and the C-Stick:',r_global:'Every game',r_globalsub:'Every game without a remapping of its own, and HOME Menu',r_changes:'%n changes',r_change1:'1 change',r_damaged:'Damaged file: the game uses the global remapping',
+  r_addgame:'Add a game',r_addgamesub:'A remapping of its own, used instead of the global one',r_addgametext:'The game, from those installed:',r_nogames:'Every installed game already has one.',r_unsaved:'The changes were not saved.',
+  r_buttons:'Buttons',r_buttonssub:'Pressing the first buttons gives the game the second ones. A combo is taken before a single button; a turbo presses them again and again while held.',
+  r_turbo:'Turbo',r_noturbo:'No turbo',r_persec:'Turbo %n/s',r_addbutton:'Add a button',r_press:'The buttons you will press',r_get:'The buttons the game gets',r_same:'The game would get the same buttons: nothing to change.',
+  r_touch:'Touch screen',r_touchsub:'Buttons that touch a point of the bottom screen, and zones of it that press a button (the game does not see those touches).',
+  r_point:'%k  →  touch at %x, %y',r_zone:'Zone %x, %y (%w × %h)  →  %k',r_addpoint:'Add a button that touches',r_addzone:'Add a touch zone',r_pointkey:'The button that touches the screen',r_zonekey:'The button the zone presses',
+  r_clickpoint:'Click the point the button will touch.',r_dragzone:'Drag from one corner of the zone to the other.',
+  r_cpadcard:'Circle Pad and C-Stick',r_mode:'Circle Pad and D-Pad',r_modesub:'One as the other, or both swapped.',r_m0:'Normal',r_m1:'Circle Pad as D-Pad',r_m2:'D-Pad as Circle Pad',r_m3:'Swapped',
+  r_dz:'Circle Pad dead zone',r_dzsub:'Small movements near the centre count as none: for one that drifts.',r_cdz:'C-Stick dead zone',r_cdzsub:'The same for the C-Stick of the New 3DS.',
+  r_stickssub:'Buttons that hold the Circle Pad at a position (to walk slowly, for one).',r_stickpos:'%k  →  Circle Pad at %x, %y (%p %)',r_addstick:'Add a button that moves the Circle Pad',r_stickkey:'The button that moves the Circle Pad',r_clickstick:'Click where the button will hold the Circle Pad.',
+  r_copyglobal:'Copy the global one here',r_delgame:'Delete this game\'s remapping',r_confirmdel:'Delete this game\'s remapping? It uses the global one again.',
+  r_globalwhen:'Every game without a remapping of its own, HOME Menu too. It changes when the console restarts.',r_gamewhen:'This game\'s own remapping, used instead of the global one. It changes the next time the game starts.',
+  r_saved:'Remapping saved.',r_savedrestart:'Remapping saved: it changes when the console restarts.'},
 es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wrong:'PIN incorrecto.',locked:'Demasiados PIN incorrectos: espera un minuto.',lost:'No se puede contactar con la consola.',failed:'Error: ',done:'Hecho.',
   g_manage:'Gestionar',g_tools:'Herramientas',system:'Sistema',sy_console:'Consola',sy_network:'Red',sy_storage:'Almacenamiento',sy_battery:'Batería',sy_region:'Región',sy_country:'País',sy_lang:'Idioma',sy_serial:'Número de serie',sy_devid:'ID de dispositivo',sy_screens:'Pantallas',sy_sysver:'Versión del sistema',sy_kernel:'Kernel',sy_mcu:'Firmware MCU',sy_runas:'Se ejecuta como',sy_uptime:'Encendida desde hace',sy_netmask:'Máscara',sy_gateway:'Puerta de enlace',sy_signal:'Señal',sy_mac:'Dirección MAC',sy_lease:'Concesión DHCP',sy_ftp:'Servidor FTP',sy_web:'Servidor web',sy_conn:'Conectada',sy_notconn:'Sin conexión',sy_port:'Puerto %n',sy_made:'Fabricada',sy_speed:'Velocidad',sy_writable:'Escritura',sy_cluster:'Tamaño de clúster',sy_freeof:'%a libres de %b',sy_sd:'Tarjeta SD',sy_voltage:'Voltaje',sy_temp:'Temperatura',sy_charger:'Cargador',sy_plugged:'Conectado',sy_unplugged:'Desconectado',sy_charging:'Cargando',sy_onadapter:'En el cargador, sin cargar',sy_onbat:'Con batería',sy_chrate:'Ritmo de carga',sy_drrate:'Ritmo de descarga',sy_fullin:'Llena en',sy_emptyin:'Vacía en',sy_level:'Nivel (0-5)',sy_measuring:'Midiendo…',sy_watched:'Observada durante',titles:'Títulos',files:'Archivos',tickets:'Tickets',extdata:'Datos extra',install:'Instalar',screen:'Pantalla',settings:'Ajustes',
   search:'Buscar',filter:'Filtrar',sort:'Ordenar',view:'Vista',list:'Lista',grid:'Cuadrícula',more:'Más',reload:'Recargar',close:'Cerrar',cancel:'Cancelar',ok:'Aceptar',save:'Guardar',
@@ -443,11 +503,66 @@ es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wron
   te_edit:'Editar el tema',te_editsub:'Cámbialo aquí y míralo al momento, en esta página y en la consola. Un tema de serie se guarda como uno nuevo tuyo.',te_name:'Nombre',te_from:'Partir de',te_colours:'Colores de',te_day:'Día',te_night:'Noche',te_alpha:'Opacidad',te_c:{background:'Fondo',surface:'Superficie',border:'Borde',text:'Texto',textMuted:'Texto secundario',scrim:'Detrás de los diálogos',success:'Hecho',successSoft:'Insignia de éxito',danger:'Peligro',warning:'Aviso'},te_radius:'Esquinas',te_blank:'Plantilla en blanco',te_myname:'Mi tema',te_savenew:'Guardar como tema nuevo',te_delete:'Borrar este tema',te_confirmdel:'¿Borrar el tema "%s"? Su archivo se elimina de la tarjeta SD.',te_deleted:'Tema borrado.',te_border:'Grosor del contorno',te_font:'Fuente',te_system:'Sistema',te_bars:'Barras de progreso',te_smooth:'Suave',te_blocks:'Bloques',te_dialogs:'Diálogos',te_window:'Ventana',te_sheet:'Hoja desde abajo',te_menu:'Menú principal',te_buttons:'Botones',te_tiles:'Losetas grandes',te_grid:'Cuadrículas de iconos',te_scroll:'Desplazar hacia abajo',te_pages:'Páginas en horizontal',te_live:'Mostrarlo en la consola',te_livesub:'La consola dibuja el tema mientras lo editas.',te_save:'Guardar',te_discard:'Descartar',te_saved:'Tema guardado y en uso.',
   ap:'Apariencia',theme:'Tema',themesub:'Cómo se ven todas las pantallas, aquí y en la consola.',accent:'Color de acento',night:'Modo noche',nightsub:'Auto: de 20:00 a 8:00 según el reloj de la consola.',off:'No',on:'Sí',auto:'Auto',language:'Idioma',lsystem:'El de la consola',
   snd:'Sonido',sounds:'Sonidos de la interfaz',soundssub:'Ticks y clics; Avisos solo suena al acabar bien o mal.',alerts:'Avisos',all:'Todos',music:'Música de fondo',musicsub:'La consola la compone mientras suena.',m_lift:'Lift',m_calm:'Calma',m_shop:'Tienda',m_songs:'Mis canciones',m_all:'Todas mis canciones (aleatorio)',m_songsub:'Los archivos MP3, WAV, FLAC y Ogg de /nsa/music/ en la tarjeta SD.',
-  page:'Esta página',pmusic:'Música de la consola aquí',pmusicsub:'Suena la canción que reproduce la consola, con su estilo y volumen. La consola tiene que haberla creado alguna vez.',psound:'Sonidos en esta página',psoundsub:'Los tonos de la consola, sonando en el navegador (como arriba).',pmotion:'Animaciones',pmotionsub:'Movimiento en listas, hojas y pantallas.',signout:'Cerrar sesión',signoutsub:'Olvidar el PIN en este navegador.',about:'Consola',address:'Dirección'}
+  page:'Esta página',pmusic:'Música de la consola aquí',pmusicsub:'Suena la canción que reproduce la consola, con su estilo y volumen. La consola tiene que haberla creado alguna vez.',psound:'Sonidos en esta página',psoundsub:'Los tonos de la consola, sonando en el navegador (como arriba).',pmotion:'Animaciones',pmotionsub:'Movimiento en listas, hojas y pantallas.',signout:'Cerrar sesión',signoutsub:'Olvidar el PIN en este navegador.',about:'Consola',address:'Dirección',pbackdrop:'Fondo animado aquí',pbackdropsub:'El que tiene elegido la consola, dibujado detrás de esta página por este navegador.',card:'Tarjeta',region:'Región',pick:'Marcar varios',picked:'%n marcados',
+  bt_title:'Brillo de la pantalla',bt_custom:'Rango propio',bt_customsub:'No: los niveles propios de la consola. Sí: sus cinco niveles repartidos entre las dos barras (también el brillo automático).',bt_low:'Mínimo',bt_high:'Máximo',
+  dt_zone:'Zona horaria',dt_zonesub:'Para el horario de verano y para poner en hora desde Internet.',dt_auto:'La del país',dt_sync:'El reloj de la consola',dt_syncsub:'Ponerlo en hora ahora desde Internet.',dt_syncnow:'Poner en hora',dt_synced:'Reloj en hora (se movió %n s).',
+  wf_title:'Conexiones Wi-Fi',wf_slot:'Conexión %n',wf_empty:'Vacía',wf_inuse:'en uso',wf_backup:'Copiar',wf_copies:'Copias en la SD',wf_restore:'Escribir en…',
+  wf_note:'Las copias van a /3ds/WifiManager, como las guarda WifiManager. Escribir una copia en una conexión y borrar una copia preguntan en la consola. Las contraseñas no salen de la consola.',store:'Tienda',so_nocopy:'Aún sin copia',so_note:'La página lee la copia de cada catálogo que guarda la consola: abre una tienda en la consola una vez (Tienda) para tenerla, y otra vez para ponerla al día. Al obtener una aplicación, la consola pregunta.',
+  so_cat:'Categoría',so_updated:'Actualizada',so_stars:'Estrellas',so_console:'Consola',so_onconsole:'en la consola',so_install:'Descargar e instalar el CIA',so_reinstall:'Instalar el CIA de nuevo',
+  so_download:'Descargar el .3dsx en /3ds/',so_redownload:'Descargar el .3dsx de nuevo',so_others:'Otras descargas',so_asks:'La consola pregunta antes de descargar (y ofrece la cola de descargas).',
+  stc_game:'Juegos',stc_utility:'Utilidades',stc_emulator:'Emuladores',stc_app:'Aplicaciones',stc_save_tool:'Herramientas de partidas',stc_firm:'Firmware',stc_theme:'Temas',stc_other:'Otros',ut_title:'Utilidades',ut_sub:'Se hacen en la consola, que pregunta allí antes.',ut_dsp:'Firmware DSP',ut_dump:'Volcar el de la consola',ut_luma:'Parcheo de juegos (Luma3DS)',ut_toggle:'Cambiarlo',
+  ut_power:'Reiniciar o apagar',ut_restart:'Reiniciar',ut_off:'Apagar',tools:'Herramientas',ta_sendcia:'Enviar a otra 3DS como CIA',ta_exportcia:'Exportar como CIA (a la SD)',ta_icon:'Extraer el icono',ta_exefs:'Extraer el ExeFS',ta_seed:'Importar su semilla',
+  ta_svexport:'Exportar el valor seguro',ta_svimport:'Importar el valor seguro',ta_svdelete:'Borrar el valor seguro',ta_mods:'Borrar sus mods',
+  sv_backup:'Hacer una copia ahora (en la SD)',sv_send:'Enviarla a otra 3DS',sv_sendbackup:'Enviar esta copia a otra 3DS',
+  fa_installdel:'Instalar y borrar',fa_ticket:'Instalar el ticket',fa_ticketdel:'Instalar el ticket y borrar',fa_run:'Ejecutar el programa',fa_home:'Instalar en el menú HOME',
+  fa_view:'Ver su contenido',fa_extract:'Extraer en una carpeta',fa_extracthere:'Extraer aquí',fa_send:'Enviar a otra 3DS',fa_installall:'Instalar todos los CIA y tickets',
+  fa_installalldel:'Instalar todo y borrarlo',fa_size:'Calcular el tamaño',fa_delcias:'Borrar todos los CIA',fa_deltickets:'Borrar todos los tickets',fa_counting:'Contando…',fa_sizeis:'%s en %f archivos y %d carpetas.',pending:'Títulos pendientes',mods:'Mods de juegos',delticket1:'Borrar este ticket',delunused:'Borrar los tickets sin usar',delext:'Borrar estos datos extra',
+  delpending:'Borrar este título pendiente',delpendingall:'Borrar todos los títulos pendientes',nopending:'Ningún título espera a terminar de instalarse.',nomods:'No hay mods en /luma/titles.',
+  delmods:'Borrar estos mods',md_installed:'Instalado',md_related:'Actualización o DLC instalados',md_none:'No instalado',md_state:'Juego',md_contents:'Contenido',md_files:'Archivos',
+  md_romfs:'romfs',md_code:'parche de código',md_exheader:'exheader',md_locale:'locale',md_other:'otros archivos',
+  st_console:'Consola y servidores',st_backdrop:'Fondo animado',st_backdropsub:'En la pantalla superior de la consola.',st_bd:['No','Burbujas','Nieve','Estrellas','Luciérnagas','Bosque','Hilos','Energía'],
+  st_channel:'Canal de actualizaciones',st_channelsub:'Beta recibe antes las versiones nuevas.',st_stable:'Estable',st_auto:'Comprobar al arrancar',st_autosub:'NSA busca una versión nueva al abrirse.',
+  st_ftp:'Servidor FTP',st_ftpsub:'Archivos por FTP, en el puerto de abajo.',st_ftpport:'Puerto FTP',st_ftpportsub:'Los clientes conectados al anterior se desconectan.',st_ftpmusic:'Pausar la música con FTP',st_ftpmusicsub:'Mientras un cliente envía o recibe archivos.',
+  st_links:'Enlaces desde páginas web',st_linkssub:'Páginas que envían enlaces a la consola (3ds.local).',st_awake:'Servidores con la tapa cerrada',st_awakesub:'La consola no se duerme mientras hay un servidor encendido.',
+  st_webonly:'Las opciones del propio servidor web (encendido, PIN) se cambian en la consola: desde aquí cortarían esta página.',
+  st_clockcard:'Fecha y hora',st_clock:'Reloj',st_order:'Orden de la fecha',st_summer:'Horario de verano',st_region:'Por región',st_24:'24 horas',st_12:'12 horas',st_dm:'Día/mes',st_md:'Mes/día',
+  st_byzone:'Según la zona',st_never:'Nunca',st_always:'Siempre',st_sync:'Poner en hora al arrancar',st_syncsub:'Desde Internet, al abrir NSA.',remap:'Reasignación de botones',r_title:'Reasignación de botones',r_face:'Botones',r_shoulder:'Gatillos',r_system:'START y SELECT',r_dpad:'Cruz',r_cpad:'Deslizante',r_cstick:'Palanca C',r_nothing:'Nada',
+  r_pickone:'Elige al menos un botón.',r_hidonly:'ZL, ZR y la palanca C todavía no pueden hacer esto.',r_active:'La reasignación de NSA está activa',r_unsupported:'El módulo HID de esta consola no es uno que NSA conozca',
+  r_rehid:'Rehid está instalado',r_rehidsub:'Pasa su reasignación a NSA en la consola: Utilidades → Reasignación de botones.',r_other:'Otro parche del módulo HID',r_othersub:'/luma/sysmodules tiene un parche que no es de NSA: bórralo desde un ordenador para usar la reasignación de NSA.',
+  r_off:'Reasignación desactivada',r_offsub:'Los botones propios de la consola. Al activarla se recupera lo que había.',r_turnon:'Activar',r_turnoff:'Desactivar',r_confirmoff:'¿Desactivar la reasignación? Los botones propios de la consola desde el próximo arranque; los juegos conservan sus reasignaciones para más adelante.',
+  r_noluma:'Luma3DS no la carga',r_nolumasub:'Su opción "Enable loading external FIRMs and modules" está desactivada.',r_lumaon:'Activar esa opción',r_pending:'Reinicia la consola para aplicar los cambios',r_pendingsub:'La reasignación global cambia cuando la consola arranca de nuevo.',
+  r_restart:'Reiniciar la consola',r_noir:'ZL, ZR y la palanca C:',r_global:'Todos los juegos',r_globalsub:'Todos los juegos sin reasignación propia, y el menú HOME',r_changes:'%n cambios',r_change1:'1 cambio',r_damaged:'Archivo dañado: el juego usa la reasignación global',
+  r_addgame:'Añadir un juego',r_addgamesub:'Una reasignación propia, en lugar de la global',r_addgametext:'El juego, de los instalados:',r_nogames:'Todos los juegos instalados ya tienen una.',r_unsaved:'Los cambios no se guardaron.',
+  r_buttons:'Botones',r_buttonssub:'Pulsar los primeros botones le da al juego los segundos. Una combinación va antes que un botón solo; un turbo los pulsa una y otra vez mientras los mantienes.',
+  r_turbo:'Turbo',r_noturbo:'Sin turbo',r_persec:'Turbo %n/s',r_addbutton:'Añadir un botón',r_press:'Los botones que pulsarás',r_get:'Los botones que recibe el juego',r_same:'El juego recibiría los mismos botones: no hay nada que cambiar.',
+  r_touch:'Pantalla táctil',r_touchsub:'Botones que tocan un punto de la pantalla inferior, y zonas de ella que pulsan un botón (el juego no ve esos toques).',
+  r_point:'%k  →  toque en %x, %y',r_zone:'Zona %x, %y (%w × %h)  →  %k',r_addpoint:'Añadir un botón que toque',r_addzone:'Añadir una zona táctil',r_pointkey:'El botón que toca la pantalla',r_zonekey:'El botón que pulsa la zona',
+  r_clickpoint:'Haz clic en el punto que tocará el botón.',r_dragzone:'Arrastra de una esquina de la zona a la otra.',
+  r_cpadcard:'Botón deslizante y palanca C',r_mode:'Deslizante y cruz',r_modesub:'Uno como el otro, o los dos intercambiados.',r_m0:'Normal',r_m1:'Deslizante como cruz',r_m2:'Cruz como deslizante',r_m3:'Intercambiados',
+  r_dz:'Zona muerta del Botón deslizante',r_dzsub:'Los movimientos pequeños cerca del centro no cuentan: para uno que se mueve solo.',r_cdz:'Zona muerta de la palanca C',r_cdzsub:'Lo mismo para la palanca C de la New 3DS.',
+  r_stickssub:'Botones que mantienen el Botón deslizante en una posición (para andar despacio, por ejemplo).',r_stickpos:'%k  →  Deslizante en %x, %y (%p %)',r_addstick:'Añadir un botón que mueva el Botón deslizante',r_stickkey:'El botón que mueve el Botón deslizante',r_clickstick:'Haz clic donde el botón mantendrá el Botón deslizante.',
+  r_copyglobal:'Copiar aquí la global',r_delgame:'Borrar la reasignación de este juego',r_confirmdel:'¿Borrar la reasignación de este juego? Vuelve a usar la global.',
+  r_globalwhen:'Todos los juegos sin reasignación propia, también el menú HOME. Cambia cuando la consola se reinicia.',r_gamewhen:'La reasignación propia de este juego, en lugar de la global. Cambia la próxima vez que se abre el juego.',
+  r_saved:'Reasignación guardada.',r_savedrestart:'Reasignación guardada: cambia cuando la consola se reinicia.'}
 };
 const store = { get(k,d){ try { const v = localStorage.getItem('nsa.'+k); return v===null ? d : JSON.parse(v); } catch(e){ return d; } },
                 set(k,v){ try { localStorage.setItem('nsa.'+k, JSON.stringify(v)); } catch(e){} } };
-let L = store.get('lang', (navigator.language||'en').startsWith('es') ? 'es' : 'en'), T = WORDS[L];
+// English and Spanish are here; the console's other languages come from /lang/<code>.json when used (over English: a word
+// one does not have yet shows in English).
+const LANGS = ['en','es','ca','fr','de','it','pt','ru','ja','zh','tw'];
+function browserLang(){
+  const n = (navigator.language||'en').toLowerCase();
+  if(n.startsWith('zh')) return /tw|hk|mo|hant/.test(n) ? 'tw' : 'zh';
+  return LANGS.includes(n.slice(0, 2)) ? n.slice(0, 2) : 'en';
+}
+function mergeWords(a, b){ const o = Object.assign({}, a); for(const k in b) o[k] = b[k] && typeof b[k]==='object' && !Array.isArray(b[k]) ? mergeWords(a[k]||{}, b[k]) : b[k]; return o; }
+async function langWords(code){
+  if(code==='en') return WORDS.en;
+  if(!WORDS[code]) try { const r = await fetch('/lang/'+code+'.json'); if(r.ok) WORDS[code] = await r.json(); } catch(e){}
+  return WORDS[code] ? mergeWords(WORDS.en, WORDS[code]) : WORDS.en;
+}
+let L = store.get('lang', browserLang()), T = L==='es' ? WORDS.es : WORDS.en;
+if(L!=='en' && L!=='es') langWords(L).then(w => { if(L===store.get('lang', browserLang())){ T = w; if($('app') && !$('app').hidden){ buildRail(); route(true); } } });
 const tr = (k, a) => { let s = T[k] ?? k; if(a) for(const x in a) s = s.replace('%'+x, a[x]); return s; };
 
 // ---- little helpers ----
@@ -686,7 +801,7 @@ addEventListener('mousedown', e => { if(openMenu && !openMenu.contains(e.target)
 addEventListener('keydown', e => { if(e.key==='Escape') closeMenu(); });
 addEventListener('blur', closeMenu);
 const menuAt = (btn, items) => { const r = btn.getBoundingClientRect(); menu(r.left, r.bottom+6, items); };
-// The console's languages, each in its own name. The page itself has English and Spanish words; the others show English.
+// The console's languages, each in its own name; the page follows the one chosen (its words from /lang/ but English and Spanish).
 function langSelect(value){
   const names = [['system',T.lsystem],['en','English'],['es','Español'],['ca','Català'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['pt','Português'],['ru','Русский'],['ja','日本語'],['zh','简体中文'],['tw','繁體中文']];
   const sel = h('select', {'aria-label':T.language}, names.map(([v, n]) => h('option', {value:v, text:n, selected:v===value})));
@@ -717,6 +832,7 @@ async function loadTheme(){
     s.colorScheme = t.night ? 'dark' : 'light';
     document.body.classList.toggle('pixel', !!t.pixel);
     if(current==='settings') renderSettings();
+    bdApply();
   } catch(e){}
 }
 loadTheme(); setInterval(() => { if(!document.hidden) loadTheme(); }, 5000);
@@ -751,9 +867,11 @@ async function login(p, auto){
 }
 function applyConsoleSettings(){
   soundMode = settings.sounds; soundVolume = settings.soundVolume;
+  bdApply();
   syncMusic();
-  const want = settings.language==='es' ? 'es' : settings.language==='en' ? 'en' : (navigator.language||'en').startsWith('es') ? 'es' : 'en';
-  if(want!==L){ L = want; T = WORDS[L]; document.documentElement.lang = L; store.set('lang', L); if(!$('app').hidden){ buildRail(); route(true); } }
+  const want = LANGS.includes(settings.language) ? settings.language : browserLang();
+  if(want!==L){ L = want; store.set('lang', L); document.documentElement.lang = L==='tw' ? 'zh-TW' : L==='zh' ? 'zh-CN' : L;
+    langWords(want).then(w => { if(L!==want) return; T = w; if(!$('app').hidden){ buildRail(); route(true); } }); }
 }
 document.documentElement.lang = L;
 
@@ -837,7 +955,7 @@ function dropDeleted(list){
 })();
 
 // ---- the menu and the screens (#titles, #files/sd/path...) ----
-const SCREENS = [['g_manage'], ['titles','apps'], ['files','folder'], ['tickets','ticket'], ['extdata','database'], ['g_tools'], ['install','world-download'], ['screen','device-desktop'], ['system','3ds'], ['settings','settings']];
+const SCREENS = [['g_manage'], ['titles','apps'], ['files','folder'], ['tickets','ticket'], ['extdata','database'], ['pending','clock'], ['mods','puzzle'], ['g_tools'], ['install','world-download'], ['store','building-store'], ['screen','device-desktop'], ['remap','device-gamepad-2'], ['system','3ds'], ['settings','settings']];
 let current = '';
 function buildRail(){
   const r = $('rail'); r.textContent = '';
@@ -864,7 +982,7 @@ function emptyEl(icon, text, sub){ return h('div', {class:'empty'}, ic(icon), h(
 function skeletonRows(n){ return Array.from({length:n}, (_, i) => h('div', {class:'row', vars:{i}}, h('div', {class:'pic'}), h('div', {class:'txt'}, h('div', {class:'nm'}, h('span', {class:'sk', style:'width:'+(40+((i*37)%45))+'%'})), h('div', {class:'sub'}, h('span', {class:'sk', style:'width:30%'}))))); }
 
 // ---- titles ----
-const TV = {kind:store.get('t.kind','game'), media:store.get('t.media','all'), sort:store.get('t.sort','name'), view:store.get('t.view','list'), group:store.get('t.group', true), text:''};
+const TV = {kind:store.get('t.kind','game'), media:store.get('t.media','all'), region:store.get('t.region','all'), sort:store.get('t.sort','name'), view:store.get('t.view','list'), group:store.get('t.group', true), text:'', picking:false};
 let titles = null, titleRows = new Map(), titlesLoading = false;
 // Grouping, as on the console: an update or DLC whose game is in the list (same low 32 bits of the ID) hides behind it,
 // and the game shows how many hang from it. Only while games are shown (Games or All).
@@ -883,18 +1001,36 @@ screens.titles = {
     const list = h('div', {class:'list anim'+(TV.view==='grid'?' grid':''), id:'tlist'});
     const count = h('small', {id:'tcount'});
     const filterBtn = tool('filter', T.filter, e => menuAt(e.currentTarget, [T.kind, seg(KINDS(), TV.kind, v => { TV.kind = v; store.set('t.kind', v); applyTitles(true); }), T.media,
-      seg([['all',T.k_all],['sd','SD'],['nand','NAND']], TV.media, v => { TV.media = v; store.set('t.media', v); applyTitles(true); }),
-      T.group, seg([['y',T.yes],['n',T.no]], TV.group ? 'y' : 'n', v => { TV.group = v==='y'; store.set('t.group', TV.group); applyTitles(true); })]), TV.kind!=='game'||TV.media!=='all' ? 'on' : '');
+      seg([['all',T.k_all],['sd','SD'],['nand','NAND'],['card',T.card]], TV.media, v => { TV.media = v; store.set('t.media', v); applyTitles(true); }),
+      T.region, seg([['all',T.k_all],['eur','EUR'],['usa','USA'],['jpn','JPN'],['aus','AUS'],['chn','CHN'],['kor','KOR'],['twn','TWN']], TV.region, v => { TV.region = v; store.set('t.region', v); applyTitles(true); }),
+      T.group, seg([['y',T.yes],['n',T.no]], TV.group ? 'y' : 'n', v => { TV.group = v==='y'; store.set('t.group', TV.group); applyTitles(true); })]), TV.kind!=='game'||TV.media!=='all'||TV.region!=='all' ? 'on' : '');
     const sortBtn = tool('arrows-sort', T.sort, e => menuAt(e.currentTarget, [['name',T.s_name,'list'],['size',T.s_size,'database'],['id',T.s_id,'key']].map(([v,l,i]) =>
       [TV.sort===v ? 'check' : i, l, () => { TV.sort = v; store.set('t.sort', v); applyTitles(); }])));
     const viewBtn = tool(TV.view==='grid' ? 'list' : 'layout-grid', T.view, e => { TV.view = TV.view==='grid' ? 'list' : 'grid'; store.set('t.view', TV.view); list.classList.toggle('grid', TV.view==='grid'); setIcon(e.currentTarget.firstChild, TV.view==='grid' ? 'list' : 'layout-grid'); sfx('tick'); });
+    const pickBtn = tool('square-check', T.pick, () => setPicking(!TV.picking), TV.picking ? 'on' : '');
     const moreBtn = tool('dots', T.more, e => menuAt(e.currentTarget, [['upload', T.sendpkg, sendPackage], ['refresh', T.reload, () => { titles = null; titleRows.clear(); tcache = {}; store.set(tcName(), {}); icons.clear(); idbDo('readwrite', s => s.clear()); route(true); }]]));
-    const el = screenEl(h('h2', {}, T.titles, count), [searchBox(TV.text, v => { TV.text = v; applyTitles(); }), filterBtn, sortBtn, viewBtn, moreBtn], h('div', {class:'scroll'}, list));
+    const el = screenEl(h('h2', {}, T.titles, count), [searchBox(TV.text, v => { TV.text = v; applyTitles(); }), pickBtn, filterBtn, sortBtn, viewBtn, moreBtn], h('div', {class:'scroll'}, list), );
+    el.append(h('div', {class:'pickbar card', id:'pickbar', hidden:!TV.picking}));
+    setTimeout(drawPickBar);
     if(titles){ for(const t of titles) list.append(titleRows.get(tkey(t))); setTimeout(() => { applyTitles(); requeueTitles(); }); }
     else { list.append(...skeletonRows(10)); loadTitles(); }
     return el;
   }
 };
+// Several titles at once, as Titles' marking on the console: send, export as CIA, delete (the console asks).
+function setPicking(on){ TV.picking = on; if(!on) titleRows.forEach(r => { r._picked = false; r.classList.remove('sel'); }); route(true); }
+function togglePick(r){ r._picked = !r._picked; r.classList.toggle('sel', r._picked); sfx('tick'); drawPickBar(); }
+function drawPickBar(){
+  const bar = $('pickbar'); if(!bar) return; bar.hidden = !TV.picking; if(!TV.picking) return;
+  const picked = [...titleRows.values()].filter(r => r._picked), n = picked.length;
+  const go = what => run(async () => { await api('POST', 'titles/'+what, null, picked.map(r => r._t.id+' '+r._t.media).join('\n')); askedToast('ok'); });
+  bar.replaceChildren(h('b', {text:tr('picked', {n})}), h('span', {style:'flex:1'}),
+    h('button', {class:'btn', disabled:!n, onclick:() => go('send')}, ic('3ds', 16), T.fa_send),
+    h('button', {class:'btn', disabled:!n, onclick:() => go('export')}, ic('package', 16), T.ta_exportcia),
+    h('button', {class:'btn danger', disabled:!n, onclick:() => go('delete')}, ic('trash', 16), T.deleteTitle),
+    h('button', {class:'btn danger', disabled:!n, onclick:() => go('delete-ticket')}, ic('trash-x', 16), T.delticket),
+    tool('x', T.cancel, () => setPicking(false)));
+}
 async function loadTitles(){
   if(titlesLoading) return; titlesLoading = true;
   try {
@@ -916,7 +1052,7 @@ function titleRow(t){
     h('div', {class:'meta'}, h('span', {class:'badge'+(t.media==='nand'?' n':''), text:t.media.toUpperCase()})), ic('chevron-right', 16));
   r.lastChild.classList.add('chev');
   r._t = t; r._pic = pic;
-  r.onclick = () => TV.group && extrasOf.has(tkey(t)) ? chainSheet(t, r) : titleSheet(t, r);
+  r.onclick = () => TV.picking ? togglePick(r) : TV.group && extrasOf.has(tkey(t)) ? chainSheet(t, r) : titleSheet(t, r);
   r.onkeydown = e => { if(e.key==='Enter') r.onclick(); };
   r._count = h('span', {class:'cnt', hidden:true}); r.append(r._count);
   r.title = t.id;
@@ -924,7 +1060,7 @@ function titleRow(t){
 }
 // Names and icons are kept in this browser per console (and title version), so the list fills at once the next time.
 // Reload in the menu forgets them.
-const tcName = () => 'tc2.'+(info.console||'');
+const tcName = () => 'tc3.'+(info.console||'');   // 3: with the regions
 let tcache = null;
 const tcKey = t => t.id+t.media+t.version;
 function tcGet(t){ if(!tcache) tcache = store.get(tcName(), {}); return tcache[tcKey(t)]; }
@@ -963,7 +1099,9 @@ function applyTitles(animate){
   let shown = 0;
   for(const r of rows){
     const t = r._t, nm = ((r._d && r._d.name)||'')+' '+((r._d && r._d.publisher)||'')+' '+t.id;
-    const ok = kindOk(t) && (TV.media==='all' || t.media===TV.media) && (!TV.text || nm.toLowerCase().includes(TV.text));
+    const regions = r._d && r._d.regions;
+    const regionOk = TV.region==='all' || !regions || !regions.length || regions.includes('free') || regions.includes(TV.region);
+    const ok = kindOk(t) && (TV.media==='all' || t.media===TV.media) && regionOk && (!TV.text || nm.toLowerCase().includes(TV.text));
     const hide = TV.group && t._linked && (TV.kind==='game' || TV.kind==='all');
     r.hidden = !ok || hide; if(!r.hidden) shown++;
     const n = TV.group && extrasOf.has(tkey(t)) ? extrasOf.get(tkey(t)).length : 0;
@@ -1011,13 +1149,26 @@ function titleSheetShow(t, r, back){
     cells([[T.id, t.id], [T.code, d.code], [T.version, fmtVer(t.version)+' ('+t.version+')'], [T.size, fmtSize(t.size)], [T.media, t.media.toUpperCase()], [T.kind, kindName]]),
     actions([
       (t.kind==='game'||t.kind==='demo') && ['player-play', T.launch, () => launchTitle(t, name)],
+      (t.kind==='game'||t.kind==='demo') && ['device-gamepad-2', T.r_title, () => { location.hash = '#remap/'+t.id.toUpperCase(); }],
       data.length && T.data,
       ...data.map(([k, label, icon]) => [icon, T[label], () => dataSheet(t, name, k, T[label]), {note:'›'}]),
+      T.tools,
+      ['3ds', T.ta_sendcia, () => titleAction(t, 'send-cia')],
+      ['package', T.ta_exportcia, () => titleAction(t, 'export-cia')],
+      ['photo', T.ta_icon, () => titleAction(t, 'extract-icon')],
+      ['file-code', T.ta_exefs, () => titleAction(t, 'extract-exefs')],
+      t.kind!=='system' && ['key', T.ta_seed, () => titleAction(t, 'import-seed')],
+      t.kind!=='system' && ['shield-lock', T.ta_svexport, () => titleAction(t, 'sv-export')],
+      t.kind!=='system' && ['shield-lock', T.ta_svimport, () => titleAction(t, 'sv-import')],
       T.danger,
-      ['trash', T.deleteTitle, () => deleteTitle(t, name, false), {danger:true}],
-      t.kind!=='system' && ['trash-x', T.delticket, () => deleteTitle(t, name, true), {danger:true}]
+      t.kind!=='system' && ['shield-lock', T.ta_svdelete, () => titleAction(t, 'sv-delete'), {danger:true}],
+      (t.kind==='game'||t.kind==='demo') && ['puzzle', T.ta_mods, () => askConsole('mods/delete', {id:t.id.toUpperCase()}), {danger:true}],
+      t.media!=='card' && ['trash', T.deleteTitle, () => deleteTitle(t, name, false), {danger:true}],
+      t.media!=='card' && t.kind!=='system' && ['trash-x', T.delticket, () => deleteTitle(t, name, true), {danger:true}]
     ], c => s.close(c))]});
 }
+// What the title's sheet in Titles does: the console shows it (or asks) there.
+const titleAction = (t, action) => run(async () => { await api('POST', 'title/action', {id:t.id, media:t.media, action}); askedToast('ok'); });
 async function launchTitle(t, name){ if(await confirmAsk(tr('confirmlaunch', {s:name}), false, T.launch)) run(async () => { await api('POST', 'title/launch', {id:t.id, media:t.media}); askedToast(); }); }
 async function deleteTitle(t, name, ticket){ if(await confirmAsk(tr('confirmdelete', {s:name}), true, T.del)) run(async () => { await api('POST', 'title/delete', {id:t.id, media:t.media, ticket:ticket?1:0}); askedToast(); }); }
 // A save package: the console makes it (showing its own progress, B cancels), the page follows it and then downloads it.
@@ -1072,7 +1223,9 @@ function dataSheet(t, name, kind, label){
   const list = h('div', {class:'acts'}, ...skeletonRows(2));
   let s;
   s = sheet({head:sheetHead(ic(kind==='ext' ? 'database' : kind==='boss' ? 'world-download' : 'device-floppy', 32), label, name), body:[
-    actions([['download', T.dpack, () => downloadSave(t, name, kind)]], c => s.close(c)),
+    actions([['download', T.dpack, () => downloadSave(t, name, kind)],
+      ['device-floppy', T.sv_backup, () => saveAction(t, name, kind, 'backup')],
+      ['3ds', T.sv_send, () => saveAction(t, name, kind, 'send')]], c => s.close(c)),
     h('div', {class:'acts'}, h('div', {class:'lbl', text:T.backups})), list],
     foot:[h('button', {class:'btn', text:T.close, onclick:() => s.close()})]});
   const load = async () => {
@@ -1084,11 +1237,12 @@ function dataSheet(t, name, kind, label){
       const del = async () => { if(!await confirmAsk(tr('confirmdelbackup', {s:b.label})+(b.pksm ? ' '+T.pknote : b.jksm ? ' '+T.jknote : b.checkpoint ? ' '+T.cpnote : ''), true, T.del)) return;
         run(async () => { await api('POST', 'save/backup/delete', {id:t.id, media:t.media, kind, path:b.path}); sfx('success'); toast(T.done, 'ok'); load(); }); };
       list.append(h('div', {class:'act', vars:{i}, style:'cursor:default'}, b.pksm ? pksmBadge() : b.jksm ? jksmBadge() : b.checkpoint ? cpBadge() : nsaBadge(), h('span', {text:b.label.replace(/^\[(NSA|Checkpoint|JKSM|PKSM)\] /, ''), style:'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
-        tool('upload', T.restore, restore), tool('trash', T.del, del)));
+        tool('3ds', T.sv_sendbackup, () => { s.close(true); saveAction(t, name, kind, 'send-backup', b.path); }), tool('upload', T.restore, restore), tool('trash', T.del, del)));
     });
   };
   load();
 }
+const saveAction = (t, name, kind, action, path) => run(async () => { await api('POST', 'save/action', {id:t.id, media:t.media, kind, action, name, ...(path ? {path} : {})}); askedToast('ok'); });
 function sendPackage(){
   pick('.nsasave', false, async files => {
     const f = files[0]; if(!f) return;
@@ -1116,34 +1270,53 @@ function roScreen(key, opts){
     const r = h('div', {class:'row', tabindex:0}, pic, h('div', {class:'txt'}, nm, sub), h('div', {class:'meta'}, opts.badge(it)), ic('chevron-right', 16));
     r.lastChild.classList.add('chev');
     r.onclick = () => { let s; s = sheet({head:sheetHead(pic.querySelector('img') ? h('img', {src:pic.querySelector('img').src, class:'px'}) : ic(opts.icon, 48), r._name || it.id, r._pub),
-      body:[cells(opts.cells(it, r)), h('p', {class:'note', text:T.readonly})], foot:[h('button', {class:'btn', text:T.close, onclick:() => s.close()})]}); };
+      body:[cells(opts.cells(it, r)), opts.del ? actions([T.danger, ['trash', opts.del.label, () => askConsole(opts.del.path, opts.del.params(it)), {danger:true}]], c => s.close(c)) : h('p', {class:'note', text:T.readonly})],
+      foot:[h('button', {class:'btn', text:T.close, onclick:() => s.close()})]}); };
     const inf = opts.info(it);
     if(inf) later(r, async () => { const d = await api('GET', inf[0], inf[1]); if(d.name){ r._name = d.name; nm.textContent = d.name; } r._pub = d.publisher; if(d.publisher) sub.textContent = d.publisher+' · '+opts.sub(it);
       putIcon(pic, await iconUrl(inf[2])); });
     return r;
   };
   const load = async () => {
-    try { const j = await api('GET', opts.path); items = j[opts.field]; items.forEach(it => rows.set(it.id+it.media, row(it)));
+    try { const j = await api('GET', opts.path); items = j[opts.field]; if(!items.length){ const l = $('l_'+key); if(l) l.replaceChildren(emptyEl(opts.icon, opts.empty || T.notitles)); $('c_'+key).textContent = 0; return; } items.forEach(it => rows.set(it.id+it.media, row(it)));
       const l = $('l_'+key); if(l){ l.textContent = ''; items.forEach((it,i) => { const r = rows.get(it.id+it.media); r.style.setProperty('--i', i); l.append(r); }); apply(); } }
     catch(e){ if(e.auth) showLogin(e.message); else toast(e.message, 'err'); }
   };
   return {
     render(){
       const list = h('div', {class:'list anim', id:'l_'+key});
-      const el = screenEl(h('h2', {}, T[key], h('small', {id:'c_'+key})), [searchBox(text, v => { text = v; apply(); }), tool('refresh', T.reload, () => { items = null; rows.clear(); route(true); })], h('div', {class:'scroll'}, list));
+      const el = screenEl(h('h2', {}, T[key], h('small', {id:'c_'+key})), [searchBox(text, v => { text = v; apply(); }), ...(opts.tools ? opts.tools() : []), tool('refresh', T.reload, () => { items = null; rows.clear(); route(true); })], h('div', {class:'scroll'}, list));
       if(items){ items.forEach(it => list.append(rows.get(it.id+it.media))); setTimeout(apply); } else { list.append(...skeletonRows(8)); load(); }
       return el;
     }
   };
 }
+// A delete the console's own screens do, asked there (and here, through the question it shows).
+const askConsole = (path, params) => run(async () => { await api('POST', path, params); askedToast('ok'); });
+const reloadList = () => route(true);
 screens.tickets = roScreen('tickets', {path:'tickets', field:'tickets', icon:'ticket',
+  del:{label:T.delticket1, path:'ticket/delete', params:it => ({id:it.id})},
+  tools:() => [tool('trash-x', T.delunused, () => askConsole('tickets/unused'))],
   sub:it => it.id+' · '+it.kind, badge:it => h('span', {class:'badge'+(it.media?'':' n'), text:it.media ? it.media.toUpperCase() : T.notinstalled}),
   info:it => it.media==='sd'||it.media==='nand' ? ['title', {id:it.id, media:it.media}, '/api/icon?'+q({id:it.id, media:it.media})] : null,
   cells:it => [[T.id, it.id], [T.kind, it.kind], [T.installedOn, it.media ? it.media.toUpperCase() : T.notinstalled]]});
 screens.extdata = roScreen('extdata', {path:'extdata', field:'extdata', icon:'database',
+  del:{label:T.delext, path:'extdata/delete', params:it => ({id:it.id, media:it.media})},
   sub:it => it.id, badge:it => h('span', {class:'badge'+(it.media==='nand'?' n':''), text:it.media.toUpperCase()}),
   info:it => ['extdata/info', {id:it.id, media:it.media}, '/api/extdata/icon?'+q({id:it.id, media:it.media})],
   cells:it => [['ID', it.id], [T.media, it.media.toUpperCase()]]});
+screens.pending = roScreen('pending', {path:'pending', field:'pending', icon:'clock', empty:T.nopending,
+  sub:it => it.id+' · v'+fmtVer(it.version), badge:it => h('span', {class:'badge'+(it.media==='nand'?' n':''), text:it.media.toUpperCase()}),
+  info:() => null, cells:it => [[T.id, it.id], [T.version, fmtVer(it.version)], [T.media, it.media.toUpperCase()]],
+  del:{label:T.delpending, path:'pending/delete', params:it => ({id:it.id, media:it.media})},
+  tools:() => [tool('trash-x', T.delpendingall, () => askConsole('pending/all'))]});
+const MOD_STATE = () => ({installed:T.md_installed, related:T.md_related, none:T.md_none});
+screens.mods = roScreen('mods', {path:'mods', field:'mods', icon:'puzzle', empty:T.nomods,
+  sub:it => [it.id, it.contents.map(c => T['md_'+c] || c).join(', '), fmtSize(it.size)].filter(Boolean).join(' · '),
+  badge:it => h('span', {class:'badge'+(it.state==='installed'?'':' n'), text:MOD_STATE()[it.state]}),
+  info:it => it.state==='installed' ? ['title', {id:it.id, media:it.media}, '/api/icon?'+q({id:it.id, media:it.media})] : null,
+  cells:it => [[T.id, it.id], [T.md_state, MOD_STATE()[it.state]], [T.md_contents, it.contents.map(c => T['md_'+c] || c).join(', ') || '-'], [T.md_files, String(it.files)], [T.size, fmtSize(it.size)]],
+  del:{label:T.delmods, path:'mods/delete', params:it => ({id:it.id})}});
 
 // ---- files ----
 const FV = {sort:store.get('f.sort','name'), view:store.get('f.view','list'), text:''};
@@ -1180,7 +1353,7 @@ function filesChrome(){
   scroll.onclick = e => { if(!e.target.closest('.row') && sel.size){ sel.clear(); drawSel(); } };
   setupDrop(scroll);
 }
-function folderMenu(){ return [['folder-plus', T.newfolder, newFolder], ['upload', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))],
+function folderMenu(){ return [...dirActions(cwd).map(a => a), '-', ['folder-plus', T.newfolder, newFolder], ['upload', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))],
   ['folder-up', T.uploadFolder, pickFolder], clip && ['clipboard', T.paste, paste, {key:'Ctrl+V'}], '-', ['square-check', T.selectall, selectAll, {key:'Ctrl+A'}], ['refresh', T.reload, () => go(cwd, true)]]; }
 function drawTools(){
   const t = $('ftools'); if(!t) return; t.textContent = '';
@@ -1275,12 +1448,35 @@ function entryActions(f){
     t==='image' && ['photo', T.viewpic, () => viewPicture(f)],
     editable(f) && ['pencil', T.edit, () => editText(f)],
     t==='cia' && ['package', T.installcia, () => installCia(f)],
+    t==='cia' && ['package', T.fa_installdel, () => fileAction(path, 'install-delete')],
+    t==='ticket' && ['ticket', T.fa_ticket, () => fileAction(path, 'ticket')],
+    t==='ticket' && ['ticket', T.fa_ticketdel, () => fileAction(path, 'ticket-delete')],
+    /\.3dsx$/i.test(f.name) && ['player-play', T.fa_run, () => fileAction(path, 'run')],
+    /\.3dsx$/i.test(f.name) && ['apps', T.fa_home, () => fileAction(path, 'home')],
+    /\.nds$/i.test(f.name) && ['apps', T.fa_home, () => fileAction(path, 'nds-home')],
+    /\.(zip|7z)$/i.test(f.name) && ['file-zip', T.fa_view, () => fileAction(path, 'view-archive')],
+    /\.(zip|7z|rar)$/i.test(f.name) && ['file-zip', T.fa_extract, () => fileAction(path, 'extract')],
+    /\.(zip|7z|rar)$/i.test(f.name) && ['file-zip', T.fa_extracthere, () => fileAction(path, 'extract-here')],
     !f.dir && ['download', T.download, () => download(f)],
+    ['3ds', T.fa_send, () => fileAction(path, 'send', f.dir)],
+    ...(f.dir ? dirActions(path+'/') : []),
     '-',
     ['copy', T.copy, () => toClip('copy', [path]), {key:'Ctrl+C'}],
     ['scissors', T.cut, () => toClip('cut', [path]), {key:'Ctrl+X'}],
     ['pencil', T.rename, () => renameEntry(f), {key:'F2'}],
     ['trash', T.del, () => deleteMany([f]), {danger:true, key:'Del'}]];
+}
+// On the console, as Files runs them: the console asks or shows them there.
+const fileAction = (path, action, dir) => run(async () => { await api('POST', 'file/action', {path, action, ...(dir ? {dir:1} : {})}); askedToast('ok'); });
+const dirActions = dir => [
+  ['package', T.fa_installall, () => fileAction(dir, 'install-all', true)],
+  ['package', T.fa_installalldel, () => fileAction(dir, 'install-all-delete', true)],
+  ['database', T.fa_size, () => dirSize(dir)],
+  ['trash', T.fa_delcias, () => fileAction(dir, 'delete-cias', true), {danger:true}],
+  ['trash', T.fa_deltickets, () => fileAction(dir, 'delete-tickets', true), {danger:true}]];
+async function dirSize(dir){
+  toast(T.fa_counting);
+  await run(async () => { const j = await api('GET', 'dir/size', {path:dir}); toast(tr('fa_sizeis', {s:fmtSize(j.size), f:j.files, d:j.folders}), 'ok'); });
 }
 const entryMenu = f => entryActions(f);
 const manyMenu = () => [['download', T.download, () => downloadMany(selected().filter(f => !f.dir))], ['copy', T.copy, () => toClip('copy'), {key:'Ctrl+C'}], ['scissors', T.cut, () => toClip('cut'), {key:'Ctrl+X'}], '-', ['trash', T.del, () => deleteMany(selected()), {danger:true, key:'Del'}]];
@@ -1733,10 +1929,41 @@ function themeEditorCard(s){
       ted.custom ? h('button', {class:'btn danger', onclick:() => tedClose('delete')}, ic('trash', 16), T.te_delete) : null,
       h('button', {class:'btn', onclick:() => tedClose(false)}, ic('x', 16), T.te_discard)));
 }
+// The console's own settings that are not NSA's (System -> Console settings): read when Settings opens.
+let consoleSet = null;
+async function loadConsoleSet(){
+  const out = {};
+  for(const k of ['brightness', 'datetime', 'wifi']) try { out[k] = await api('GET', k); } catch(e){ out[k] = null; }
+  consoleSet = out; renderSettings();
+}
+const csCall = (path, params) => run(async () => { const j = await api('POST', path, params); if(j && j.asked) askedToast('ok'); else { sfx('success'); toast(T.saved, 'ok'); } await loadConsoleSet(); });
+function brightnessCard(b){
+  if(!b || !b.supported) return null;
+  const bar = (key, value) => { const r = h('input', {type:'range', min:b.min, max:b.max, step:1, value}); r.style.setProperty('--v', ((value-b.min)/(b.max-b.min)*100)+'%');
+    r.oninput = () => r.style.setProperty('--v', ((r.value-b.min)/(b.max-b.min)*100)+'%');
+    r.onchange = () => { const lo = key==='lowest' ? +r.value : b.lowest, hi = key==='highest' ? +r.value : b.highest; csCall('brightness/set', {custom:1, lowest:Math.min(lo, hi), highest:Math.max(lo, hi), save:1}); };
+    return h('div', {class:'vol'}, ic(key==='lowest' ? 'moon' : 'sun', 16), r); };
+  return h('div', {class:'card'}, h('h3', {}, ic('sun', 16), T.bt_title),
+    opt('sun', T.bt_custom, T.bt_customsub, sw(b.custom, v => csCall('brightness/set', {custom:v?1:0, save:1}))),
+    b.custom ? opt('moon', T.bt_low, null, bar('lowest', b.lowest)) : null,
+    b.custom ? opt('sun', T.bt_high, null, bar('highest', b.highest)) : null);
+}
+function wifiCard(w){
+  if(!w) return null;
+  const slots = w.slots.map(sl => opt(sl.inUse ? 'wifi' : 'wifi-off', tr('wf_slot', {n:sl.index+1})+(sl.empty ? '' : ': '+sl.name), sl.empty ? T.wf_empty : [sl.security, sl.dhcp ? 'DHCP' : sl.ip, sl.inUse ? T.wf_inuse : ''].filter(Boolean).join(' · '),
+    sl.empty ? null : h('button', {class:'btn', onclick:() => csCall('wifi/backup', {slot:sl.index})}, ic('device-floppy', 16), T.wf_backup)));
+  const backups = w.backups.map(bk => opt('device-floppy', bk.alias || bk.name, [bk.name, bk.security, bk.saved ? fmtDate(bk.saved) : ''].filter(Boolean).join(' · '),
+    h('select', {'aria-label':T.wf_restore, onchange:e => { if(e.target.value!=='') csCall('wifi/restore', {file:bk.file, slot:e.target.value}); e.target.value = ''; }},
+      [h('option', {value:'', text:T.wf_restore})].concat([0, 1, 2].map(i => h('option', {value:i, text:tr('wf_slot', {n:i+1})})))),
+    h('button', {class:'btn danger', onclick:() => csCall('wifi/delete-backup', {file:bk.file})}, ic('trash', 16))));
+  return h('div', {class:'card'}, h('h3', {}, ic('wifi', 16), T.wf_title), ...slots, backups.length ? h('h3', {}, ic('device-floppy', 16), T.wf_copies) : null, ...backups,
+    h('p', {class:'note', text:T.wf_note}));
+}
 function renderSettings(){
   const box = $('setscroll'); if(!box) return;
   const keepScroll = box.scrollTop; box.textContent = '';
   if(!settings){ box.append(emptyEl('settings', T.loading)); api('GET', 'settings').then(s => { settings = s; renderSettings(); }).catch(() => {}); return; }
+  if(!consoleSet && !renderSettings.asked){ renderSettings.asked = true; loadConsoleSet().finally(() => { renderSettings.asked = false; }); }
   const s = settings, night = themeNow && themeNow.night, first = !box._done; box._done = true;
   const cards = [
     h('div', {class:'card'}, h('h3', {}, ic('palette', 16), T.ap),
@@ -1755,10 +1982,33 @@ function renderSettings(){
       s.music===4 ? opt('music', T.m_songs, T.m_songsub, h('select', {'aria-label':T.m_songs, onchange:e => changeSetting({music:4, musicSong:e.target.value})},
         [h('option', {value:'', text:T.m_all, selected:!s.musicSong})].concat((s.songs||[]).map(n => h('option', {value:n, text:n.replace(/\.[^.]+$/, ''), selected:n===s.musicSong}))))) : null,
       volume(s.musicVolume, 'musicVolume')),
+    h('div', {class:'card'}, h('h3', {}, ic('3ds', 16), T.st_console),
+      opt('star', T.st_backdrop, T.st_backdropsub, h('select', {'aria-label':T.st_backdrop, onchange:e => changeSetting({backdrop:e.target.value})},
+        Array.from({length:s.backdrops||1}, (_, i) => h('option', {value:i, text:(T.st_bd||[])[i] || String(i), selected:i===s.backdrop})))),
+      opt('refresh', T.st_channel, T.st_channelsub, seg([['stable',T.st_stable],['beta','Beta']], s.channel, v => changeSetting({channel:v}))),
+      opt('world-download', T.st_auto, T.st_autosub, sw(s.autoUpdate, v => changeSetting({autoUpdate:v?1:0}))),
+      opt('folder', T.st_ftp, T.st_ftpsub, sw(s.ftp, v => changeSetting({ftp:v?1:0}))),
+      opt('folder', T.st_ftpport, T.st_ftpportsub, seg((s.ftpPorts||[]).map(n => [n, String(n)]), s.ftpPort, v => changeSetting({ftpPort:v}))),
+      opt('music', T.st_ftpmusic, T.st_ftpmusicsub, sw(s.ftpPausesMusic, v => changeSetting({ftpPausesMusic:v?1:0}))),
+      opt('external-link', T.st_links, T.st_linkssub, sw(s.links, v => changeSetting({links:v?1:0}))),
+      opt('moon', T.st_awake, T.st_awakesub, sw(s.serversAwake, v => changeSetting({serversAwake:v?1:0}))),
+      h('p', {class:'note', text:T.st_webonly})),
+    h('div', {class:'card'}, h('h3', {}, ic('clock', 16), T.st_clockcard),
+      opt('clock', T.st_clock, null, seg([[0,T.st_region],[1,T.st_24],[2,T.st_12]], s.clock, v => changeSetting({clock:v}))),
+      opt('calendar', T.st_order, null, seg([[0,T.st_region],[1,T.st_dm],[2,T.st_md]], s.dateOrder, v => changeSetting({dateOrder:v}))),
+      opt('sun', T.st_summer, null, seg([[0,T.st_byzone],[1,T.st_never],[2,T.st_always]], s.summer, v => changeSetting({summer:v}))),
+      opt('world', T.st_sync, T.st_syncsub, sw(s.syncOnStart, v => changeSetting({syncOnStart:v?1:0}))),
+      consoleSet && consoleSet.datetime ? opt('world', T.dt_zone, T.dt_zonesub, h('select', {'aria-label':T.dt_zone, onchange:e => csCall('datetime/zone', {id:e.target.value})},
+        [h('option', {value:'', text:T.dt_auto+(consoleSet.datetime.zoneAuto && !consoleSet.datetime.zone ? ' ('+consoleSet.datetime.zoneAuto+')' : ''), selected:!consoleSet.datetime.zone})].concat(
+          consoleSet.datetime.zones.map(z => h('option', {value:z.id, selected:z.id===consoleSet.datetime.zone, text:'UTC'+(z.offset>=0?'+':'-')+String(Math.floor(Math.abs(z.offset)/60)).padStart(2,'0')+':'+String(Math.abs(z.offset)%60).padStart(2,'0')+'  '+z.places}))))) : null,
+      opt('refresh', T.dt_sync, T.dt_syncsub, h('button', {class:'btn', onclick:() => run(async () => { const j = await api('POST', 'datetime/sync'); sfx('success'); toast(tr('dt_synced', {n:Math.round((j.changedBy||0)/1000)}), 'ok'); })}, ic('refresh', 16), T.dt_syncnow))),
+    consoleSet ? brightnessCard(consoleSet.brightness) : null,
+    consoleSet ? wifiCard(consoleSet.wifi) : null,
     h('div', {class:'card'}, h('h3', {}, ic('device-desktop', 16), T.page),
       opt('music', T.pmusic, T.pmusicsub, sw(store.get('pageMusic', true), v => { store.set('pageMusic', v); syncMusic(); })),
       opt('volume', T.psound, T.psoundsub, sw(store.get('pageSound', true), v => { store.set('pageSound', v); if(v) sfx('click'); })),
-      opt('player-play', T.pmotion, T.pmotionsub, sw(store.get('motion', true), v => { store.set('motion', v); document.body.classList.toggle('nomotion', !v); })),
+      opt('player-play', T.pmotion, T.pmotionsub, sw(store.get('motion', true), v => { store.set('motion', v); document.body.classList.toggle('nomotion', !v); bdApply(); })),
+      opt('star', T.pbackdrop, T.pbackdropsub, sw(store.get('pageBackdrop', true), v => { store.set('pageBackdrop', v); bdApply(); })),
       opt('key', T.signout, T.signoutsub, h('button', {class:'btn danger', onclick:() => { sessionStorage.removeItem('pin'); document.cookie = 'pin=; path=/; max-age=0'; pin = ''; showLogin(); }}, ic('power', 16), T.signout))),
     h('div', {class:'card'}, h('h3', {}, ic('3ds', 16), T.about), cells([['NSA', info.version], [T.about, info.console], [T.address, location.host], ['SD', info.total ? fmtSize(info.free)+' / '+fmtSize(info.total) : '']]))
   ];
@@ -1781,7 +2031,7 @@ screens.system = {
 };
 async function loadSystem(){
   if(current!=='system' || sysDragging) return;
-  try { drawSystem(await api('GET', 'system')); }
+  try { const d = await api('GET', 'system'); try { d.utilities = await api('GET', 'utilities'); } catch(e){ d.utilities = null; } drawSystem(d); }
   catch(e){ if(e.auth) showLogin(e.message); else { const b = $('sysscroll'); if(b && !b.querySelector('.set')) b.replaceChildren(emptyEl('alert-triangle', e.message)); } }
 }
 const fmtDur = s => s>=3600 ? Math.floor(s/3600)+' h '+Math.floor(s/60%60)+' min' : Math.floor(s/60)+' min';
@@ -1819,7 +2069,14 @@ function drawSystem(d){
     [T.sy_voltage, b.fine ? b.voltage.toFixed(2)+' V' : '-'], [T.sy_temp, b.fine ? b.temperature+' °C' : '-'], [T.sy_charger, b.adapter ? T.sy_plugged : T.sy_unplugged],
     [b.charging ? T.sy_chrate : T.sy_drrate, perHour!=null ? (perHour>=0 ? '+' : '')+perHour.toFixed(1)+' %/h' : T.sy_measuring],
     [b.charging ? T.sy_fullin : T.sy_emptyin, left!=null ? fmtDur(left) : '-'], [T.sy_level, b.level+'/5']]), graph]);
-  const byKey = {console:consoleCard, network:netCard, storage:stCard, battery:batCard};
+  // Utilities, as the console's menu has them: each runs there (and asks there).
+  const u = d.utilities, util = (icon, label, value, ...btns) => h('div', {class:'opt'}, ic(icon), h('div', {class:'l'}, h('b', {text:label}), value ? h('span', {text:value}) : null), h('div', {class:'ctl'}, ...btns));
+  const ubtn = (label, path, danger) => h('button', {class:'btn'+(danger ? ' danger' : ''), onclick:() => askConsole('utilities/'+path)}, label);
+  const utilCard = u ? sysCard('utilities', 'settings', T.ut_title, T.ut_sub, [
+    util('cpu', T.ut_dsp, u.dsp, ubtn(T.ut_dump, 'dsp-dump'), ubtn('OpenDSP', 'dsp-opendsp'), ubtn(T.del, 'dsp-delete', true)),
+    util('puzzle', T.ut_luma, u.luma, ubtn(T.ut_toggle, 'luma')),
+    util('power', T.ut_power, null, ubtn(T.ut_restart, 'restart'), ubtn(T.ut_off, 'poweroff', true))]) : null;
+  const byKey = {console:consoleCard, network:netCard, storage:stCard, battery:batCard, ...(utilCard ? {utilities:utilCard} : {})};
   const order = store.get('sysorder', []).filter(k => byKey[k]); for(const k in byKey) if(!order.includes(k)) order.push(k);
   const cards = order.map(k => byKey[k]);
   cards.forEach((card, i) => { card.style.setProperty('--i', i); if(!first) card.style.animation = 'none'; sysDrag(card); });
@@ -1839,6 +2096,456 @@ function sysDrag(card){
     const after = !!(sysDragging.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING);
     card.parentNode.insertBefore(sysDragging, after ? card.nextSibling : card);
   };
+}
+
+// ---- button remapping (remapweb.c): the global remapping and games' own, edited here and saved on the console ----
+// Buttons are libctru's KEY_* bits. HID's: the buttons, the D-Pad, the Circle Pad's directions; the IR module's (New 3DS): ZL,
+// ZR and the C-Stick's directions. Points, zones and Circle Pad positions take HID's buttons only, as on the console.
+const RK_HID = 0xF0000FFF, RK_ALL = 0xFF00CFFF;
+const RK = () => [
+  [T.r_face, [['A',0x1],['B',0x2],['X',0x400],['Y',0x800]]],
+  [T.r_shoulder, [['L',0x200],['R',0x100],['ZL',0x4000],['ZR',0x8000]]],
+  [T.r_system, [['START',0x8],['SELECT',0x4]]],
+  [T.r_dpad, [['↑',0x40],['↓',0x80],['←',0x20],['→',0x10]]],
+  [T.r_cpad, [['↑',0x40000000],['↓',0x80000000],['←',0x20000000],['→',0x10000000]]],
+  [T.r_cstick, [['↑',0x04000000],['↓',0x08000000],['←',0x02000000],['→',0x01000000]]]];
+function rkLabel(mask){
+  if(!mask) return T.r_nothing;
+  const out = [];
+  for(const [group, keys] of RK()) for(const [n, bit] of keys) if((mask>>>0) & bit) out.push(group===T.r_dpad || group===T.r_cpad || group===T.r_cstick ? group+' '+n : n);
+  return out.join(' + ');
+}
+const RM_DZ = [0, 5, 10, 15, 20, 25, 30, 40, 50], RM_TURBO = [0, 5, 8, 10, 12, 15, 20, 30];
+const dzOf = p => Math.floor((p*156+50)/100), pctOf = dz => Math.floor((dz*100+78)/156);
+let rmData = null, rmEdit = null;   // what the console has; the remapping being edited {id, config, dirty}
+
+// Buttons, chosen: a grid of toggles; resolves the mask, or null when cancelled.
+function pickKeys(title, allowed, {none=false, value=0}={}){
+  return new Promise(res => {
+    let mask = value>>>0, s;
+    const grid = h('div', {class:'rkgrid'}, RK().map(([group, keys]) => h('div', {class:'rkg'}, h('small', {text:group}), h('div', {}, keys.map(([n, bit]) => {
+      const b = h('button', {class:'rkb'+(mask & bit ? ' on' : ''), text:n, disabled:!(allowed & bit), title:group+' '+n});
+      b.onclick = () => { mask ^= bit; b.classList.toggle('on', !!(mask & bit)); sfx('tick'); };
+      return b;
+    })))));
+    const ok = () => { if(!mask && !none){ toast(T.r_pickone, 'err'); return; } s.close(true); res(mask>>>0); };
+    s = sheet({head:h('div', {class:'head'}, h('h3', {text:title})), body:[grid, !(allowed & 0x0F00C000) ? h('p', {class:'note', text:T.r_hidonly}) : null],
+      foot:[h('button', {class:'btn', text:T.cancel, onclick:() => s.close()}), h('button', {class:'btn primary', text:T.ok, onclick:ok})], onclose:() => res(null)});
+  });
+}
+
+async function rmLoad(){ rmData = await api('GET', 'remap'); return rmData; }
+async function rmGameName(id){
+  if(!titles) try { const j = await api('GET', 'titles'); titles = j.titles; } catch(e){}
+  const t = (titles||[]).find(x => x.id.toUpperCase()===id);
+  if(!t) return {name:id, t:null};
+  let d = tcGet(t);
+  if(!d) try { d = await api('GET', 'title', {id:t.id, media:t.media, data:0}); tcSet(t, d); } catch(e){ d = {}; }
+  return {name:d.name || id, t};
+}
+const rmCount = c => c.keys.length + c.touch.length + c.boxes.length + c.sticks.length + (c.stick ? 1 : 0) + (c.deadzone ? 1 : 0) + (c.cdeadzone ? 1 : 0);
+const rmCountText = c => rmCount(c)===1 ? T.r_change1 : tr('r_changes', {n:rmCount(c)});
+const rmEmpty = () => ({keys:[], touch:[], boxes:[], sticks:[], deadzone:0, cdeadzone:0, stick:0});
+
+screens.remap = {
+  render(hash){ const box = h('div', {class:'scroll', id:'rmscroll'}, emptyEl('device-gamepad-2', T.loading));
+    const el = screenEl(h('h2', {id:'rmtitle'}, T.remap), [tool('refresh', T.reload, () => { rmEdit = null; route(true); })], box);
+    setTimeout(() => this.hash(hash)); return el; },
+  hash(hash){ const id = hash.split('/')[1]; run(async () => { if(!rmData || !id) await rmLoad(); id ? rmOpen(id) : (rmEdit = null, rmList()); }); },
+  leave(){ if(rmEdit && rmEdit.dirty) toast(T.r_unsaved); rmEdit = null; }
+};
+
+function rmStatus(){
+  const d = rmData, acts = [];
+  let icon = 'circle-check', text = T.r_active, sub = '';
+  if(!d.hid.ok){ icon = 'alert-triangle'; text = T.r_unsupported; sub = d.hid.why || ''; }
+  else if(d.mode==='rehid'){ icon = 'alert-triangle'; text = T.r_rehid; sub = T.r_rehidsub; }
+  else if(d.mode==='other'){ icon = 'alert-triangle'; text = T.r_other; sub = T.r_othersub; }
+  else if(d.mode==='off'){ icon = 'circle-x'; text = T.r_off; sub = T.r_offsub;
+    acts.push(h('button', {class:'btn primary', onclick:() => rmSave('0', d.global || rmEmpty())}, ic('power', 16), T.r_turnon)); }
+  else {
+    if(d.luma!==1){ icon = 'alert-triangle'; text = T.r_noluma; sub = T.r_nolumasub;
+      acts.push(h('button', {class:'btn primary', onclick:() => run(async () => { await api('POST', 'remap/luma'); sfx('success'); await rmLoad(); rmList(); })}, ic('bolt', 16), T.r_lumaon)); }
+    else if(d.pending){ icon = 'refresh'; text = T.r_pending; sub = T.r_pendingsub; }
+    acts.push(h('button', {class:'btn danger', onclick:async () => { if(await confirmAsk(T.r_confirmoff, true, T.r_turnoff)) run(async () => { await api('POST', 'remap/off'); sfx('success'); await rmLoad(); rmList(); }); }}, ic('power', 16), T.r_turnoff));
+  }
+  if(d.pending || d.mode==='off' && d.luma===1) acts.unshift(h('button', {class:'btn', onclick:() => run(async () => { await api('POST', 'remap/restart'); askedToast('ok'); })}, ic('refresh', 16), T.r_restart));
+  if(d.hid.ok && !d.ir.ok && d.ir.why) sub += (sub ? ' ' : '')+T.r_noir+' '+d.ir.why;
+  return h('div', {class:'card'}, h('div', {class:'syshd'}, h('div', {class:'stile'}, ic(icon, 24)), h('div', {style:'min-width:0'}, h('b', {text}), h('div', {class:'sub', text:sub}))),
+    acts.length ? h('div', {class:'rmacts'}, acts) : null);
+}
+function rmList(){
+  const box = $('rmscroll'); if(!box) return; $('rmtitle').firstChild.textContent = T.remap;
+  const d = rmData, editable = d.hid.ok && (d.mode==='nsa' || d.mode==='off');
+  const rows = [];
+  if(editable){
+    const g = d.global || rmEmpty();
+    rows.push(h('div', {class:'row', tabindex:0, onclick:() => { location.hash = '#remap/0'; }}, h('div', {class:'pic'}, ic('world', 24)),
+      h('div', {class:'txt'}, h('div', {class:'nm', text:T.r_global}), h('div', {class:'sub', text:T.r_globalsub})), h('div', {class:'meta'}, h('span', {class:'badge', text:rmCountText(g)})), ic('chevron-right', 16)));
+    for(const game of d.games){
+      const pic = h('div', {class:'pic'}, ic('apps', 24)), nm = h('div', {class:'nm', text:game.id});
+      const r = h('div', {class:'row', tabindex:0, onclick:() => { location.hash = '#remap/'+game.id; }}, pic, h('div', {class:'txt'}, nm, h('div', {class:'sub', text:game.damaged ? T.r_damaged : game.id})),
+        h('div', {class:'meta'}, h('span', {class:'badge', text:rmCountText(game.config)})), ic('chevron-right', 16));
+      later(r, async () => { const n = await rmGameName(game.id); nm.textContent = n.name; if(n.t) putIcon(pic, await titleIcon(n.t)); });
+      rows.push(r);
+    }
+    rows.push(h('div', {class:'row', tabindex:0, onclick:rmAddGame}, h('div', {class:'pic'}, ic('plus', 24)), h('div', {class:'txt'}, h('div', {class:'nm', text:T.r_addgame}), h('div', {class:'sub', text:T.r_addgamesub}))));
+  }
+  box.replaceChildren(h('div', {class:'set'}, rmStatus(), editable ? h('div', {class:'list anim'}, rows) : null));
+}
+async function rmAddGame(){
+  await run(async () => { if(!titles){ const j = await api('GET', 'titles'); titles = j.titles; } });
+  const games = (titles||[]).filter(t => (t.kind==='game' || t.kind==='demo') && !rmData.games.some(g => g.id===t.id.toUpperCase()));
+  if(!games.length){ toast(T.r_nogames); return; }
+  const sel = h('select', {'aria-label':T.r_addgame}, games.map(t => h('option', {value:t.id, text:(tcGet(t)||{}).name || t.id})));
+  let s;
+  s = sheet({head:h('div', {class:'head'}, h('h3', {text:T.r_addgame})), body:h('div', {class:'ask'}, h('p', {text:T.r_addgametext}), sel),
+    foot:[h('button', {class:'btn', text:T.cancel, onclick:() => s.close()}), h('button', {class:'btn primary', text:T.ok, onclick:() => { s.close(true); location.hash = '#remap/'+sel.value.toUpperCase(); }})]});
+}
+
+function rmOpen(id){
+  const d = rmData;
+  if(!(d.hid.ok && (d.mode==='nsa' || d.mode==='off'))){ location.hash = '#remap'; return; }
+  if(!rmEdit || rmEdit.id!==id){
+    const own = id==='0' ? d.global : (d.games.find(g => g.id===id) || {}).config;
+    rmEdit = {id, config:JSON.parse(JSON.stringify(own || rmEmpty())), exists:id==='0' || !!own, dirty:false, name:id==='0' ? T.r_global : id};
+    if(id!=='0') rmGameName(id).then(n => { if(rmEdit && rmEdit.id===id){ rmEdit.name = n.name; const t = $('rmtitle'); if(t) t.firstChild.textContent = n.name; } });
+  }
+  rmDraw();
+}
+function rmChanged(){ rmEdit.dirty = true; rmDraw(); }
+function rmDraw(){
+  const box = $('rmscroll'); if(!box || !rmEdit) return; const keep = box.scrollTop;
+  const e = rmEdit, c = e.config, L = rmData.limits;
+  $('rmtitle').firstChild.textContent = e.name;
+  const del = (list, i) => tool('trash', T.del, () => { list.splice(i, 1); rmChanged(); });
+  const entry = (icon, text, ...ctl) => h('div', {class:'opt'}, ic(icon), h('div', {class:'l'}, h('b', {text})), h('div', {class:'ctl'}, ...ctl));
+  const turboSel = k => { const s = h('select', {'aria-label':T.r_turbo}, RM_TURBO.map(v => h('option', {value:v, text:v ? tr('r_persec', {n:v}) : T.r_noturbo, selected:v===k.turbo})));
+    s.onchange = () => { k.turbo = +s.value; rmChanged(); }; return s; };
+  const addBtn = (label, full, fn) => h('button', {class:'btn', disabled:full, onclick:fn}, ic('plus', 16), label);
+
+  const keysCard = h('div', {class:'card'}, h('h3', {}, ic('arrows-sort', 16), T.r_buttons), h('p', {class:'note', text:T.r_buttonssub}),
+    ...c.keys.map((k, i) => entry(k.turbo ? 'bolt' : 'arrows-sort', rkLabel(k.press)+'  →  '+rkLabel(k.get), turboSel(k), del(c.keys, i))),
+    h('div', {class:'rmacts'}, addBtn(T.r_addbutton, c.keys.length>=L.keys, async () => {
+      const press = await pickKeys(T.r_press, RK_ALL); if(press==null) return;
+      const get = await pickKeys(T.r_get, RK_ALL, {none:true}); if(get==null) return;
+      if(get===press){ toast(T.r_same, 'err'); return; }
+      c.keys.push({press, get, turbo:0}); rmChanged(); })));
+
+  const screenCard = h('div', {class:'card'}, h('h3', {}, ic('device-mobile', 16), T.r_touch), h('p', {class:'note', text:T.r_touchsub}),
+    rmTouchCanvas(),
+    ...c.touch.map((t, i) => entry('device-mobile', tr('r_point', {k:rkLabel(t.press), x:t.x, y:t.y}), del(c.touch, i))),
+    ...c.boxes.map((b, i) => entry('square', tr('r_zone', {x:b.x, y:b.y, w:b.w, h:b.h, k:rkLabel(b.get)}), del(c.boxes, i))),
+    h('div', {class:'rmacts'},
+      addBtn(T.r_addpoint, c.touch.length>=L.touch, async () => { const press = await pickKeys(T.r_pointkey, RK_HID); if(press!=null){ e.placing = {kind:'point', press}; rmDraw(); } }),
+      addBtn(T.r_addzone, c.boxes.length>=L.boxes, () => { e.placing = {kind:'box'}; rmDraw(); })));
+
+  const pctSel = (value, set) => { const s = h('select', {}, RM_DZ.map(p => h('option', {value:p, text:p ? p+' %' : T.off, selected:dzOf(p)===value || (!RM_DZ.some(q => dzOf(q)===value) && p===0)})));
+    s.onchange = () => { set(dzOf(+s.value)); rmChanged(); }; return s; };
+  const stickCard = h('div', {class:'card'}, h('h3', {}, ic('device-gamepad-2', 16), T.r_cpadcard),
+    opt('arrows-maximize', T.r_mode, T.r_modesub, seg([[0,T.r_m0],[1,T.r_m1],[2,T.r_m2],[3,T.r_m3]], c.stick, v => { c.stick = v; rmEdit.dirty = true; })),
+    opt('arrows-diagonal-minimize-2', T.r_dz, T.r_dzsub, pctSel(c.deadzone, v => { c.deadzone = v; })),
+    opt('arrows-diagonal-minimize-2', T.r_cdz, T.r_cdzsub, pctSel(c.cdeadzone, v => { c.cdeadzone = v; })),
+    h('p', {class:'note', text:T.r_stickssub}), rmStickCanvas(),
+    ...c.sticks.map((s, i) => entry('device-gamepad-2', tr('r_stickpos', {k:rkLabel(s.press), x:s.x, y:s.y, p:Math.round(Math.hypot(s.x, s.y)*100/L.range)}), del(c.sticks, i))),
+    h('div', {class:'rmacts'}, addBtn(T.r_addstick, c.sticks.length>=L.sticks, async () => { const press = await pickKeys(T.r_stickkey, RK_HID); if(press!=null){ e.placing = {kind:'stick', press}; rmDraw(); } })));
+
+  const foot = h('div', {class:'card rmfoot'}, h('div', {class:'rmacts'},
+    h('button', {class:'btn', onclick:() => { location.hash = '#remap'; }}, ic('arrow-left', 16), T.back),
+    e.id!=='0' ? h('button', {class:'btn', onclick:() => { e.config = JSON.parse(JSON.stringify(rmData.global || rmEmpty())); rmChanged(); }}, ic('copy', 16), T.r_copyglobal) : null,
+    e.id!=='0' && e.exists ? h('button', {class:'btn danger', onclick:async () => { if(await confirmAsk(T.r_confirmdel, true, T.del)) run(async () => {
+      await api('POST', 'remap/delete', {id:e.id}); sfx('success'); rmEdit = null; await rmLoad(); location.hash = '#remap'; }); }}, ic('trash', 16), T.r_delgame) : null,
+    h('span', {style:'flex:1'}),
+    h('button', {class:'btn', disabled:!e.dirty, onclick:() => { rmEdit = null; rmOpen(e.id); }}, T.te_discard),
+    h('button', {class:'btn primary', disabled:!e.dirty, onclick:() => rmSave(e.id, e.config)}, ic('check', 16), T.te_save)));
+  box.replaceChildren(h('div', {class:'set'}, h('p', {class:'note', text:e.id==='0' ? T.r_globalwhen : T.r_gamewhen}), keysCard, screenCard, stickCard, foot));
+  box.scrollTop = keep;
+}
+async function rmSave(id, config){
+  await run(async () => {
+    const j = await api('POST', 'remap/save', {id}, JSON.stringify(config));
+    sfx('success'); toast(j.restart ? T.r_savedrestart : T.r_saved, 'ok');
+    await rmLoad();
+    if(rmEdit && rmEdit.id===id){ rmEdit.dirty = false; rmEdit.exists = true; rmDraw(); } else rmList();
+  });
+}
+
+// The bottom screen at 320x240: zones and points drawn; a click places a point, a drag draws a zone (when asked to).
+function rmTouchCanvas(){
+  const e = rmEdit, c = e.config, cv = h('canvas', {class:'rmscr', width:320, height:240}), ctx = cv.getContext('2d');
+  const css = getComputedStyle(document.body), accent = css.getPropertyValue('--accent').trim() || '#3b82f6', ink = css.getPropertyValue('--ink').trim() || '#000';
+  let drag = null;
+  const paintC = () => {
+    ctx.clearRect(0, 0, 320, 240); ctx.font = '10px sans-serif'; ctx.lineWidth = 1;
+    const boxes = drag ? c.boxes.concat([drag]) : c.boxes;
+    for(const b of boxes){ ctx.globalAlpha = .25; ctx.fillStyle = accent; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.globalAlpha = 1; ctx.strokeStyle = accent; ctx.strokeRect(b.x+.5, b.y+.5, b.w-1, b.h-1);
+      if(b.get){ ctx.fillStyle = ink; ctx.fillText(rkLabel(b.get), b.x+3, b.y+12); } }
+    for(const t of c.touch){ ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(t.x, t.y, 5, 0, 7); ctx.fill(); ctx.fillStyle = ink; ctx.fillText(rkLabel(t.press), t.x+8, t.y+4); }
+  };
+  const at = ev => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(319, Math.floor((ev.clientX-r.left)*320/r.width))), Math.max(0, Math.min(239, Math.floor((ev.clientY-r.top)*240/r.height)))]; };
+  const p = e.placing && (e.placing.kind==='point' || e.placing.kind==='box') ? e.placing : null;
+  if(p) cv.classList.add('placing');
+  cv.onpointerdown = ev => { if(!p) return; const [x, y] = at(ev);
+    if(p.kind==='point'){ c.touch.push({press:p.press, x, y}); e.placing = null; rmChanged(); return; }
+    drag = {x, y, w:1, h:1, x0:x, y0:y}; cv.setPointerCapture(ev.pointerId); };
+  cv.onpointermove = ev => { if(!drag) return; const [x, y] = at(ev); drag.x = Math.min(x, drag.x0); drag.y = Math.min(y, drag.y0); drag.w = Math.abs(x-drag.x0)+1; drag.h = Math.abs(y-drag.y0)+1; paintC(); };
+  cv.onpointerup = async () => { if(!drag) return; const b = drag; drag = null; e.placing = null;
+    if(b.w<4 || b.h<4){ rmDraw(); return; }
+    const get = await pickKeys(T.r_zonekey, RK_HID); if(get!=null) c.boxes.push({get, x:b.x, y:b.y, w:b.w, h:b.h}); rmChanged(); };
+  paintC();
+  return h('div', {class:'rmcanvas'}, p ? h('div', {class:'rmhint'}, ic('info-circle', 16), p.kind==='point' ? T.r_clickpoint : T.r_dragzone, tool('x', T.cancel, () => { e.placing = null; rmDraw(); })) : null, cv);
+}
+// The Circle Pad's range (-156..156 on each axis, up is +y): the positions buttons hold; a click places one.
+function rmStickCanvas(){
+  const e = rmEdit, c = e.config, R = rmData.limits.range, S = 160, cv = h('canvas', {class:'rmstick', width:S*2, height:S*2}), ctx = cv.getContext('2d');
+  const css = getComputedStyle(document.body), accent = css.getPropertyValue('--accent').trim() || '#3b82f6', ink = css.getPropertyValue('--ink').trim() || '#000', line = css.getPropertyValue('--line').trim() || '#ccc';
+  const k = (S-10)/R;
+  ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S, S, R*k, 0, 7); ctx.stroke();
+  ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(S-R*k, S); ctx.lineTo(S+R*k, S); ctx.moveTo(S, S-R*k); ctx.lineTo(S, S+R*k); ctx.stroke();
+  if(c.deadzone){ ctx.globalAlpha = .15; ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(S, S, c.deadzone*k, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.font = '12px sans-serif';
+  for(const s of c.sticks){ const x = S+s.x*k, y = S-s.y*k; ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.fillStyle = ink; ctx.fillText(rkLabel(s.press), x+10, y+4); }
+  const p = e.placing && e.placing.kind==='stick' ? e.placing : null;
+  if(p) cv.classList.add('placing');
+  cv.onpointerdown = ev => { if(!p) return; const r = cv.getBoundingClientRect();
+    let x = ((ev.clientX-r.left)*S*2/r.width-S)/k, y = -((ev.clientY-r.top)*S*2/r.height-S)/k; const d = Math.hypot(x, y);
+    if(d>R){ x = x*R/d; y = y*R/d; }
+    c.sticks.push({press:p.press, x:Math.round(x), y:Math.round(y)}); e.placing = null; rmChanged(); };
+  return h('div', {class:'rmcanvas'}, p ? h('div', {class:'rmhint'}, ic('info-circle', 16), T.r_clickstick, tool('x', T.cancel, () => { e.placing = null; rmDraw(); })) : null, cv);
+}
+
+// ---- the Store (store.c): the console's copy of each store's catalogue, read here; getting an app asks on the console ----
+let stStores = null, stCur = null;   // the stores; the one open {key, apps, installed, ...}
+const ST = {text:'', cat:'all', sort:store.get('st.sort', 'name'), view:store.get('st.view', 'grid')};
+const stKey = k => k || '-';   // Universal-DB's key is "": "-" in the address
+const stIcons = new Map();
+async function stIcon(key, slug){
+  const k = key+'/'+slug; if(stIcons.has(k)) return stIcons.get(k);
+  let url = '';
+  try {
+    const r = await fetch('/api/store/icon?'+q({source:key, slug}), {headers:{'X-Pin':pin}});
+    if(r.ok){ const b = new Uint8Array(await r.arrayBuffer());
+      if(b.length===48*48*4){ const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), img = x.createImageData(48, 48);
+        for(let i = 0; i < 48*48; i++){ img.data[i*4] = b[i*4+3]; img.data[i*4+1] = b[i*4+2]; img.data[i*4+2] = b[i*4+1]; img.data[i*4+3] = b[i*4]; }
+        x.putImageData(img, 0, 0); url = c.toDataURL(); } }
+  } catch(e){}
+  stIcons.set(k, url); return url;
+}
+screens.store = {
+  render(hash){ const box = h('div', {class:'scroll', id:'stscroll'}, emptyEl('building-store', T.loading));
+    const tools = h('div', {class:'tools', id:'sttools'});
+    const el = screenEl(h('h2', {id:'sttitle'}, T.store), [tools, tool('refresh', T.reload, () => { stStores = null; stCur = null; route(true); })], box);
+    setTimeout(() => this.hash(hash)); return el; },
+  hash(hash){ const k = hash.split('/')[1]; run(async () => {
+    if(!stStores) stStores = (await api('GET', 'store/sources')).stores;
+    if(k==null){ stCur = null; stListStores(); return; }
+    const key = k==='-' ? '' : k, s = stStores.find(x => x.key===key); if(!s){ location.hash = '#store'; return; }
+    if(!stCur || stCur.key!==key) await stLoad(s);
+    stDraw(); }); }
+};
+function stListStores(){
+  const box = $('stscroll'); if(!box) return; $('sttitle').firstChild.textContent = T.store; $('sttools').textContent = '';
+  box.replaceChildren(h('div', {class:'list anim'}, stStores.map((s, i) => {
+    const r = h('div', {class:'row', tabindex:0, vars:{i}, onclick:() => { location.hash = '#store/'+stKey(s.key); }}, h('div', {class:'pic'}, ic('building-store', 24)),
+      h('div', {class:'txt'}, h('div', {class:'nm', text:s.title || s.url}), h('div', {class:'sub', text:[s.author, s.description].filter(Boolean).join(' · ')})),
+      h('div', {class:'meta'}, h('span', {class:'badge'+(s.cache ? '' : ' n'), text:s.cache ? fmtDate(s.cacheTime) : T.so_nocopy})), ic('chevron-right', 16));
+    r.lastChild.classList.add('chev'); return r; })), h('p', {class:'note', text:T.so_note}));
+}
+async function stLoad(s){
+  stCur = {key:s.key, source:s, apps:null, installed:{}, ids:new Set(), dsx:new Set()};
+  if(!s.cache) return;
+  const r = await fetch('/api/file?'+q({path:s.cache}), {headers:{'X-Pin':pin}});
+  if(!r.ok) throw new ApiError(T.so_nocopy);
+  const j = await r.json(); stCur.apps = j.apps || [];
+  try { const ir = await fetch('/api/file?'+q({path:s.installed}), {headers:{'X-Pin':pin}}); if(ir.ok) stCur.installed = await ir.json(); } catch(e){}
+  // What is on the console: installed titles (by unique ID) and /3ds/'s programs.
+  try { const t = titles || (await api('GET', 'titles')).titles; for(const x of t) stCur.ids.add(parseInt(x.id.slice(8, 14), 16) >> 0 & 0xFFFFF); } catch(e){}
+  try { const l = await api('GET', 'list', {path:'/3ds/'}); for(const f of (l.entries || l.files || l)) if(f && f.name) stCur.dsx.add(f.name.replace(/\.3dsx$/i, '').toLowerCase()); } catch(e){}
+}
+const stHas = a => ({cia:!!(a.id && stCur.ids.has(a.id)) || !!(stCur.installed[a.s]||{}).c, dsx:!!(a.dn && stCur.dsx.has(a.dn.toLowerCase())) || !!(stCur.installed[a.s]||{}).d});
+function stDraw(){
+  const box = $('stscroll'); if(!box || !stCur) return; const s = stCur.source;
+  $('sttitle').firstChild.textContent = s.title || s.url;
+  if(!stCur.apps){ box.replaceChildren(emptyEl('building-store', T.so_nocopy, T.so_note)); $('sttools').textContent = ''; return; }
+  const cats = [...new Set(stCur.apps.map(a => a.c).filter(Boolean))].sort();
+  const t = $('sttools'); t.textContent = '';
+  t.append(searchBox(ST.text, v => { ST.text = v; stApply(); }),
+    tool('filter', T.filter, e => menuAt(e.currentTarget, [T.so_cat, seg([['all',T.k_all]].concat(cats.map(c => [c, T['stc_'+c] || c])), ST.cat, v => { ST.cat = v; stApply(); })]), ST.cat!=='all' ? 'on' : ''),
+    tool('arrows-sort', T.sort, e => menuAt(e.currentTarget, [['name',T.s_name,'list'],['updated',T.so_updated,'clock'],['stars',T.so_stars,'star']].map(([v,l,i]) =>
+      [ST.sort===v ? 'check' : i, l, () => { ST.sort = v; store.set('st.sort', v); stApply(); }]))),
+    tool(ST.view==='grid' ? 'list' : 'layout-grid', T.view, e => { ST.view = ST.view==='grid' ? 'list' : 'grid'; store.set('st.view', ST.view); stDraw(); }));
+  const list = h('div', {class:'list'+(ST.view==='grid' ? ' grid' : ''), id:'stlist'});
+  stCur.rows = stCur.apps.map(a => stRow(a));
+  box.replaceChildren(list); stApply();
+}
+function stRow(a){
+  const pic = h('div', {class:'pic'}, ic('apps', 24)), has = stHas(a);
+  const badges = h('div', {class:'meta'}, a.cu ? h('span', {class:'badge'+(has.cia ? '' : ' n'), text:'CIA'}) : null, a.du ? h('span', {class:'badge'+(has.dsx ? '' : ' n'), text:'3DSX'}) : null);
+  const r = h('div', {class:'row', tabindex:0, role:'button', title:a.t}, pic, h('div', {class:'txt'}, h('div', {class:'nm', text:a.t}), h('div', {class:'sub', text:[a.a, a.v].filter(Boolean).join(' · ')})), badges, ic('chevron-right', 16));
+  r.lastChild.classList.add('chev'); r._a = a;
+  r.onclick = () => stSheet(a, pic); r.onkeydown = e => { if(e.key==='Enter') r.onclick(); };
+  r._pic = pic;
+  return r;
+}
+function stApply(){
+  const list = $('stlist'); if(!list || !stCur || !stCur.rows) return;
+  const text = ST.text.toLowerCase();
+  const rows = stCur.rows.filter(r => (ST.cat==='all' || r._a.c===ST.cat) && (!text || (r._a.t+' '+r._a.a+' '+(r._a.d||'')).toLowerCase().includes(text)));
+  const by = {name:(x, y) => x._a.t.localeCompare(y._a.t), updated:(x, y) => (y._a.u||'').localeCompare(x._a.u||''), stars:(x, y) => (y._a.st||0)-(x._a.st||0)}[ST.sort] || (() => 0);
+  rows.sort(by); list.replaceChildren(...rows); if(!rows.length) list.append(emptyEl('search', T.notitles));
+  // Icons once the rows are on the page (the background loads drop what is not): what is on screen first.
+  const key = stCur.key;
+  for(const r of rows) if(!r._icon && !r._queued){ r._queued = true; later(r, async () => { r._queued = false; r._icon = true; putIcon(r._pic, await stIcon(key, r._a.s)); }); }
+}
+function stSheet(a, pic){
+  const has = stHas(a), big = pic.querySelector('img') ? h('img', {src:pic.querySelector('img').src, class:'px'}) : ic('apps', 48);
+  const get = (what, index) => run(async () => { await api('POST', 'store/install', {source:stCur.key, slug:a.s, what, ...(index!=null ? {index} : {})}); askedToast('ok'); });
+  const shots = (a.ss || '').split('\n').filter(Boolean).slice(0, 8);
+  let s;
+  s = sheet({wide:true, head:sheetHead(big, a.t, a.a), body:[
+    a.d ? h('p', {class:'stdesc', text:a.d}) : null,
+    cells([[T.version, a.v], [T.so_updated, a.u], [T.so_console, a.co], [T.so_cat, T['stc_'+a.c] || a.c], [T.so_stars, a.st ? String(a.st) : null],
+      ['CIA', a.cu ? (a.cs || '-')+(has.cia ? ' · '+T.so_onconsole : '') : null], ['3DSX', a.du ? (a.ds || '-')+(has.dsx ? ' · '+T.so_onconsole : '') : null]]),
+    a.pm ? h('p', {class:'note', text:a.pm}) : null,
+    shots.length ? h('div', {class:'stshots'}, shots.map(u => h('a', {href:u, target:'_blank', rel:'noopener noreferrer'}, h('img', {src:u, alt:'', loading:'lazy', referrerpolicy:'no-referrer'})))) : null,
+    actions([
+      a.cu && ['package', has.cia ? T.so_reinstall : T.so_install, () => get('cia')],
+      a.du && ['download', has.dsx ? T.so_redownload : T.so_download, () => get('3dsx')],
+      (a.o || []).length && T.so_others,
+      ...(a.o || []).map((o, i) => ['download', o[0]+(o[1] ? '  ('+o[1]+')' : ''), () => get('other', i)])
+    ], c => s.close(c)),
+    h('p', {class:'note', text:T.so_asks})]});
+}
+
+// ---- the animated background (backdrop.c's, drawn by this browser): the style the console has, behind the page ----
+// The console's top screen is 400x240: here the window is a field of the same scale (BD_SCALE pixels a console pixel, as
+// big as the window allows), with as many particles as its area holds, at most three screens' worth.
+const BD_COUNTS = [0, 40, 56, 72, 22, 10, 9, 50];
+const BD_TRAIL = 40;
+const bd = {style:0, parts:[], t:0, last:0, w:400, h:240, scale:1, raf:0, accent:'#3b82f6', night:false, canvas:null, ctx:null};
+let bdSeed = 1;
+function bdRandom(){ let x = bdSeed; x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; bdSeed = x || 1; return (x >>> 8) / 16777216; }
+const bdTrailMax = () => bd.style===6 ? 16 : 20;
+function bdEnergyHeight(x){ const t = bd.t; const v = 20 + 9*Math.sin(x*0.021 + t*0.9) + 6*Math.sin(x*0.047 - t*1.6) + 4*Math.sin(x*0.093 + t*2.7) + 2*Math.sin(x*0.19 - t*3.9); return v < 3 ? 3 : v; }
+function bdSpawn(p, anywhere){
+  const W = bd.w, H = bd.h, r = bdRandom;
+  p.far = r(); p.phase = r()*2*Math.PI; p.angle = r()*2*Math.PI; p.x = r()*W; p.y = r()*H; p.vx = 0; p.age = 0; p.life = 1;
+  p.trail = []; p.trailTimer = 0;
+  const near = 1 - p.far;
+  switch(bd.style){
+    case 1: p.size = (2.5 + 5.5*r())*(0.55 + 0.45*near); p.speed = (10 + 18*r())*(0.5 + 0.5*near); if(!anywhere) p.y = H + p.size + 2; break;
+    case 2: p.size = (1.3 + 2*r())*(0.6 + 0.4*near); p.speed = (8 + 14*r())*(0.45 + 0.55*near); if(!anywhere) p.y = -p.size - 2; break;
+    case 3: p.size = (1 + 1.6*r()*r())*(0.65 + 0.35*near); p.speed = (0.6 + 2.4*near)*(0.6 + 0.4*r()); if(!anywhere) p.x = W + 3; break;
+    case 4: p.size = (1.3 + 1.2*r())*(0.65 + 0.35*near); p.speed = (7 + 9*r())*(0.6 + 0.4*near); break;
+    case 5: p.size = (2 + 1.2*r())*(0.7 + 0.3*near); p.speed = (32 + 16*r())*(0.6 + 0.4*near); p.x = W*(0.08 + 0.84*r()); p.y = H + 6;
+      p.angle = -Math.PI/2 + (r() - 0.5)*0.8; p.life = 8 + 5*r(); p.age = anywhere ? -r()*4 : -r()*2; break;
+    case 6: p.size = (1.3 + 0.8*r())*(0.7 + 0.3*near); p.speed = (30 + 20*r())*(0.6 + 0.4*near); p.base = W*(0.05 + 0.9*r()); p.x = p.base; p.y = H + 4;
+      p.life = (H + 40)/p.speed; p.age = anywhere ? -r()*4 : -r()*2.5; break;
+    case 7: { let best = 0; for(let k = 0; k < 4; k++){ const x = r()*W, hh = bdEnergyHeight(x); if(hh > best){ best = hh; p.base = x; } }
+      p.mote = r() < 0.2; p.x = p.base; p.vx = (r() - 0.5)*6;
+      if(p.mote){ p.size = (1.1 + 0.9*r())*(0.7 + 0.3*near); p.speed = (22 + 16*r())*(0.6 + 0.4*near); p.y = H + 2; p.life = 2.5 + 2*r(); }
+      else { p.size = (5 + 5*r())*(0.75 + 0.25*near); p.speed = (10 + 10*r())*(0.6 + 0.4*near); p.y = H + p.size*0.5; p.life = 4.5 + 3*r(); }
+      p.age = anywhere ? -r()*p.life : -r()*0.5; break; }
+  }
+}
+function bdTrail(p, dt){ p.trailTimer += dt; if(!p.trail.length || p.trailTimer >= 0.12){ p.trailTimer = p.trail.length ? p.trailTimer - 0.12 : 0; p.trail.push([p.x, p.y]); if(p.trail.length > bdTrailMax()) p.trail.shift(); } }
+function bdUpdate(dt){
+  const W = bd.w, H = bd.h; bd.t += dt;
+  for(const p of bd.parts){
+    switch(bd.style){
+      case 1: p.y -= p.speed*dt; if(p.y < -p.size - 2) bdSpawn(p, false); break;
+      case 2: { const wind = 6*Math.sin(bd.t*0.25) + 3*Math.sin(bd.t*1.3 + p.phase); p.y += p.speed*dt; p.x += wind*(1 - 0.5*p.far)*dt;
+        if(p.x < -4) p.x += W + 8; else if(p.x > W + 4) p.x -= W + 8; if(p.y > H + p.size + 2) bdSpawn(p, false); break; }
+      case 3: p.x -= p.speed*dt; if(p.x < -3) bdSpawn(p, false); break;
+      case 4: p.angle += 1.4*Math.sin(bd.t*0.7 + p.phase)*dt; p.x += Math.cos(p.angle)*p.speed*dt; p.y += Math.sin(p.angle)*p.speed*dt;
+        if(p.x < -6 || p.x > W + 6){ p.angle = Math.PI - p.angle; p.x = p.x < 0 ? -6 : W + 6; }
+        if(p.y < -6 || p.y > H + 6){ p.angle = -p.angle; p.y = p.y < 0 ? -6 : H + 6; } break;
+      case 5: { p.age += dt; if(p.age < 0) break; if(p.age > p.life){ bdSpawn(p, false); break; }
+        const t = p.age/p.life, speed = p.speed*(1 - 0.6*t), turn = (0.8 + 2.4*t)*Math.sin(bd.t*(1.1 + 0.3*p.far) + p.phase);
+        p.angle += (turn + 1.4*(1 - t)*Math.sin(-Math.PI/2 - p.angle))*dt; p.x += Math.cos(p.angle)*speed*dt; p.y += Math.sin(p.angle)*speed*dt;
+        if(p.x < 4 || p.x > W - 4) p.angle = Math.PI - p.angle; bdTrail(p, dt); break; }
+      case 6: { p.age += dt; if(p.age < 0) break; p.y -= p.speed*dt; const risen = (H - p.y)/H;
+        p.x = p.base + (6 + 20*risen)*Math.sin(p.y/30 + p.phase + bd.t*0.7); bdTrail(p, dt); if(p.y < -40) bdSpawn(p, false); break; }
+      case 7: { p.age += dt; if(p.age < 0) break; if(p.age > p.life){ bdSpawn(p, false); break; }
+        const t = p.age/p.life, wind = 5*Math.sin(bd.t*0.21) + 3*Math.sin(bd.t*0.53 + 1.3);
+        p.vx += (p.mote ? 10 : 6)*Math.sin(p.y/22 + bd.t*1.4 + p.phase)*dt; p.vx *= 1 - 0.8*dt; p.x += (p.vx + wind*(p.mote ? 0.4 : 1))*dt; p.y -= p.speed*(1 - 0.5*t)*dt; break; }
+    }
+  }
+}
+const bdFade = (age, life, inT, outT) => { let a = 1; if(age < inT) a = age/inT; if(age > life - outT) a = Math.min(a, (life - age)/outT); return a < 0 ? 0 : a; };
+function bdDraw(){
+  const c = bd.ctx, s = bd.scale, night = bd.night, acc = bd.accent;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, bd.canvas.width, bd.canvas.height); c.setTransform(s*devicePixelRatio, 0, 0, s*devicePixelRatio, 0, 0);
+  const dot = (x, y, r, color, a) => { if(a <= 0.003) return; c.globalAlpha = Math.min(1, a); c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
+  const rect = (x, y, w, h, color, a) => { c.globalAlpha = Math.min(1, a); c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const rgb = (r, g, b) => 'rgb('+r+','+g+','+b+')';
+  if(bd.style===7){ const glow = night ? rgb(60, 220, 120) : rgb(30, 150, 80), br = 0.8 + 0.2*Math.sin(bd.t*0.6);
+    // The console's three bands of mist, as one smooth gradient here (a big window shows the bands' edges).
+    const g = c.createLinearGradient(0, bd.h, 0, bd.h - 40); g.addColorStop(0, glow); g.addColorStop(1, 'transparent');
+    c.globalAlpha = 0.2*br; c.fillStyle = g; c.fillRect(0, bd.h - 40, bd.w, 40); }
+  for(const p of bd.parts){
+    const near = 1 - p.far;
+    switch(bd.style){
+      case 1: { const x = p.x + 5*(0.4 + 0.6*near)*Math.sin(p.phase + p.y/38);
+        dot(x, p.y, p.size, acc, 0.16 + 0.16*near); dot(x, p.y, p.size*0.72, acc, 0.08 + 0.08*near); dot(x - p.size*0.35, p.y - p.size*0.35, p.size*0.26, '#fff', 0.35 + 0.25*near); break; }
+      case 2: dot(p.x, p.y, p.size, acc, 0.45 + 0.45*near); break;
+      case 3: { const tw = 0.5 + 0.5*Math.sin(bd.t*(1.2 + 2*p.speed/3) + p.phase), a = (0.45 + 0.5*near)*(0.45 + 0.55*tw);
+        dot(p.x, p.y, p.size, acc, a); if(p.size > 1.4 && tw > 0.75){ const arm = p.size*2.4; rect(p.x - arm, p.y - 0.5, arm*2, 1, acc, a*0.6); rect(p.x - 0.5, p.y - arm, 1, arm*2, acc, a*0.6); } break; }
+      case 4: { const g = 0.5 + 0.5*Math.sin(bd.t*(0.9 + 0.05*p.speed) + p.phase);
+        dot(p.x, p.y, p.size*3.2, acc, (0.08 + 0.08*near)*g); dot(p.x, p.y, p.size*1.8, acc, (0.15 + 0.15*near)*g); dot(p.x, p.y, p.size, acc, (0.55 + 0.4*near)*(0.35 + 0.65*g)); break; }
+      case 5: { if(p.age < 0 || !p.trail.length) break; const green = p.phase > 4.2;
+        const core = night ? (green ? rgb(210, 255, 170) : rgb(255, 236, 150)) : (green ? rgb(70, 150, 40) : rgb(190, 130, 20));
+        const glow = night ? (green ? rgb(140, 230, 110) : rgb(255, 200, 90)) : (green ? rgb(90, 170, 60) : rgb(210, 160, 50));
+        const fade = bdFade(p.age, p.life, 0.8, 1.8)*(0.6 + 0.4*near), fl = 0.8 + 0.2*Math.sin(bd.t*6 + p.phase);
+        p.trail.forEach(([x, y], k) => { const along = (k + 1)/p.trail.length; dot(x, y, p.size*(0.3 + 0.6*along), glow, fade*0.5*along*Math.sqrt(along)); });
+        dot(p.x, p.y, p.size*4, glow, fade*0.12*fl); dot(p.x, p.y, p.size*2, glow, fade*0.3*fl); dot(p.x, p.y, p.size, core, fade*0.95); break; }
+      case 6: { if(p.age < 0 || !p.trail.length) break;
+        const color = night ? (p.phase > 3.1 ? rgb(235, 250, 255) : rgb(170, 225, 255)) : (p.phase > 3.1 ? rgb(60, 110, 170) : rgb(40, 130, 190));
+        const risen = (bd.h - p.y)/bd.h, fade = (risen < 0.08 ? risen/0.08 : 1)*(1 - risen*0.7)*(0.6 + 0.4*near); if(fade <= 0) break;
+        // A line here (the console draws dots: a canvas strokes it in one go).
+        c.lineCap = 'round';
+        for(let k = 1; k < p.trail.length; k++){ const along = (k + 1)/p.trail.length; c.globalAlpha = Math.min(1, fade*(0.25 + 0.7*along)); c.strokeStyle = color;
+          c.lineWidth = 2*p.size*(0.5 + 0.5*along)*(1 - 0.5*risen); c.beginPath(); c.moveTo(p.trail[k-1][0], p.trail[k-1][1]); c.lineTo(p.trail[k][0], p.trail[k][1]); c.stroke(); }
+        dot(p.x, p.y, p.size*2.6, color, fade*0.25); dot(p.x, p.y, p.size*1.2, color, fade*0.9); break; }
+      case 7: { if(p.age < 0) break; const t = p.age/p.life;
+        const bright = night ? rgb(210, 255, 225) : rgb(40, 170, 90), green = night ? rgb(90, 240, 150) : rgb(30, 140, 70), mist = night ? rgb(120, 235, 170) : rgb(40, 150, 90);
+        if(p.mote){ const fade = bdFade(p.age, p.life, 0.3, p.life*0.6)*(0.6 + 0.4*near), size = p.size*(1 - 0.35*t);
+          dot(p.x, p.y, size*3, green, fade*0.14); dot(p.x, p.y, size*1.5, green, fade*0.22); dot(p.x, p.y, size, t < 0.4 ? bright : green, fade*0.85); }
+        else { const fade = bdFade(p.age, p.life, 0.9, p.life*0.55)*(0.65 + 0.35*near)*(night ? 1 : 1.6), size = p.size*(1 + 3.2*t);
+          dot(p.x, p.y, size, mist, fade*0.05); dot(p.x + size*0.12, p.y + size*0.08, size*0.7, mist, fade*0.06); dot(p.x - size*0.1, p.y + size*0.15, size*0.42, mist, fade*0.08); }
+        break; }
+    }
+  }
+  c.globalAlpha = 1;
+}
+function bdResize(){
+  if(!bd.canvas) return;
+  const W = innerWidth, H = innerHeight;
+  bd.scale = Math.max(1, Math.min(2.5, H/360)); bd.w = W/bd.scale; bd.h = H/bd.scale;
+  bd.canvas.width = Math.round(W*devicePixelRatio); bd.canvas.height = Math.round(H*devicePixelRatio);
+}
+function bdFrame(now){
+  bd.raf = 0; if(!bd.style) return;
+  const dt = bd.last ? Math.min(0.1, (now - bd.last)/1000) : 0; bd.last = now;
+  bdUpdate(dt); bdDraw();
+  bd.raf = requestAnimationFrame(bdFrame);
+}
+// Follows the console's setting (and its accent and night mode); off when this page's own switch says so, or the
+// browser asks for less motion.
+function bdApply(){
+  const want = settings && store.get('pageBackdrop', true) && store.get('motion', true) && !matchMedia('(prefers-reduced-motion: reduce)').matches ? (settings.backdrop|0) : 0;
+  bd.accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || bd.accent;
+  bd.night = !!(themeNow && themeNow.night);
+  if(want && !bd.canvas){ bd.canvas = h('canvas', {class:'bdcanvas', 'aria-hidden':'true'}); document.body.prepend(bd.canvas); bd.ctx = bd.canvas.getContext('2d'); bdResize(); addEventListener('resize', bdResize); }
+  if(want!==bd.style){
+    bd.style = want; bdSeed = (Date.now() ^ 0x9E3779B9) >>> 0 || 1;
+    const k = Math.min(3, Math.max(1, bd.w*bd.h/(400*240)));
+    bd.parts = Array.from({length:Math.round((BD_COUNTS[want]||0)*k)}, () => { const p = {}; bdSpawn(p, true); return p; });
+    bd.last = 0;
+    if(bd.canvas) bd.canvas.hidden = !want;
+  }
+  if(want && !bd.raf) bd.raf = requestAnimationFrame(bdFrame);
+  if(!want && bd.ctx){ bd.ctx.setTransform(1, 0, 0, 1, 0, 0); bd.ctx.clearRect(0, 0, bd.canvas.width, bd.canvas.height); }
 }
 
 // ---- start ----

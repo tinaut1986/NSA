@@ -340,7 +340,7 @@ static const guide_chapter chapters[] = {
         {"brightness", GUIDE_VERSION(0, 14), false, "basics", ICON_SUN, "Screen brightness", "How dark and how bright, in every game", brightness_steps, COUNT_OF(brightness_steps)},
         {"utilities", GUIDE_VERSION(0, 16), false, "basics", ICON_BOLT, "Utilities", "Sound for homebrew, game patching, restart", utilities_steps, COUNT_OF(utilities_steps)},
         // 0.18: NSA's own remapping in place of Rehid (the id stays: settings.json keeps it).
-        {"rehid", GUIDE_VERSION(0, 17), false, "utilities", ICON_DEVICE_GAMEPAD_2, "Button remapping", "Other buttons, the touch screen and the Circle Pad, in every game or in one", rehid_steps, COUNT_OF(rehid_steps), GUIDE_VERSION(0, 18)},
+        {"rehid", GUIDE_VERSION(0, 17), false, "utilities", ICON_DEVICE_GAMEPAD_2, "Button remapping", "Other buttons, the touch screen and the Circle Pad, in every game or in one", rehid_steps, COUNT_OF(rehid_steps), GUIDE_VERSION(0, 19)},
         {"room", GUIDE_VERSION(0, 17), false, "files", ICON_DATABASE, "What takes the room", "A folder's size, and what fills it", room_steps, COUNT_OF(room_steps)},
 };
 

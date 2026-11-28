@@ -201,6 +201,28 @@ static void ws_wifi_delete_answer(ui_view* view, void* data, u32 response) {
     free(job);
 }
 
+static void ws_wifi_remove_answer(ui_view* view, void* data, u32 response) {
+    ws_wifi_job* job = (ws_wifi_job*) data;
+    if(response == PROMPT_YES) {
+        bool inUse = wifislots_in_use(job->slot);
+        Result res = wifislots_remove(job->slot);
+        if(R_SUCCEEDED(res)) {
+            char message[400];
+            int used = snprintf(message, sizeof(message), _("Connection %lu deleted."), (unsigned long) job->slot + 1);
+            if(inUse && used > 0 && (size_t) used < sizeof(message)) {
+                snprintf(message + used, sizeof(message) - (size_t) used, "\n\n%s",
+                         _("The console stays on the network it is connected to until it connects again: put it in sleep mode and wake it, or restart it."));
+            }
+
+            prompt_display_notify(_("Success"), message, COLOR_TEXT, NULL, NULL, NULL);
+        } else {
+            error_display_res(NULL, NULL, res, _("Failed to delete the connection."));
+        }
+    }
+
+    free(job);
+}
+
 // ---- several titles (Titles' marked ones) ----
 
 // The body's "<16 hex> <sd|nand|card>" lines as title copies (malloc'd), as Titles' picking makes them.
@@ -339,6 +361,28 @@ json_t* websystem_main(const char* command, const char* query, const char* body,
         }
 
         return ws_wifi();
+    }
+
+    if(strcmp(command, "wifi/remove") == 0) {
+        ws_wifi_job* job = (ws_wifi_job*) calloc(1, sizeof(ws_wifi_job));
+        wifislots_slot* slot = (wifislots_slot*) calloc(1, sizeof(wifislots_slot));
+        bool ok = job != NULL && slot != NULL && ws_number(query, "slot", &job->slot) && job->slot < WIFISLOTS_COUNT &&
+                  R_SUCCEEDED(wifislots_read(job->slot, slot)) && !wifislots_empty(slot);
+        char name[64] = "";
+        if(ok) {
+            wifislots_name(slot, name, sizeof(name));
+        }
+
+        free(slot);
+        if(!ok) {
+            free(job);
+            return ws_fail(400, "slot: a connection that is set (0-2)", error, errorSize, status);
+        }
+
+        char text[256];
+        snprintf(text, sizeof(text), i18n_translate_text("Delete connection %lu (%s)? A copy saved before can bring it back."), (unsigned long) job->slot + 1, name);
+        prompt_display_warning(_("Confirmation"), text, COLOR_TEXT, job, NULL, ws_wifi_remove_answer);
+        return json_pack("{s:b}", "asked", true);
     }
 
     if(strcmp(command, "wifi/restore") == 0 || strcmp(command, "wifi/delete-backup") == 0) {

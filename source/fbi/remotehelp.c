@@ -104,7 +104,7 @@ const char remote_help_text[] =
         "GET  /api/wifi                    {slots[{index, empty, name, security, inUse, dhcp, ip}], backups[{file, alias, saved, name,\n"
         "                                  security}]}: the console's three connections and the copies in /3ds/WifiManager (no passwords).\n"
         "POST /api/wifi/backup?slot=0-2    a copy of that connection.  POST /api/wifi/restore?file=&slot=  /api/wifi/delete-backup?file=\n"
-        "                                  (both ask on the console).\n"
+        "POST /api/wifi/remove?slot=0-2    deletes that connection (these three ask on the console).\n"
         "POST /api/titles/send|export|delete|delete-ticket   body = \"<title ID> <sd|nand|card>\" lines: Titles' marked ones (asks first).\n"
         "POST /api/utilities/dsp-dump|dsp-opendsp|dsp-delete|luma|restart|poweroff   the same as Utilities, on the console.\n"
         "\n"

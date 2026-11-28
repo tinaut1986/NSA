@@ -63,6 +63,7 @@ body.pixel .brand .logo{border-radius:0}
 .navi:hover{background:var(--soft)}
 .navi.on{background:var(--accent);color:var(--onaccent)}
 .navi .cnt{margin-left:auto;font-size:12px;opacity:.75}
+.navi.more{display:none}
 main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-width:0}
 .screen{display:flex;flex-direction:column;min-height:0;flex:1;animation:screenIn var(--mid) var(--ease)}
 @keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -73,7 +74,8 @@ main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-wi
 .search .ic{position:absolute;left:9px;color:var(--muted);pointer-events:none}
 .search input{width:190px;padding-left:34px;transition:width var(--mid) var(--ease),border-color var(--fast),box-shadow var(--fast)}
 .search input:focus{width:260px}
-.scroll{flex:1;overflow:auto;padding:0 18px 90px;scroll-behavior:smooth}
+.scroll{flex:1;overflow:auto;padding:0 18px;scroll-behavior:smooth}
+.scroll::after{content:'';display:block;height:90px}
 
 /* lists, in rows or in a grid, like the console's */
 .list{display:flex;flex-direction:column;gap:6px}
@@ -244,14 +246,42 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .opt .l b{display:block;font-weight:600}
 .opt .l span{color:var(--muted);font-size:13px}
 .opt .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%}
+.opt .ctl select{max-width:100%;min-width:0}
+select.ddnative{display:none}
+.ddbtn{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:130px;max-width:100%;padding:8px 10px 8px 12px;background:var(--bg);border:var(--bw) solid var(--line);border-radius:var(--rs);color:var(--ink);text-align:left;transition:border-color var(--fast),box-shadow var(--fast)}
+.ddbtn>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ddbtn .ic{color:var(--muted);flex:none;transition:transform var(--fast)}
+.ddbtn:hover{border-color:var(--accent)}
+.ddbtn:focus-visible,.ddbtn[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft);outline:none}
+.ddbtn[aria-expanded=true] .ic{transform:rotate(180deg)}
+.ddbtn:disabled{opacity:.5;cursor:default}
+.ddlist{position:fixed;z-index:70;background:var(--card);border:var(--bw) solid var(--line);border-radius:calc(var(--rs) + 2px);box-shadow:var(--shadow);padding:4px;overflow:auto;overscroll-behavior:contain;animation:ddin .16s var(--ease)}
+.ddlist button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:var(--rs);text-align:left;color:var(--ink)}
+.ddlist button:hover,.ddlist button:focus{background:var(--soft);outline:none}
+.ddlist button.on{color:var(--accent);font-weight:600}
+.ddlist button .ck{width:16px;height:16px;flex:none}
+@keyframes ddin{from{opacity:0;transform:translateY(-4px)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:var(--bw) solid var(--line);background:var(--bg);color:var(--muted);font-size:13px}
+.chip.on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip:disabled{opacity:.45;cursor:default}
+.morelist{display:flex;flex-direction:column;gap:2px;padding:4px 0 8px}
+.morelist .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 6px 4px}
+.morerow{display:flex;align-items:center;gap:4px}
+.morerow .go{flex:1;display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:var(--rs);text-align:left;color:var(--ink)}
+.morerow .go:hover{background:var(--soft)}
+.morerow .go.on{color:var(--accent);font-weight:600}
+.morerow .star{color:var(--muted)}.morerow .star.on{color:var(--accent)}
+.morenote{color:var(--muted);font-size:13px;margin:0 6px 4px}
 .rmacts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 12px}
+.rmacts .btn{white-space:normal;max-width:100%;text-align:left}
 .pickbar{position:sticky;bottom:10px;margin:0 18px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;z-index:3}
 .pickbar[hidden]{display:none}
 .titlebar .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .stdesc{margin:0 0 12px;line-height:1.45}
 .stshots{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px}
 .stshots img{height:120px;border-radius:var(--rs);border:var(--bw) solid var(--line);display:block}
-.rmfoot{position:sticky;bottom:0;z-index:2}
+.rmfoot{position:sticky;bottom:0;z-index:2;margin-bottom:0;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
 .rmcanvas{padding:6px 0 10px}
 .rmhint{display:flex;align-items:center;gap:8px;color:var(--accent);font-size:13px;margin-bottom:6px}
 .rmscr{width:100%;max-width:480px;aspect-ratio:4/3;display:block;background:var(--bg);border:var(--bw) solid var(--line);border-radius:var(--rs);touch-action:none}
@@ -367,13 +397,14 @@ textarea.code{width:100%;height:56vh;font:13px/1.45 ui-monospace,Consolas,monosp
   .app{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
   .rail{grid-row:3;flex-direction:row;border-right:0;border-top:var(--bw) solid var(--line);padding:4px;overflow-x:auto;gap:0}
   .rail .grp{display:none}
+  .rail .navi:not(.prim){display:none}.rail .navi.more{display:flex}
   .navi{flex-direction:column;gap:2px;font-size:10px;padding:6px 2px;flex:1;min-width:0;align-items:center;text-align:center}
   .navi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #console{display:none}
   .navi .cnt{display:none}
   .status .opt-wide{display:none}
   .search input{width:130px}.search input:focus{width:170px}
-  .scroll{padding:0 10px 90px}.titlebar{padding:10px}
+  .scroll{padding:0 10px}.titlebar{padding:10px}
   .ds .base{grid-template-columns:1fr;justify-items:center}
   .dock{right:10px;bottom:78px}.toasts{bottom:80px}
 }
@@ -439,7 +470,7 @@ en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wr
   te_edit:'Edit the theme',te_editsub:'Change it here and see it at once, on this page and on the console. A built-in theme is saved as a new one of yours.',te_name:'Name',te_from:'Start from',te_colours:'Colours of',te_day:'Day',te_night:'Night',te_alpha:'Opacity',te_c:{background:'Background',surface:'Surface',border:'Border',text:'Text',textMuted:'Secondary text',scrim:'Behind dialogs',success:'Success',successSoft:'Success badge',danger:'Danger',warning:'Warning'},te_radius:'Corners',te_blank:'Blank template',te_myname:'My theme',te_savenew:'Save as a new theme',te_delete:'Delete this theme',te_confirmdel:'Delete the theme "%s"? Its file is removed from the SD card.',te_deleted:'Theme deleted.',te_border:'Outline width',te_font:'Font',te_system:'System',te_bars:'Progress bars',te_smooth:'Smooth',te_blocks:'Blocks',te_dialogs:'Dialogs',te_window:'Window',te_sheet:'Sheet from below',te_menu:'Main menu',te_buttons:'Buttons',te_tiles:'Big tiles',te_grid:'Icon grids',te_scroll:'Scroll down',te_pages:'Pages sideways',te_live:'Show it on the console',te_livesub:'The console draws the theme as you edit it.',te_save:'Save',te_discard:'Discard',te_saved:'Theme saved and in use.',
   ap:'Appearance',theme:'Theme',themesub:'How every screen looks, here and on the console.',accent:'Accent colour',night:'Night mode',nightsub:'Auto: from 20:00 to 8:00 by the console\'s clock.',off:'Off',on:'On',auto:'Auto',language:'Language',lsystem:'Console\'s',
   snd:'Sound',sounds:'Interface sounds',soundssub:'Ticks and clicks; Alerts plays only success and error.',alerts:'Alerts',all:'All',music:'Background music',musicsub:'Made on the console as it plays.',m_lift:'Lift',m_calm:'Calm',m_shop:'Shop',m_songs:'My songs',m_all:'All my songs (shuffled)',m_songsub:'The MP3, WAV, FLAC and Ogg files in /nsa/music/ on the SD card.',
-  page:'This page',pmusic:'Console music here',pmusicsub:'Plays the song the console is playing, in its style and volume. Needs the console to have made it once.',psound:'Sounds in this page',psoundsub:'The console\'s tones, played by the browser (as set above).',pmotion:'Animations',pmotionsub:'Movement in lists, sheets and screens.',signout:'Sign out',signoutsub:'Forget the PIN in this browser.',about:'Console',address:'Address',pbackdrop:'Animated background here',pbackdropsub:'The one chosen for the console, drawn behind this page by this browser.',card:'Game card',region:'Region',pick:'Mark several',picked:'%n marked',
+  page:'This page',pmusic:'Console music here',pmusicsub:'Plays the song the console is playing, in its style and volume. Needs the console to have made it once.',psound:'Sounds in this page',psoundsub:'The console\'s tones, played by the browser (as set above).',pmotion:'Animations',pmotionsub:'Movement in lists, sheets and screens.',signout:'Sign out',signoutsub:'Forget the PIN in this browser.',about:'Console',address:'Address',pbackdrop:'Animated background here',pbackdropsub:'The one chosen for the console, drawn behind this page by this browser.',m_add:'Add songs',m_nosongs:'None yet: add MP3, WAV, FLAC or Ogg files from this computer; they go to /nsa/music/ on the SD card.',wf_remove:'Delete connection',pfavs:'Favourites (bar at the bottom on phones)',pfavssub:'Up to %n screens next to More; the star marks them.',pfav:'Favourite',pfavsmax:'Up to %n favourites: take one off first.',card:'Game card',region:'Region',pick:'Mark several',picked:'%n marked',
   bt_title:'Screen brightness',bt_custom:'Custom range',bt_customsub:'Off: the console\'s own levels. On: its five levels spread between the two bars (auto-brightness too).',bt_low:'Lowest',bt_high:'Highest',
   dt_zone:'Time zone',dt_zonesub:'For summer time and setting the clock from the Internet.',dt_auto:'The country\'s',dt_sync:'The console\'s clock',dt_syncsub:'Set it now from the Internet.',dt_syncnow:'Set it now',dt_synced:'Clock set (it moved %n s).',
   wf_title:'Wi-Fi connections',wf_slot:'Connection %n',wf_empty:'Empty',wf_inuse:'in use',wf_backup:'Copy',wf_copies:'Copies on the SD card',wf_restore:'Write into…',
@@ -503,7 +534,7 @@ es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wron
   te_edit:'Editar el tema',te_editsub:'Cámbialo aquí y míralo al momento, en esta página y en la consola. Un tema de serie se guarda como uno nuevo tuyo.',te_name:'Nombre',te_from:'Partir de',te_colours:'Colores de',te_day:'Día',te_night:'Noche',te_alpha:'Opacidad',te_c:{background:'Fondo',surface:'Superficie',border:'Borde',text:'Texto',textMuted:'Texto secundario',scrim:'Detrás de los diálogos',success:'Hecho',successSoft:'Insignia de éxito',danger:'Peligro',warning:'Aviso'},te_radius:'Esquinas',te_blank:'Plantilla en blanco',te_myname:'Mi tema',te_savenew:'Guardar como tema nuevo',te_delete:'Borrar este tema',te_confirmdel:'¿Borrar el tema "%s"? Su archivo se elimina de la tarjeta SD.',te_deleted:'Tema borrado.',te_border:'Grosor del contorno',te_font:'Fuente',te_system:'Sistema',te_bars:'Barras de progreso',te_smooth:'Suave',te_blocks:'Bloques',te_dialogs:'Diálogos',te_window:'Ventana',te_sheet:'Hoja desde abajo',te_menu:'Menú principal',te_buttons:'Botones',te_tiles:'Losetas grandes',te_grid:'Cuadrículas de iconos',te_scroll:'Desplazar hacia abajo',te_pages:'Páginas en horizontal',te_live:'Mostrarlo en la consola',te_livesub:'La consola dibuja el tema mientras lo editas.',te_save:'Guardar',te_discard:'Descartar',te_saved:'Tema guardado y en uso.',
   ap:'Apariencia',theme:'Tema',themesub:'Cómo se ven todas las pantallas, aquí y en la consola.',accent:'Color de acento',night:'Modo noche',nightsub:'Auto: de 20:00 a 8:00 según el reloj de la consola.',off:'No',on:'Sí',auto:'Auto',language:'Idioma',lsystem:'El de la consola',
   snd:'Sonido',sounds:'Sonidos de la interfaz',soundssub:'Ticks y clics; Avisos solo suena al acabar bien o mal.',alerts:'Avisos',all:'Todos',music:'Música de fondo',musicsub:'La consola la compone mientras suena.',m_lift:'Lift',m_calm:'Calma',m_shop:'Tienda',m_songs:'Mis canciones',m_all:'Todas mis canciones (aleatorio)',m_songsub:'Los archivos MP3, WAV, FLAC y Ogg de /nsa/music/ en la tarjeta SD.',
-  page:'Esta página',pmusic:'Música de la consola aquí',pmusicsub:'Suena la canción que reproduce la consola, con su estilo y volumen. La consola tiene que haberla creado alguna vez.',psound:'Sonidos en esta página',psoundsub:'Los tonos de la consola, sonando en el navegador (como arriba).',pmotion:'Animaciones',pmotionsub:'Movimiento en listas, hojas y pantallas.',signout:'Cerrar sesión',signoutsub:'Olvidar el PIN en este navegador.',about:'Consola',address:'Dirección',pbackdrop:'Fondo animado aquí',pbackdropsub:'El que tiene elegido la consola, dibujado detrás de esta página por este navegador.',card:'Tarjeta',region:'Región',pick:'Marcar varios',picked:'%n marcados',
+  page:'Esta página',pmusic:'Música de la consola aquí',pmusicsub:'Suena la canción que reproduce la consola, con su estilo y volumen. La consola tiene que haberla creado alguna vez.',psound:'Sonidos en esta página',psoundsub:'Los tonos de la consola, sonando en el navegador (como arriba).',pmotion:'Animaciones',pmotionsub:'Movimiento en listas, hojas y pantallas.',signout:'Cerrar sesión',signoutsub:'Olvidar el PIN en este navegador.',about:'Consola',address:'Dirección',pbackdrop:'Fondo animado aquí',pbackdropsub:'El que tiene elegido la consola, dibujado detrás de esta página por este navegador.',m_add:'Añadir canciones',m_nosongs:'Aún no hay: añade archivos MP3, WAV, FLAC u Ogg desde este ordenador; van a /nsa/music/ de la tarjeta SD.',wf_remove:'Borrar la conexión',pfavs:'Favoritos (barra inferior en el móvil)',pfavssub:'Hasta %n pantallas junto a Más; la estrella las marca.',pfav:'Favorito',pfavsmax:'Hasta %n favoritos: quita uno antes.',card:'Tarjeta',region:'Región',pick:'Marcar varios',picked:'%n marcados',
   bt_title:'Brillo de la pantalla',bt_custom:'Rango propio',bt_customsub:'No: los niveles propios de la consola. Sí: sus cinco niveles repartidos entre las dos barras (también el brillo automático).',bt_low:'Mínimo',bt_high:'Máximo',
   dt_zone:'Zona horaria',dt_zonesub:'Para el horario de verano y para poner en hora desde Internet.',dt_auto:'La del país',dt_sync:'El reloj de la consola',dt_syncsub:'Ponerlo en hora ahora desde Internet.',dt_syncnow:'Poner en hora',dt_synced:'Reloj en hora (se movió %n s).',
   wf_title:'Conexiones Wi-Fi',wf_slot:'Conexión %n',wf_empty:'Vacía',wf_inuse:'en uso',wf_backup:'Copiar',wf_copies:'Copias en la SD',wf_restore:'Escribir en…',
@@ -808,6 +839,53 @@ function langSelect(value){
   sel.onchange = () => { sfx('tick'); changeSetting({language:sel.value}); };
   return sel;
 }
+// The page's dropdown: a <select> stays (hidden) for its value and handlers, a button and a list stand in for it.
+let ddOpen = null;
+function ddClose(focusBack){ if(!ddOpen) return; const o = ddOpen; ddOpen = null; o.list.remove(); o.btn.setAttribute('aria-expanded', 'false'); if(focusBack) o.btn.focus(); }
+function ddSync(sel){ const b = sel._dd; if(!b) return; const o = sel.options[sel.selectedIndex]; b.firstChild.textContent = o ? o.text : ''; b.disabled = sel.disabled; }
+function ddEnhance(sel){
+  if(sel._dd || sel.multiple) return;
+  sel.classList.add('ddnative');
+  const btn = h('button', {type:'button', class:'ddbtn', 'aria-haspopup':'listbox', 'aria-expanded':'false', 'aria-label':sel.getAttribute('aria-label')||''}, h('span'), ic('chevron-down', 16));
+  sel._dd = btn; sel.after(btn); ddSync(sel);
+  sel.addEventListener('change', () => setTimeout(() => ddSync(sel)));
+  const choose = i => { ddClose(true); if(i===sel.selectedIndex) return; sel.selectedIndex = i; ddSync(sel); sfx('tick'); sel.dispatchEvent(new Event('change', {bubbles:true})); };
+  btn.onclick = () => {
+    if(ddOpen && ddOpen.btn===btn){ ddClose(); return; }
+    ddClose(); closeMenu(); ddSync(sel);
+    const items = [...sel.options].map((o, i) => h('button', {type:'button', role:'option', class:i===sel.selectedIndex ? 'on' : '', disabled:o.disabled, onclick:() => choose(i)},
+      i===sel.selectedIndex ? ic('check', 16) : h('span', {class:'ck'}), h('span', {text:o.text})));
+    const list = h('div', {class:'ddlist', role:'listbox'}, items);
+    // Inside a sheet (a modal dialog, on the top layer) the list must be in it too.
+    (btn.closest('dialog') || document.body).append(list);
+    const r = btn.getBoundingClientRect(), below = innerHeight-r.bottom-12, above = r.top-12, down = below>=Math.min(260, list.scrollHeight) || below>=above;
+    list.style.minWidth = r.width+'px'; list.style.maxWidth = Math.min(innerWidth-16, 420)+'px';
+    list.style.maxHeight = Math.max(120, Math.min(360, down ? below : above))+'px';
+    const w = list.getBoundingClientRect().width;
+    list.style.left = Math.max(8, Math.min(r.left, innerWidth-w-8))+'px';
+    if(down) list.style.top = (r.bottom+4)+'px'; else list.style.bottom = (innerHeight-r.top+4)+'px';
+    ddOpen = {btn, list, sel}; btn.setAttribute('aria-expanded', 'true'); sfx('tick');
+    const on = items[Math.max(0, sel.selectedIndex)]; if(on){ on.scrollIntoView({block:'nearest'}); on.focus({preventScroll:true}); }
+    list.onkeydown = e => {
+      const i = items.indexOf(document.activeElement);
+      if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); const n = items[(i+(e.key==='ArrowDown' ? 1 : -1)+items.length)%items.length]; n && n.focus(); }
+      else if(e.key==='Home' || e.key==='End'){ e.preventDefault(); items[e.key==='Home' ? 0 : items.length-1].focus(); }
+      else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); ddClose(true); }
+      else if(e.key==='Tab') ddClose();
+    };
+  };
+  btn.onkeydown = e => { if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); btn.click(); } };
+}
+addEventListener('mousedown', e => { if(ddOpen && !ddOpen.list.contains(e.target) && !ddOpen.btn.contains(e.target)) ddClose(); }, true);
+addEventListener('resize', () => ddClose());
+addEventListener('scroll', e => { if(ddOpen && !ddOpen.list.contains(e.target)) ddClose(); }, true);
+new MutationObserver(() => { document.querySelectorAll('select:not(.ddnative)').forEach(ddEnhance); if(ddOpen && !ddOpen.btn.isConnected) ddClose(); }).observe(document.documentElement, {childList:true, subtree:true});
+// A setting's choices as that dropdown (seg() stays for the short ones in menus).
+function choice(options, value, onpick, label){
+  const sel = h('select', {'aria-label':label||''}, options.map(([v, text], i) => h('option', {value:i, text, selected:v===value})));
+  sel.onchange = () => { const o = options[+sel.value]; if(o) onpick(o[0]); };
+  return sel;
+}
 function seg(options, value, onpick){
   const s = h('div', {class:'seg'});
   options.forEach(([v, label, icon]) => s.append(h('button', {class:v===value?'on':'', onclick:() => { [...s.children].forEach(b => b.classList.remove('on')); s.children[options.findIndex(o => o[0]===v)].classList.add('on'); sfx('tick'); onpick(v); }}, icon ? ic(icon,16) : null, label)));
@@ -955,14 +1033,47 @@ function dropDeleted(list){
 })();
 
 // ---- the menu and the screens (#titles, #files/sd/path...) ----
+// On a phone the bar at the bottom has the favourite screens (up to four, chosen here) and "More" (all of them, in a sheet).
+const FAV_MAX = 4;
+const favScreens = () => { const f = store.get('favScreens', null); return Array.isArray(f) ? f.filter(k => SCREENS.some(x => x[0]===k && x[1])).slice(0, FAV_MAX) : ['titles','files','install','system']; };
+function setFav(k, on){
+  let f = favScreens().filter(x => x!==k);
+  if(on){ if(f.length>=FAV_MAX){ toast(tr('pfavsmax', {n:FAV_MAX}), 'err'); return false; } f.push(k); }
+  // In the menu's order.
+  f = SCREENS.map(x => x[0]).filter(x => f.includes(x));
+  store.set('favScreens', f); buildRail(); sfx('tick'); return true;
+}
+function favChips(){
+  const box = h('div', {class:'chips'});
+  const draw = () => { const f = favScreens(); box.replaceChildren(...SCREENS.filter(x => x[1]).map(([k, icon]) => h('button', {class:'chip'+(f.includes(k) ? ' on' : ''), 'aria-pressed':String(f.includes(k)),
+    onclick:e => { const b = e.currentTarget, on = !favScreens().includes(k); if(setFav(k, on)){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); setIcon(b.firstChild, on ? 'star' : icon); } }}, ic(f.includes(k) ? 'star' : icon, 14), T[k]))); };
+  draw(); return box;
+}
 const SCREENS = [['g_manage'], ['titles','apps'], ['files','folder'], ['tickets','ticket'], ['extdata','database'], ['pending','clock'], ['mods','puzzle'], ['g_tools'], ['install','world-download'], ['store','building-store'], ['screen','device-desktop'], ['remap','device-gamepad-2'], ['system','3ds'], ['settings','settings']];
 let current = '';
 function buildRail(){
-  const r = $('rail'); r.textContent = '';
-  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi', 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp', text:T[k]}));
+  const r = $('rail'); r.textContent = ''; const favs = favScreens();
+  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi'+(favs.includes(k) ? ' prim' : ''), 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp', text:T[k]}));
+  r.append(h('button', {class:'navi more', id:'navmore', onclick:moreScreens}, h('span', {class:'ic'}), h('span')));
   markRail();
 }
-function markRail(){ document.querySelectorAll('.navi').forEach(b => b.classList.toggle('on', b.dataset.s===current)); }
+function markRail(){
+  document.querySelectorAll('.navi[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s===current));
+  // "More" shows the screen open when it is not one of the bar's own.
+  const m = $('navmore'); if(!m) return;
+  const other = current && !favScreens().includes(current) ? SCREENS.find(x => x[0]===current && x[1]) : null;
+  m.classList.toggle('on', !!other);
+  m.replaceChildren(ic(other ? other[1] : 'dots'), h('span', {text:other ? T[other[0]] : T.more}));
+}
+function moreScreens(){
+  let s;
+  const list = h('div', {class:'morelist'});
+  const draw = () => { const f = favScreens(); list.replaceChildren(h('p', {class:'morenote', text:tr('pfavssub', {n:FAV_MAX})}), ...SCREENS.map(([k, icon]) => !icon ? h('div', {class:'lbl', text:T[k]}) :
+    h('div', {class:'morerow'}, h('button', {class:'go'+(k===current ? ' on' : ''), onclick:() => { s.close(true); location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]})),
+      h('button', {class:'tool star'+(f.includes(k) ? ' on' : ''), title:T.pfav, 'aria-label':T.pfav, 'aria-pressed':String(f.includes(k)), onclick:e => { const b = e.currentTarget, on = !favScreens().includes(k); if(setFav(k, on)){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }}, ic('star'))))); };
+  draw();
+  s = sheet({head:h('div', {class:'head'}, h('h3', {text:T.more})), body:list});
+}
 const screens = {};
 function route(force){
   openSheets.forEach(c => c(true));
@@ -1012,6 +1123,8 @@ screens.titles = {
     const el = screenEl(h('h2', {}, T.titles, count), [searchBox(TV.text, v => { TV.text = v; applyTitles(); }), pickBtn, filterBtn, sortBtn, viewBtn, moreBtn], h('div', {class:'scroll'}, list), );
     el.append(h('div', {class:'pickbar card', id:'pickbar', hidden:!TV.picking}));
     setTimeout(drawPickBar);
+    // Another screen (Button remapping) may have fetched the list without its rows.
+    if(titles && titles.some(t => !titleRows.has(tkey(t)))){ linkTitles(); for(const t of titles) if(!titleRows.has(tkey(t))) titleRows.set(tkey(t), titleRow(t)); }
     if(titles){ for(const t of titles) list.append(titleRows.get(tkey(t))); setTimeout(() => { applyTitles(); requeueTitles(); }); }
     else { list.append(...skeletonRows(10)); loadTitles(); }
     return el;
@@ -1600,6 +1713,7 @@ async function pumpUploads(){
     const j = upq.shift(); $('uphd') && ($('uphd').textContent = T.uploading+' · '+(upq.length+1));
     if(j.mkdir){ try { await api('POST', 'mkdir', {path:j.mkdir}); } catch(e){} continue; }
     if(await uploadOne(j.file, j.path, j.el)) any = true; else failed++;
+    if(j.after) j.after();
   }
   upBusy = false; $('uphd') && ($('uphd').textContent = T.uploads);
   if(failed){ sfx('error'); toast(T.failed+failed, 'err'); } else if(any){ sfx('success'); toast(T.done, 'ok'); }
@@ -1902,7 +2016,7 @@ function tedNumber(key, max){
   paint();
   return h('div', {class:'ctl'}, r, out);
 }
-function tedChoice(key, options){ return seg(options, ted.theme[key], v => { ted.theme[key] = v; tedApply(); }); }
+function tedChoice(key, options){ return choice(options, ted.theme[key], v => { ted.theme[key] = v; tedApply(); }); }
 function themeEditorCard(s){
   const t = ted.theme;
   const name = h('input', {type:'text', value:t.name, maxlength:40, 'aria-label':T.te_name});
@@ -1913,7 +2027,7 @@ function themeEditorCard(s){
   return h('div', {class:'card'}, h('h3', {}, ic('pencil', 16), T.te_edit),
     opt('pencil', T.te_name, null, name),
     opt('palette', T.te_from, null, from),
-    opt('sun-moon', T.te_colours, null, seg([['day',T.te_day,'sun'],['night',T.te_night,'moon']], ted.night, v => { ted.night = v; tedApply(); renderSettings(); })),
+    opt('sun-moon', T.te_colours, null, choice([['day',T.te_day,'sun'],['night',T.te_night,'moon']], ted.night, v => { ted.night = v; tedApply(); renderSettings(); })),
     ...TED_COLORS.map(k => opt('color-swatch', T.te_c[k], null, tedColor(k))),
     opt('square', T.te_radius, null, tedNumber('radius', 24)),
     opt('square', T.te_border, null, tedNumber('border', 4)),
@@ -1951,7 +2065,8 @@ function brightnessCard(b){
 function wifiCard(w){
   if(!w) return null;
   const slots = w.slots.map(sl => opt(sl.inUse ? 'wifi' : 'wifi-off', tr('wf_slot', {n:sl.index+1})+(sl.empty ? '' : ': '+sl.name), sl.empty ? T.wf_empty : [sl.security, sl.dhcp ? 'DHCP' : sl.ip, sl.inUse ? T.wf_inuse : ''].filter(Boolean).join(' · '),
-    sl.empty ? null : h('button', {class:'btn', onclick:() => csCall('wifi/backup', {slot:sl.index})}, ic('device-floppy', 16), T.wf_backup)));
+    sl.empty ? null : [h('button', {class:'btn', onclick:() => csCall('wifi/backup', {slot:sl.index})}, ic('device-floppy', 16), T.wf_backup),
+      h('button', {class:'btn danger', title:T.wf_remove, 'aria-label':T.wf_remove, onclick:() => csCall('wifi/remove', {slot:sl.index})}, ic('trash', 16))]));
   const backups = w.backups.map(bk => opt('device-floppy', bk.alias || bk.name, [bk.name, bk.security, bk.saved ? fmtDate(bk.saved) : ''].filter(Boolean).join(' · '),
     h('select', {'aria-label':T.wf_restore, onchange:e => { if(e.target.value!=='') csCall('wifi/restore', {file:bk.file, slot:e.target.value}); e.target.value = ''; }},
       [h('option', {value:'', text:T.wf_restore})].concat([0, 1, 2].map(i => h('option', {value:i, text:tr('wf_slot', {n:i+1})})))),
@@ -1959,6 +2074,26 @@ function wifiCard(w){
   return h('div', {class:'card'}, h('h3', {}, ic('wifi', 16), T.wf_title), ...slots, backups.length ? h('h3', {}, ic('device-floppy', 16), T.wf_copies) : null, ...backups,
     h('p', {class:'note', text:T.wf_note}));
 }
+// Songs from this computer into /nsa/music/ (the folder made first); the list is read again once they are there.
+function addSongs(){
+  pick('.mp3,.wav,.flac,.ogg,.oga,audio/*', true, files => {
+    if(!files.length) return;
+    const jobs = [{mkdir:'/nsa/music'}].concat([...files].map(f => ({file:f, path:'/nsa/music/'+f.name})));
+    jobs[jobs.length-1].after = () => api('GET', 'settings').then(x => { settings = x; renderSettings(); }).catch(() => {});
+    enqueue(jobs);
+  });
+}
+// What the console changes by itself (a Wi-Fi connection deleted there, a setting changed on it) shows here while Settings is open.
+setInterval(async () => {
+  if(current!=='settings' || document.hidden || $('app').hidden || !settings || ddOpen) return;
+  try {
+    const [x, w] = await Promise.all([api('GET', 'settings'), consoleSet ? api('GET', 'wifi') : null]);
+    let changed = JSON.stringify(x)!==JSON.stringify(settings);
+    if(changed){ settings = x; applyConsoleSettings && applyConsoleSettings(); }
+    if(w && JSON.stringify(w)!==JSON.stringify(consoleSet.wifi)){ consoleSet.wifi = w; changed = true; }
+    if(changed && current==='settings') renderSettings();
+  } catch(e){}
+}, 5000);
 function renderSettings(){
   const box = $('setscroll'); if(!box) return;
   const keepScroll = box.scrollTop; box.textContent = '';
@@ -1972,31 +2107,32 @@ function renderSettings(){
           h('div', {class:'pv'}, h('i'), h('i'), h('i'), h('i')), h('b', {text:t.name}))))),
       h('div', {class:'opt', style:'display:block'}, h('div', {class:'l', style:'margin-bottom:10px'}, h('b', {text:T.accent})),
         h('div', {class:'swatches'}, s.accents.map(a => h('button', {class:'sw'+(a.id===s.accent?' on':''), title:a.name, vars:{c:night ? a.night : a.day}, onclick:() => { sfx('click'); changeSetting({accent:a.id}); }}, ic('check', 16))))),
-      opt('moon', T.night, T.nightsub, seg([['off',T.off,'sun'],['on',T.on,'moon'],['auto',T.auto,'sun-moon']], s.night, v => changeSetting({night:v}))),
+      opt('moon', T.night, T.nightsub, choice([['off',T.off,'sun'],['on',T.on,'moon'],['auto',T.auto,'sun-moon']], s.night, v => changeSetting({night:v}))),
       opt('language', T.language, null, langSelect(s.language)),
       ted ? null : opt('pencil', T.te_edit, T.te_editsub, h('button', {class:'btn', onclick:() => { sfx('click'); openThemeEditor(); }}, ic('pencil', 16), T.te_edit))),
     ted ? themeEditorCard(s) : null,
     h('div', {class:'card'}, h('h3', {}, ic('volume', 16), T.snd),
-      opt('volume', T.sounds, T.soundssub, seg([[0,T.off],[1,T.alerts],[2,T.all]], s.sounds, v => changeSetting({sounds:v}))), volume(s.soundVolume, 'soundVolume'),
-      opt('music', T.music, T.musicsub, seg([[0,T.off],[1,T.m_lift],[2,T.m_calm],[3,T.m_shop]].concat((s.songs||[]).length || s.music===4 ? [[4,T.m_songs]] : []), s.music, v => changeSetting({music:v}))),
-      s.music===4 ? opt('music', T.m_songs, T.m_songsub, h('select', {'aria-label':T.m_songs, onchange:e => changeSetting({music:4, musicSong:e.target.value})},
-        [h('option', {value:'', text:T.m_all, selected:!s.musicSong})].concat((s.songs||[]).map(n => h('option', {value:n, text:n.replace(/\.[^.]+$/, ''), selected:n===s.musicSong}))))) : null,
+      opt('volume', T.sounds, T.soundssub, choice([[0,T.off],[1,T.alerts],[2,T.all]], s.sounds, v => changeSetting({sounds:v}))), volume(s.soundVolume, 'soundVolume'),
+      opt('music', T.music, T.musicsub, choice([[0,T.off],[1,T.m_lift],[2,T.m_calm],[3,T.m_shop],[4,T.m_songs]], s.music, v => changeSetting({music:v}))),
+      opt('music', T.m_songs, (s.songs||[]).length ? T.m_songsub : T.m_nosongs, [
+        (s.songs||[]).length ? choice([['',T.m_all]].concat(s.songs.map(n => [n, n.replace(/\.[^.]+$/, '')])), s.music===4 ? s.musicSong : null, v => changeSetting({music:4, musicSong:v}), T.m_songs) : null,
+        h('button', {class:'btn', onclick:addSongs}, ic('upload', 16), T.m_add)]),
       volume(s.musicVolume, 'musicVolume')),
     h('div', {class:'card'}, h('h3', {}, ic('3ds', 16), T.st_console),
       opt('star', T.st_backdrop, T.st_backdropsub, h('select', {'aria-label':T.st_backdrop, onchange:e => changeSetting({backdrop:e.target.value})},
         Array.from({length:s.backdrops||1}, (_, i) => h('option', {value:i, text:(T.st_bd||[])[i] || String(i), selected:i===s.backdrop})))),
-      opt('refresh', T.st_channel, T.st_channelsub, seg([['stable',T.st_stable],['beta','Beta']], s.channel, v => changeSetting({channel:v}))),
+      opt('refresh', T.st_channel, T.st_channelsub, choice([['stable',T.st_stable],['beta','Beta']], s.channel, v => changeSetting({channel:v}))),
       opt('world-download', T.st_auto, T.st_autosub, sw(s.autoUpdate, v => changeSetting({autoUpdate:v?1:0}))),
       opt('folder', T.st_ftp, T.st_ftpsub, sw(s.ftp, v => changeSetting({ftp:v?1:0}))),
-      opt('folder', T.st_ftpport, T.st_ftpportsub, seg((s.ftpPorts||[]).map(n => [n, String(n)]), s.ftpPort, v => changeSetting({ftpPort:v}))),
+      opt('folder', T.st_ftpport, T.st_ftpportsub, choice((s.ftpPorts||[]).map(n => [n, String(n)]), s.ftpPort, v => changeSetting({ftpPort:v}))),
       opt('music', T.st_ftpmusic, T.st_ftpmusicsub, sw(s.ftpPausesMusic, v => changeSetting({ftpPausesMusic:v?1:0}))),
       opt('external-link', T.st_links, T.st_linkssub, sw(s.links, v => changeSetting({links:v?1:0}))),
       opt('moon', T.st_awake, T.st_awakesub, sw(s.serversAwake, v => changeSetting({serversAwake:v?1:0}))),
       h('p', {class:'note', text:T.st_webonly})),
     h('div', {class:'card'}, h('h3', {}, ic('clock', 16), T.st_clockcard),
-      opt('clock', T.st_clock, null, seg([[0,T.st_region],[1,T.st_24],[2,T.st_12]], s.clock, v => changeSetting({clock:v}))),
-      opt('calendar', T.st_order, null, seg([[0,T.st_region],[1,T.st_dm],[2,T.st_md]], s.dateOrder, v => changeSetting({dateOrder:v}))),
-      opt('sun', T.st_summer, null, seg([[0,T.st_byzone],[1,T.st_never],[2,T.st_always]], s.summer, v => changeSetting({summer:v}))),
+      opt('clock', T.st_clock, null, choice([[0,T.st_region],[1,T.st_24],[2,T.st_12]], s.clock, v => changeSetting({clock:v}))),
+      opt('calendar', T.st_order, null, choice([[0,T.st_region],[1,T.st_dm],[2,T.st_md]], s.dateOrder, v => changeSetting({dateOrder:v}))),
+      opt('sun', T.st_summer, null, choice([[0,T.st_byzone],[1,T.st_never],[2,T.st_always]], s.summer, v => changeSetting({summer:v}))),
       opt('world', T.st_sync, T.st_syncsub, sw(s.syncOnStart, v => changeSetting({syncOnStart:v?1:0}))),
       consoleSet && consoleSet.datetime ? opt('world', T.dt_zone, T.dt_zonesub, h('select', {'aria-label':T.dt_zone, onchange:e => csCall('datetime/zone', {id:e.target.value})},
         [h('option', {value:'', text:T.dt_auto+(consoleSet.datetime.zoneAuto && !consoleSet.datetime.zone ? ' ('+consoleSet.datetime.zoneAuto+')' : ''), selected:!consoleSet.datetime.zone})].concat(
@@ -2009,6 +2145,7 @@ function renderSettings(){
       opt('volume', T.psound, T.psoundsub, sw(store.get('pageSound', true), v => { store.set('pageSound', v); if(v) sfx('click'); })),
       opt('player-play', T.pmotion, T.pmotionsub, sw(store.get('motion', true), v => { store.set('motion', v); document.body.classList.toggle('nomotion', !v); bdApply(); })),
       opt('star', T.pbackdrop, T.pbackdropsub, sw(store.get('pageBackdrop', true), v => { store.set('pageBackdrop', v); bdApply(); })),
+      h('div', {class:'opt', style:'display:block'}, h('div', {class:'l', style:'margin-bottom:10px'}, h('b', {text:T.pfavs}), h('span', {text:tr('pfavssub', {n:FAV_MAX})})), favChips()),
       opt('key', T.signout, T.signoutsub, h('button', {class:'btn danger', onclick:() => { sessionStorage.removeItem('pin'); document.cookie = 'pin=; path=/; max-age=0'; pin = ''; showLogin(); }}, ic('power', 16), T.signout))),
     h('div', {class:'card'}, h('h3', {}, ic('3ds', 16), T.about), cells([['NSA', info.version], [T.about, info.console], [T.address, location.host], ['SD', info.total ? fmtSize(info.free)+' / '+fmtSize(info.total) : '']]))
   ];
@@ -2243,7 +2380,7 @@ function rmDraw(){
   const pctSel = (value, set) => { const s = h('select', {}, RM_DZ.map(p => h('option', {value:p, text:p ? p+' %' : T.off, selected:dzOf(p)===value || (!RM_DZ.some(q => dzOf(q)===value) && p===0)})));
     s.onchange = () => { set(dzOf(+s.value)); rmChanged(); }; return s; };
   const stickCard = h('div', {class:'card'}, h('h3', {}, ic('device-gamepad-2', 16), T.r_cpadcard),
-    opt('arrows-maximize', T.r_mode, T.r_modesub, seg([[0,T.r_m0],[1,T.r_m1],[2,T.r_m2],[3,T.r_m3]], c.stick, v => { c.stick = v; rmEdit.dirty = true; })),
+    opt('arrows-maximize', T.r_mode, T.r_modesub, choice([[0,T.r_m0],[1,T.r_m1],[2,T.r_m2],[3,T.r_m3]], c.stick, v => { c.stick = v; rmEdit.dirty = true; })),
     opt('arrows-diagonal-minimize-2', T.r_dz, T.r_dzsub, pctSel(c.deadzone, v => { c.deadzone = v; })),
     opt('arrows-diagonal-minimize-2', T.r_cdz, T.r_cdzsub, pctSel(c.cdeadzone, v => { c.cdeadzone = v; })),
     h('p', {class:'note', text:T.r_stickssub}), rmStickCanvas(),

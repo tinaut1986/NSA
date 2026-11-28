@@ -12,7 +12,7 @@ endif
 
 BUILD := build
 
-TESTS := update_manifest_test relstream_test foldermanifest_test qrencode_test themefile_test wifiqr_test ndsfwd_test
+TESTS := update_manifest_test relstream_test foldermanifest_test qrencode_test themefile_test wifiqr_test ndsfwd_test remapips_test
 
 .PHONY: all clean
 all: $(addprefix $(BUILD)/,$(TESTS))
@@ -25,6 +25,11 @@ $(BUILD)/update_manifest_test: update_manifest_test.c ../source/fbi/update_manif
 $(BUILD)/relstream_test: relstream_test.c ../source/fbi/relstream.c ../source/fbi/relstream.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ relstream_test.c ../source/fbi/relstream.c
+
+# NSA's patch of the console's HID module (button remapping), against the patch tried on a 2DS.
+$(BUILD)/remapips_test: remapips_test.c ../source/fbi/remapips.c ../source/fbi/remapips.h ../source/fbi/remaphook.h data/remap_2ds_test.ips
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ remapips_test.c ../source/fbi/remapips.c
 
 $(BUILD)/foldermanifest_test: foldermanifest_test.c ../source/fbi/foldermanifest.c ../source/fbi/foldermanifest.h
 	@mkdir -p $(BUILD)

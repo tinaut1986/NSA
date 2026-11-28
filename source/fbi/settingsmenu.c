@@ -717,7 +717,7 @@ static const char* settingsmenu_help(settings_option option) {
             return settings->ftpPort == 5000 ? _("5000: the port ftpd uses, so a client's saved connection works as it is. \"Receive from a computer\" needs it too: the FTP server pauses while that screen is open.")
                    : settings->ftpPort == 21 ? _("21: FTP's own port, the one a client tries when none is given.")
                                              : _("5021: NSA's own port, free of \"Receive from a computer\" (5000). The default.");
-        case OPTION_WEB: return _("A page to manage the console from a computer's browser: files, installing CIAs. It asks for the PIN shown here. Plain HTTP, only on your Wi-Fi.");
+        case OPTION_WEB: return _("A page to manage the console from a computer's browser: titles, saves, files, installing, the screen, button remapping, settings. It asks for the PIN shown here. Plain HTTP, only on your Wi-Fi.");
         case OPTION_WEB_PIN:
             return settings->webPinMode == WEB_PIN_FIXED ? _("Fixed: the PIN stays the same between launches. Change it in the row below.")
                    : settings->webPinMode == WEB_PIN_NONE ? _("None: the page opens without a PIN. Plain HTTP: anyone on your Wi-Fi can then install and delete things. Only for a network you trust.")

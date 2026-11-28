@@ -273,6 +273,22 @@ static bool foldersize_walk(foldersize_count* data, const char* path, u32 depth,
     return whole;
 }
 
+bool foldersize_count_now(FS_Archive archive, u32 archiveId, const char* path, u64* bytes, u32* files, u32* folders) {
+    foldersize_count* data = (foldersize_count*) calloc(1, sizeof(foldersize_count));
+    if(data == NULL) {
+        return false;
+    }
+
+    data->archive = archive;
+    data->archiveId = archiveId;
+    *bytes = 0;
+    *files = 0;
+    *folders = 0;
+    bool whole = foldersize_walk(data, path, 0, bytes, files, folders);
+    free(data);
+    return whole;
+}
+
 static void foldersize_thread(void* arg) {
     foldersize_count* data = (foldersize_count*) arg;
     u64 bytes = 0;

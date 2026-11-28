@@ -618,6 +618,24 @@ DT_CHOICE(dt_summer_auto, summer, 0)
 DT_CHOICE(dt_summer_never, summer, 1)
 DT_CHOICE(dt_summer_always, summer, 2)
 
+u32 datetime_zone_count() {
+    return ZONE_COUNT;
+}
+
+const datetime_zone* datetime_zone_at(u32 index) {
+    return index < ZONE_COUNT ? &datetime_zones[index] : NULL;
+}
+
+bool datetime_set_zone(const char* id) {
+    if(id[0] != '\0' && datetime_zone_find(id) == NULL) {
+        return false;
+    }
+
+    string_copy(settings_get()->datetime.zone, id, sizeof(settings_get()->datetime.zone));
+    dt_changed();
+    return true;
+}
+
 static void dt_zone_set(int index) {
     datetime_settings* s = &settings_get()->datetime;
     if(index < 0) {

@@ -290,8 +290,8 @@ static void test_ir(void) {
     c.keys[c.keyCount++] = (remap_key) {REMAP_KEY_X, REMAP_KEY_Y, 0};
     CHECK(!remap_config_uses_ir(&c));
     remap_config_init(&c);
-    c.touch[c.touchCount++] = (remap_touch) {REMAP_KEY_ZR, 10, 10};
-    CHECK(!remap_config_valid(&c, NULL));
+    c.touch[c.touchCount++] = (remap_touch) {REMAP_KEY_ZR, 10, 10};   // ZR touches the screen: the IR module hides it
+    CHECK(remap_config_valid(&c, NULL) && remap_config_uses_ir(&c));
     remap_config_init(&c);
     c.cdeadzone = REMAP_DEADZONE_MAX + 1;
     CHECK(!remap_config_valid(&c, NULL));
@@ -317,7 +317,7 @@ static void test_turbo_sticks(void) {
     CHECK(t0 == 268111856u / 60 && hid[304] == 0 && t2 == 268111856u / 20);
     CHECK(memcmp(hid + 300, ir + 300, 64) == 0);
     CHECK(hid[364] == 1 && hid[368] == 0x00 && hid[369] == 0x01 && hid[372] == 0xB2 && hid[373] == 0xFF && hid[374] == 156);
-    CHECK(ir[364] == 0);   // the IR's table has no sticks
+    CHECK(memcmp(hid + 364, ir + 364, 12) == 0);   // the IR's table has the sticks too (it hides its keys they take)
 
     uint8_t file[REMAP_GAME_FILE_SIZE];
     remap_config back;
@@ -341,7 +341,9 @@ static void test_turbo_sticks(void) {
     c.sticks[0].x = 157;
     CHECK(!remap_config_valid(&c, NULL));
     c.sticks[0].x = 0;
-    c.sticks[0].press = REMAP_KEY_ZL;
+    c.sticks[0].press = REMAP_KEY_ZL;   // ZL may hold the Circle Pad
+    CHECK(remap_config_valid(&c, NULL) && remap_config_uses_ir(&c));
+    c.sticks[0].press = 0;
     CHECK(!remap_config_valid(&c, NULL));
     c.sticks[0].press = REMAP_KEY_R;
     c.stickCount = REMAP_STICKS_MAX + 1;

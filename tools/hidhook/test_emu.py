@@ -155,14 +155,17 @@ def main():
         fails += bool(bad)
 
     def command(header, word):
-        """HID's dispatcher, as a session's request would run it: returns the reply's first three words."""
+        """HID's dispatcher, as a session's request would run it: returns the reply's first three words (the fourth in
+        command.taken)."""
         cmd = TLS + 0x80
         mu.mem_write(cmd, struct.pack("<III", header, word, 0))
         mu.reg_write(UC_ARM_REG_R0, 0x300100)   # the session's data (unused by these paths)
         mu.reg_write(UC_ARM_REG_SP, 0x30F000)
         mu.reg_write(UC_ARM_REG_LR, RETURN)
         mu.emu_start(DISPATCH, RETURN, count=200000)
-        return struct.unpack("<III", mu.mem_read(cmd, 12))
+        words = struct.unpack("<IIII", mu.mem_read(cmd, 16))
+        command.taken = words[3]
+        return words[:3]
 
     def wait():   # past the next "which application runs" (every 500 samples)
         for _ in range(500):
@@ -245,7 +248,7 @@ def main():
     check("unknown command: stock answer", dict(cur=(h, r)), cur=(0x40, 0xD900182F))
     sample(B)
     h, r, keys = command(0x007E0040, 0x4000)
-    check("keys command: HID's keys back", dict(cur=(h, r, keys)), cur=(0x007E0080, 0, B))
+    check("keys command: HID's keys back", dict(cur=(h, r, keys)), cur=(0x007E00C0, 0, B))
 
     # A game with a rule across the modules: ZL (sent by the IR module) gives A here.
     world["title"] = CROSS
@@ -258,6 +261,14 @@ def main():
     for _ in range(30):   # 120 ms without news from the IR module: its keys no longer count
         sample(0)
     check("cross: stale IR keys ignored", sample(0), cur=0)
+
+    # The IR's ZR touches the screen there (cross_config.json): HID tells the IR hook it takes ZR, and touches.
+    command(0x007E0040, 0x8000)
+    check("cross: ZR taken (the IR hook hides it)", dict(cur=command.taken), cur=0x8000)
+    check("cross: the IR's ZR touches (200, 100)", sample(0), cur=0, touch=1, tx=200, ty=100)
+    command(0x007E0040, 0)
+    check("cross: ZR let go, nothing taken", dict(cur=command.taken), cur=0)
+    check("cross: no touch", sample(0), touch=0)
 
     expected = ["/nsa/remap/%016X.bin" % GAME, "/nsa/remap/%016X.bin" % OTHER, "/nsa/remap/%016X.bin" % GAME, "/nsa/remap/%016X.bin" % CROSS]
     print("files asked for:", opened)

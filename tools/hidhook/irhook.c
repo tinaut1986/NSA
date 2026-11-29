@@ -61,13 +61,14 @@ extern u32 cstick_dirs(s16* position, u32 flags) HOOK_FAR;   // the module's own
 
 #ifdef HOOK_HOST
 // The host tests provide it: sends `keys`, gives HID's back; negative when HID could not be asked.
-s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys);
+s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys, u32* taken);
 #else
 static const char hid_name[8] __attribute__((aligned(4))) = "hid:QTM";
 
-// HOOK_CMD_KEYS: this module's keys to HID, HID's back. The session is opened once (without waiting: HID's services
-// have six each) and dropped when a request fails, to be opened again next time.
-static s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys) {
+// HOOK_CMD_KEYS: this module's keys to HID, HID's back, and this module's keys that HID's buttons that touch the screen
+// or hold the Circle Pad take. The session is opened once (without waiting: HID's services have six each) and dropped
+// when a request fails, to be opened again next time.
+static s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys, u32* taken) {
     if(st->hid == 0 && srv_get_handle(&st->hid, hid_name, 7, 1) < 0) {
         st->hid = 0;
         return -1;
@@ -76,13 +77,14 @@ static s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys) {
     u32* cmd = cmdbuf();
     cmd[0] = (HOOK_CMD_KEYS << 16) | 0x40;   // IPC_MakeHeader(HOOK_CMD_KEYS, 1, 0)
     cmd[1] = keys;
-    if(svc_send(st->hid) < 0 || cmd[0] != ((HOOK_CMD_KEYS << 16) | 0x80) || (s32) cmd[1] < 0) {
+    if(svc_send(st->hid) < 0 || cmd[0] != ((HOOK_CMD_KEYS << 16) | 0xC0) || (s32) cmd[1] < 0) {
         svc_close(st->hid);
         st->hid = 0;
         return -1;
     }
 
     *hidKeys = cmd[2] & KEYS_HID;
+    *taken = cmd[3] & KEYS_IR;
     return 0;
 }
 #endif
@@ -140,14 +142,16 @@ void ir_keys(u8* frame) {
         diag_write((u32*) (shared + IR_DIAG_OFFSET), DIAG_MAGIC_IR, 1, &st->title);
     }
 
-    // HID's keys, when a rule uses them (it needs this module's too: sent in the same request).
+    // This module's keys to HID (its rules and its buttons that touch the screen or hold the Circle Pad use them), HID's
+    // back (for rules that use them), and which of this module's keys those buttons take now: the game no longer sees them.
     u32 hidKeys = 0;
-    if(rules_cross(c, KEYS_HID) && hook_exchange_keys(st, *keys & KEYS_IR, &hidKeys) < 0) {
+    u32 consumed = 0;
+    if(hook_exchange_keys(st, *keys & KEYS_IR, &hidKeys, &consumed) < 0) {
         hidKeys = 0;
+        consumed = 0;
     }
 
-    u32 consumed = 0;
-    u32 produced = apply_rules(c, &st->turbo, *keys | hidKeys, &consumed) & KEYS_IR;
+    u32 produced = apply_rules(c, &st->turbo, (*keys | hidKeys) & ~consumed, &consumed) & KEYS_IR;   // a key HID took fires no rule
 
     // The C-Stick moves a rule takes are hidden; the ones it gives push it all the way.
     if(consumed & CSTICK_BITS) {

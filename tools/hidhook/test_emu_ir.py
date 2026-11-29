@@ -105,7 +105,7 @@ def on_svc(uc, intno, data):
     elif h == HIDQ:
         assert c[0] == 0x007E0040, hex(c[0])
         world["sent"].append(c[1])
-        reply = {0: 0x007E0080, 1: 0, 2: world["hidKeys"]}
+        reply = {0: 0x007E00C0, 1: 0, 2: world["hidKeys"], 3: world.get("taken", 0)}
     elif h == PM:
         t = world["title"]
         reply = {1: 0xC8A12100} if t is None else {1: 0, 2: t & 0xFFFFFFFF, 3: t >> 32}
@@ -223,12 +223,16 @@ world["hidKeys"] = 0
 check("cross: nothing held, nothing given", keys_sample(0)[0] == 0)
 check("cross: ZR untouched", keys_sample(ZR)[0] == ZR)
 
-# Back to a game without cross rules: no more requests to HID.
+# Back to a game without cross rules: HID is still asked (its buttons that touch the screen or hold the Circle Pad may
+# take ZL, ZR or the C-Stick); what it says it takes, the game does not see.
 world["title"] = GAME
 world["tick"] += 3 * 268111856
 sent = len(world["sent"])
 keys_sample(ZL)
-check("no cross rules: HID not asked", len(world["sent"]) == sent, world["sent"])
+check("no cross rules: HID asked anyway", len(world["sent"]) == sent + 1, world["sent"])
+world["taken"] = ZL
+check("ZL taken by HID's binding: hidden", keys_sample(ZL | ZR)[0] == ZR, None)
+world["taken"] = 0
 
 # A turbo: ZL gives ZR for 50 ms, then not for 50 ms... (a sample every 10 ms here).
 world["title"] = TURBOG

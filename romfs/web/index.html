@@ -2378,7 +2378,7 @@ function rmDraw(){
     ...c.touch.map((t, i) => entry('device-mobile', tr('r_point', {k:rkLabel(t.press), x:t.x, y:t.y}), del(c.touch, i))),
     ...c.boxes.map((b, i) => entry('square', tr('r_zone', {x:b.x, y:b.y, w:b.w, h:b.h, k:rkLabel(b.get)}), del(c.boxes, i))),
     h('div', {class:'rmacts'},
-      addBtn(T.r_addpoint, c.touch.length>=L.touch, async () => { const press = await pickKeys(T.r_pointkey, RK_HID); if(press!=null){ e.placing = {kind:'point', press}; rmDraw(); } }),
+      addBtn(T.r_addpoint, c.touch.length>=L.touch, async () => { const press = await pickKeys(T.r_pointkey, RK_ALL); if(press!=null){ e.placing = {kind:'point', press}; rmDraw(); } }),
       addBtn(T.r_addzone, c.boxes.length>=L.boxes, () => { e.placing = {kind:'box'}; rmDraw(); })));
 
   const pctSel = (value, set) => { const s = h('select', {}, RM_DZ.map(p => h('option', {value:p, text:p ? p+' %' : T.off, selected:dzOf(p)===value || (!RM_DZ.some(q => dzOf(q)===value) && p===0)})));
@@ -2389,7 +2389,7 @@ function rmDraw(){
     opt('arrows-diagonal-minimize-2', T.r_cdz, T.r_cdzsub, pctSel(c.cdeadzone, v => { c.cdeadzone = v; })),
     h('p', {class:'note', text:T.r_stickssub}), rmStickCanvas(),
     ...c.sticks.map((s, i) => entry('device-gamepad-2', tr('r_stickpos', {k:rkLabel(s.press), x:s.x, y:s.y, p:Math.round(Math.hypot(s.x, s.y)*100/L.range)}), del(c.sticks, i))),
-    h('div', {class:'rmacts'}, addBtn(T.r_addstick, c.sticks.length>=L.sticks, async () => { const press = await pickKeys(T.r_stickkey, RK_HID); if(press!=null){ e.placing = {kind:'stick', press}; rmDraw(); } })));
+    h('div', {class:'rmacts'}, addBtn(T.r_addstick, c.sticks.length>=L.sticks, async () => { const press = await pickKeys(T.r_stickkey, RK_ALL); if(press!=null){ e.placing = {kind:'stick', press}; rmDraw(); } })));
 
   const foot = h('div', {class:'card rmfoot'}, h('div', {class:'rmacts'},
     h('button', {class:'btn', onclick:() => { location.hash = '#remap'; }}, ic('arrow-left', 16), T.back),

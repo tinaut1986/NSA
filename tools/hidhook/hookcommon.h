@@ -358,8 +358,22 @@ static void apply_deadzone(s16* p, u32 dz) {
     p[1] = (s16) HOOK_DIV(y * num, den);
 }
 
+// Of the first `n` buttons that touch the screen or hold the Circle Pad (key2touch and key2stick: a key mask, then two
+// halfwords; at most 8), the keys of those that have a key of `mask` and are all held in `held`.
+__attribute__((unused, noinline)) static u32 bindings_held(const u32* b, u32 n, u32 held, u32 mask) {
+    u32 out = 0;
+    for(u32 i = 0; i < n && i < 8; i++) {
+        u32 key = b[i * 2];
+        if((key & mask) != 0 && (held & key) == key) {
+            out |= key;
+        }
+    }
+
+    return out;
+}
+
 // Whether any rule takes or gives keys of the module `other` (KEYS_HID or KEYS_IR).
-static int rules_cross(const config* c, u32 other) {
+__attribute__((unused)) static int rules_cross(const config* c, u32 other) {
     u32 n = c->nrules < MAX_RULES ? c->nrules : MAX_RULES;
     for(u32 i = 0; i < n; i++) {
         if(((c->rules[i].press | c->rules[i].get) & other) != 0) {

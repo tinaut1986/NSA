@@ -61,6 +61,18 @@ bool remap_config_uses_ir(const remap_config* config) {
         }
     }
 
+    for(uint32_t i = 0; i < config->touchCount; i++) {
+        if((config->touch[i].press & REMAP_KEYS_IR) != 0) {
+            return true;
+        }
+    }
+
+    for(uint32_t i = 0; i < config->stickCount; i++) {
+        if((config->sticks[i].press & REMAP_KEYS_IR) != 0) {
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -102,15 +114,15 @@ bool remap_config_valid(const remap_config* c, const char** why) {
 
     for(uint32_t i = 0; reason == NULL && i < c->stickCount; i++) {
         const remap_stickpos* s = &c->sticks[i];
-        if(s->press == 0 || (s->press & ~REMAP_KEYS_HID) != 0 || s->x < -REMAP_STICK_RANGE || s->x > REMAP_STICK_RANGE
+        if(s->press == 0 || (s->press & ~REMAP_KEYS_ALL) != 0 || s->x < -REMAP_STICK_RANGE || s->x > REMAP_STICK_RANGE
            || s->y < -REMAP_STICK_RANGE || s->y > REMAP_STICK_RANGE) {
-            reason = "A button that moves the Circle Pad is not valid (ZL, ZR and the C-Stick cannot move it yet).";
+            reason = "A button that moves the Circle Pad is not valid.";
         }
     }
 
     for(uint32_t i = 0; reason == NULL && i < c->touchCount; i++) {
-        if(c->touch[i].press == 0 || (c->touch[i].press & ~REMAP_KEYS_HID) != 0 || c->touch[i].x >= 320 || c->touch[i].y >= 240) {
-            reason = "A button that touches the screen is not valid (ZL, ZR and the C-Stick cannot touch it yet).";
+        if(c->touch[i].press == 0 || (c->touch[i].press & ~REMAP_KEYS_ALL) != 0 || c->touch[i].x >= 320 || c->touch[i].y >= 240) {
+            reason = "A button that touches the screen is not valid.";
         }
     }
 
@@ -142,7 +154,7 @@ static bool table_build(const remap_config* c, uint32_t module, uint8_t* table) 
     put16(table + 4, CFG_VERSION);
     put16(table + 6, hid ? c->deadzone : c->cdeadzone);
     table[9] = hid ? (uint8_t) c->boxCount : 0;
-    table[10] = hid ? (uint8_t) c->touchCount : 0;
+    table[10] = (uint8_t) c->touchCount;
     table[11] = hid ? c->stick : 0;
 
     uint8_t* p = table + 12;
@@ -160,12 +172,11 @@ static bool table_build(const remap_config* c, uint32_t module, uint8_t* table) 
     }
 
     table[8] = (uint8_t) rules;
-    if(!hid) {
-        return true;
-    }
 
+    // Boxes only in HID's; the buttons that touch the screen or hold the Circle Pad in both (the IR module hides its keys
+    // they take: ZL, ZR, the C-Stick).
     p = table + 12 + REMAP_KEYS_MAX * 8;
-    for(uint32_t i = 0; i < c->boxCount; i++, p += 12) {
+    for(uint32_t i = 0; hid && i < c->boxCount; i++, p += 12) {
         put16(p, c->boxes[i].x);
         put16(p + 2, c->boxes[i].y);
         put16(p + 4, c->boxes[i].w);

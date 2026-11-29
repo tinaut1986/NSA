@@ -900,11 +900,6 @@ static void ed_stickpos_pressed(void* data, u32 keys) {
         return;
     }
 
-    if((keys & ~REMAP_KEYS_HID) != 0) {
-        prompt_display_notify(_("Button remapping"), _("ZL, ZR and the C-Stick cannot move the Circle Pad yet."), COLOR_TEXT, NULL, NULL, NULL);
-        return;
-    }
-
     ed->pendingKeys = keys;
     void (*runs[])(void*) = {ed_sd_0, ed_sd_1, ed_sd_2, ed_sd_3, ed_sd_4, ed_sd_5, ed_sd_6, ed_sd_7};
     _Static_assert(COUNT_OF(runs) == COUNT_OF(rm_directions), "one action per direction");

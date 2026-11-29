@@ -2059,6 +2059,7 @@ const i18n_entry i18n_tw[] = {
         {"Rehid is installed. NSA now has a button remapping of its own, that keeps the console's HID module (Rehid replaces it), and the two cannot go together.\n\nMove Rehid's global remapping to NSA and uninstall Rehid?", "已安裝 Rehid。NSA 現在有自己的按鈕對應，會保留主機的 HID 模組（Rehid 會取代它），兩者無法並存。\n\n要將 Rehid 的全域對應移到 NSA 並解除安裝 Rehid？"},
         {"1. Hold POWER for a few seconds: the console turns off, whatever is on the screen.\n2. Turn it on holding SELECT: Luma3DS's menu opens before the remapping is loaded. Untick \"Enable loading external FIRMs and modules\" and start: the console has its own buttons again.\n3. Or take the SD card to a computer and delete /luma/sysmodules/0004013000001D02.ips.\n\nThen open NSA and fix or turn off the remapping.", "1. 按住 POWER 幾秒：無論螢幕上顯示什麼，主機都會關機。\n2. 按住 SELECT 開機：在載入對應之前會開啟 Luma3DS 的選單。取消勾選 \"Enable loading external FIRMs and modules\" 並啟動：主機就恢復原本的按鈕。\n3. 或者把 SD 卡放到電腦上，刪除 /luma/sysmodules/0004013000001D02.ips。\n\n然後開啟 NSA，修正或關閉對應。"},
         {"Turn NSA's remapping on", "開啟 NSA 的對應"},
+        {"A button that moves the Circle Pad is not valid.", "移動類比搖桿的按鈕無效。"},
         {"Updating Luma3DS", "正在更新 Luma3DS"},
         {"Failed to update Luma3DS.", "無法更新 Luma3DS。"},
         {"This console has Luma3DS %lu.%lu.%lu, the latest (%s).", "此主機的 Luma3DS 為 %lu.%lu.%lu，已是最新版（%s）。"},

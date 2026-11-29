@@ -1,4 +1,5 @@
 #include <dirent.h>
+#include <stdarg.h>
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,8 @@
 // Written when a save puts hooks on the SD card that the console may not be running yet (no NSA patch there before, or
 // one of an older NSA): until the next start, games' own files are read by the old hooks, or by none.
 #define REMAP_HOOKS_NEW_PATH REMAP_DIR "/hooks-new"
+#define REMAP_REPORT_PATH "sdmc:" APP_DATA_DIR "remap-report.txt"
+#define REMAP_LUMA_MIN 13   // Luma3DS patches system modules with an .ips from 13.0 (2023) on
 #define REMAP_SYSMODULES_DIR "sdmc:/luma/sysmodules"
 #define REMAP_FILE_MAX 4096
 
@@ -295,6 +298,12 @@ Result remap_save(const remap_config* config, const char** why) {
     }
 
     if(!remap_hid_supported(why)) {
+        return R_APP_SKIPPED;
+    }
+
+    int luma = remap_luma_major();
+    if(luma >= 0 && luma < REMAP_LUMA_MIN) {
+        *why = "NSA's remapping needs Luma3DS 13.0 or newer: older ones do not load patches of system modules. Update Luma3DS first.";
         return R_APP_SKIPPED;
     }
 
@@ -683,4 +692,302 @@ bool remap_uninstall_rehid() {
     }
 
     return true;
+}
+
+// ---- diagnostics ----
+
+// The hooks' own report (hookcommon.h, DIAG_*): in HID's shared memory at 0x300, in ir:rst's at 0x110.
+#define DIAG_MAGIC_HID 0x31444D52u
+#define DIAG_MAGIC_IR 0x31494D52u
+#define DIAG_LOADED 0x40000000u
+#define DIAG_HIST 4
+#define DIAG_WORDS (4 + 6 + DIAG_HIST * 3)
+
+extern vu32* hidSharedMem;
+extern vu32* irrstSharedMem;
+
+typedef struct {
+    bool present;     // the hook's mark is there
+    bool running;     // its sample count moves
+    u32 w[DIAG_WORDS];
+    u32 samples;      // how many samples while it was watched
+} remap_diag;
+
+static void remap_diag_copy(vu32* block, u32* out) {
+    for(u32 i = 0; i < DIAG_WORDS; i++) {
+        out[i] = block[i];
+    }
+}
+
+// Two looks at the hooks' blocks, 0.15 s apart. `ir`: ir:rst is opened for it (its module samples only while someone
+// has it), so not from another thread than the UI's.
+static void remap_diag_read(remap_diag* hid, remap_diag* ir, bool wakeIr) {
+    memset(hid, 0, sizeof(*hid));
+    memset(ir, 0, sizeof(*ir));
+    bool irOpened = false;
+    if(wakeIr && irrstSharedMem == NULL && R_SUCCEEDED(irrstInit())) {
+        irOpened = true;
+    }
+
+    u32 before[DIAG_WORDS];
+    u32 irBefore[DIAG_WORDS];
+    if(hidSharedMem != NULL) {
+        remap_diag_copy(hidSharedMem + 0x300 / 4, before);
+    }
+
+    if(irrstSharedMem != NULL) {
+        remap_diag_copy(irrstSharedMem + 0x110 / 4, irBefore);
+    }
+
+    svcSleepThread(150000000);
+    if(hidSharedMem != NULL) {
+        remap_diag_copy(hidSharedMem + 0x300 / 4, hid->w);
+        hid->present = hid->w[0] == DIAG_MAGIC_HID;
+        hid->samples = hid->w[2] - before[2];
+        hid->running = hid->present && before[0] == DIAG_MAGIC_HID && hid->samples != 0;
+    }
+
+    if(irrstSharedMem != NULL) {
+        remap_diag_copy(irrstSharedMem + 0x110 / 4, ir->w);
+        ir->present = ir->w[0] == DIAG_MAGIC_IR;
+        ir->samples = ir->w[2] - irBefore[2];
+        ir->running = ir->present && irBefore[0] == DIAG_MAGIC_IR && ir->samples != 0;
+    }
+
+    if(irOpened) {
+        irrstExit();
+    }
+}
+
+int remap_luma_major() {
+    s64 out = 0;
+    if(R_FAILED(svcGetSystemInfo(&out, 0x10000, 0)) || ((out >> 8) & 0xFFFFFF) == 0) {
+        return -1;
+    }
+
+    return (int) ((out >> 24) & 0xFF);
+}
+
+static size_t remap_add(char* out, size_t size, size_t used, const char* format, ...) {
+    if(used >= size) {
+        return used;
+    }
+
+    va_list args;
+    va_start(args, format);
+    int n = vsnprintf(out + used, size - used, format, args);
+    va_end(args);
+    return n < 0 ? used : used + (size_t) n >= size ? size - 1 : used + (size_t) n;
+}
+
+static size_t remap_add_date(char* out, size_t size, size_t used, u64 seconds) {
+    time_t t = (time_t) seconds;
+    struct tm* tm = gmtime(&t);   // the 3DS keeps local time as if it were UTC
+    if(tm == NULL) {
+        return remap_add(out, size, used, "?");
+    }
+
+    return remap_add(out, size, used, "%04d-%02d-%02d %02d:%02d:%02d", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min,
+                     tm->tm_sec);
+}
+
+static size_t remap_add_file(char* out, size_t size, size_t used, const char* label, const char* path, u64 boot) {
+    used = remap_add(out, size, used, "%s %s: ", label, path + 5);   // without "sdmc:"
+    FILE* f = fopen(path, "rb");
+    if(f == NULL) {
+        return remap_add(out, size, used, "none\n");
+    }
+
+    fseek(f, 0, SEEK_END);
+    long bytes = ftell(f);
+    fclose(f);
+    used = remap_add(out, size, used, "%ld bytes", bytes);
+    u64 mtime = 0;
+    if(R_SUCCEEDED(archive_getmtime(path, &mtime)) && mtime != 0) {
+        used = remap_add(out, size, used, ", written ");
+        used = remap_add_date(out, size, used, mtime);
+        used = remap_add(out, size, used, mtime + 2 > boot ? " (after this start)" : " (before this start)");
+    }
+
+    return remap_add(out, size, used, "\n");
+}
+
+static size_t remap_add_diag(char* out, size_t size, size_t used, const char* name, const remap_diag* d) {
+    if(!d->present) {
+        return remap_add(out, size, used, "%s hook: no sign of it (not loaded, or not sampling)\n", name);
+    }
+
+    used = remap_add(out, size, used, "%s hook: %s, version %lu, %lu samples in 0.15 s, global table %s\n", name, d->running ? "running" : "not moving",
+                     d->w[1], d->samples, d->w[3] ? "valid" : "NOT valid");
+    used = remap_add(out, size, used, "  application now: %08lX%08lX%s\n", d->w[5], d->w[4], d->w[6] ? " (its own table in use)" : "");
+    used = remap_add(out, size, used, "  asked which application runs: %lu times, not answered %lu\n", d->w[7], d->w[8]);
+    u32 next = d->w[9];
+    u32 count = next < DIAG_HIST ? next : DIAG_HIST;
+    if(count == 0) {
+        return remap_add(out, size, used, "  no game's table looked for yet\n");
+    }
+
+    used = remap_add(out, size, used, "  last games' tables looked for (oldest first):\n");
+    for(u32 i = 0; i < count; i++) {
+        u32 slot = (next - count + i) & (DIAG_HIST - 1);
+        const u32* h = &d->w[10 + slot * 3];
+        used = remap_add(out, size, used, "    %08lX%08lX: ", h[1], h[0]);
+        if((s32) h[2] < 0) {
+            // FS's own "not found" description (0xC8804478), not libctru's RD_NOT_FOUND.
+            used = remap_add(out, size, used, R_DESCRIPTION(h[2]) == 0x78 ? "no file (0x%08lX)\n" : "read error 0x%08lX\n", h[2]);
+        } else if(h[2] & DIAG_LOADED) {
+            used = remap_add(out, size, used, "loaded (%lu bytes)\n", h[2] & ~DIAG_LOADED);
+        } else {
+            used = remap_add(out, size, used, "NOT valid (%lu bytes read)\n", h[2]);
+        }
+    }
+
+    return used;
+}
+
+const char* remap_verdict(bool wakeIr) {
+    remap_mode mode = remap_get_mode();
+    if(mode == REMAP_MODE_REHID) {
+        return "Rehid is installed: NSA's remapping is not used.";
+    }
+
+    if(mode == REMAP_MODE_OTHER) {
+        return "Another patch of the HID module is on the SD card: NSA's remapping is not used.";
+    }
+
+    if(mode == REMAP_MODE_OFF) {
+        return "NSA's remapping is off: neither the global remapping nor the games' own ones are used.";
+    }
+
+    int luma = remap_luma_major();
+    if(luma >= 0 && luma < REMAP_LUMA_MIN) {
+        return "This Luma3DS is too old: NSA's remapping needs Luma3DS 13.0 or newer.";
+    }
+
+    if(remap_luma_modules() != 1) {
+        return "Luma3DS's option \"Enable loading external FIRMs and modules\" is off: Luma3DS does not load NSA's remapping.";
+    }
+
+    // A patch of an older NSA (before 1.1.1): its hooks leave no report; opening Button remapping writes it again.
+    remap_config config;
+    bool hookCurrent = true;
+    remap_load(&config, &hookCurrent);
+    if(!hookCurrent) {
+        return "NSA's remapping on the SD card was written by an older NSA: open Button remapping (NSA writes it again), then restart the console.";
+    }
+
+    remap_diag hid;
+    remap_diag ir;
+    remap_diag_read(&hid, &ir, wakeIr);
+    if(!hid.present) {
+        return remap_restart_pending() || remap_hooks_pending() ? "NSA's remapping changed since the console started: restart it."
+                                                                : "NSA's remapping is not running: Luma3DS did not load it.";
+    }
+
+    if(remap_hooks_pending()) {
+        return "NSA's remapping changed since the console started: restart it.";
+    }
+
+    if(!hid.running) {
+        return "NSA's remapping is loaded but does not answer.";
+    }
+
+    if(hid.w[7] != 0 && hid.w[8] == hid.w[7]) {
+        return "NSA's remapping runs, but Luma3DS never says which game runs: games' own remappings cannot work.";
+    }
+
+    return remap_restart_pending() ? "NSA's remapping runs. The global remapping changes when the console restarts."
+                                   : "NSA's remapping runs.";
+}
+
+size_t remap_report(char* out, size_t size, bool wakeIr, const char** verdictOut) {
+    size_t used = 0;
+    out[0] = '\0';
+    u64 now = (u64) time(NULL);
+    u64 boot = now - svcGetSystemTick() / SYSCLOCK_ARM11;
+    used = remap_add(out, size, used, "NSA button remapping report\nNSA %s\nNow: ", VERSION_STRING);
+    used = remap_add_date(out, size, used, now);
+    used = remap_add(out, size, used, ", console started ");
+    used = remap_add_date(out, size, used, boot);
+    const char* verdict = remap_verdict(wakeIr);
+    if(verdictOut != NULL) {
+        *verdictOut = verdict;
+    }
+
+    used = remap_add(out, size, used, "\nVerdict: %s\n\n", verdict);
+
+    u8 model = 0;
+    char system[48] = "?";
+    OS_VersionBin nver;
+    OS_VersionBin cver;
+    if(R_FAILED(osGetSystemVersionDataString(&nver, &cver, system, sizeof(system)))) {
+        string_copy(system, "?", sizeof(system));
+    }
+
+    s64 luma = 0;
+    bool lumaKnown = R_SUCCEEDED(svcGetSystemInfo(&luma, 0x10000, 0)) && ((luma >> 8) & 0xFFFFFF) != 0;
+    used = remap_add(out, size, used, "Console model %d, system %s\n", R_SUCCEEDED(CFGU_GetSystemModel(&model)) ? (int) model : -1, system);
+    if(lumaKnown) {
+        used = remap_add(out, size, used, "Luma3DS %d.%d.%d\n", (int) ((luma >> 24) & 0xFF), (int) ((luma >> 16) & 0xFF), (int) ((luma >> 8) & 0xFF));
+    } else {
+        used = remap_add(out, size, used, "Luma3DS: version not given\n");
+    }
+
+    int option = remap_luma_modules();
+    used = remap_add(out, size, used, "Luma3DS option \"Enable loading external FIRMs and modules\": %s\n",
+                     option == 1 ? "on" : option == 0 ? "OFF" : "not found in /luma/config.ini");
+
+    static const char* modes[] = {"off", "NSA", "Rehid", "another patch"};
+    remap_mode mode = remap_get_mode();
+    used = remap_add(out, size, used, "Mode: %s\n", mode <= REMAP_MODE_OTHER ? modes[mode] : "?");
+    const char* why = NULL;
+    used = remap_add(out, size, used, "HID module: %s\n", remap_hid_supported(&why) ? "supported" : why != NULL ? why : "not supported");
+    why = NULL;
+    used = remap_add(out, size, used, "IR module: %s\n", remap_ir_supported(&why) ? "supported" : why != NULL ? why : "not supported");
+    used = remap_add(out, size, used, "Restart pending: %s, hooks new since this start: %s\n", remap_restart_pending() ? "yes" : "no",
+                     remap_hooks_pending() ? "yes" : "no");
+    used = remap_add_file(out, size, used, "HID patch", REMAP_IPS_PATH, boot);
+    used = remap_add_file(out, size, used, "IR patch", REMAP_IR_PATH, boot);
+    used = remap_add_file(out, size, used, "Rehid module", REHID_MODULE_PATH, boot);
+    used = remap_add_file(out, size, used, "Kept aside (off)", REMAP_OFF_PATH, boot);
+    used = remap_add_file(out, size, used, "Hooks-new mark", REMAP_HOOKS_NEW_PATH, boot);
+
+    remap_config config;
+    bool hookCurrent = true;
+    remap_load(&config, &hookCurrent);
+    used = remap_add(out, size, used, "Global remapping: %lu rules, %lu touches, %lu zones, %lu stick buttons, stick mode %u, dead zones %u/%u%s\n",
+                     config.keyCount, config.touchCount, config.boxCount, config.stickCount, config.stick, config.deadzone, config.cdeadzone,
+                     hookCurrent ? "" : " (written by an older NSA)");
+
+    u64 titles[64];
+    u32 count = remap_game_list(titles, 64);
+    used = remap_add(out, size, used, "Games with their own remapping: %lu\n", count);
+    for(u32 i = 0; i < count; i++) {
+        remap_config game;
+        Result res = remap_game_load(titles[i], &game);
+        used = remap_add(out, size, used, "  %016llX: %s, %lu rules, stick mode %u, dead zones %u/%u\n", titles[i], R_SUCCEEDED(res) ? "valid" : "DAMAGED",
+                         game.keyCount, game.stick, game.deadzone, game.cdeadzone);
+    }
+
+    remap_diag hid;
+    remap_diag ir;
+    remap_diag_read(&hid, &ir, wakeIr);
+    used = remap_add(out, size, used, "\n");
+    used = remap_add_diag(out, size, used, "HID", &hid);
+    used = remap_add_diag(out, size, used, "IR", &ir);
+    return used;
+}
+
+const char* remap_report_save(const char** verdict) {
+    size_t size = 8192;
+    char* text = (char*) malloc(size);
+    if(text == NULL) {
+        return NULL;
+    }
+
+    size_t used = remap_report(text, size, true, verdict);
+    mkdir("sdmc:" APP_DATA_DIR, 0777);
+    bool ok = remap_replace(REMAP_REPORT_PATH, text, used);
+    free(text);
+    return ok ? REMAP_REPORT_PATH + 5 : NULL;
 }

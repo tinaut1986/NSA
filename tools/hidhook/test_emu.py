@@ -46,6 +46,10 @@ opened = []
 handles = {"open": 0}
 
 
+SHARED = 0x400000
+DIAG_LOADED = 0x40000000
+
+
 def main():
     code = apply_ips(bytearray(open(sys.argv[1], "rb").read()), open(sys.argv[2], "rb").read())
     world["files"]["/nsa/remap/%016X.bin" % GAME] = open(sys.argv[3], "rb").read()
@@ -58,6 +62,9 @@ def main():
     for addr, size in [(FRAME, 0x1000), (TLS, 0x1000), (0x300000, 0x10000), (RETURN, 0x1000)]:
         mu.mem_map(addr, size, UC_PROT_ALL)
     mu.mem_write(0x10C140, struct.pack("<I", SRV))
+    # HID's shared memory (its address at 0x10C01C): the hook leaves its diagnostics at 0x300 of it.
+    mu.mem_map(SHARED, 0x1000, UC_PROT_ALL)
+    mu.mem_write(0x10C01C, struct.pack("<I", SHARED))
     mu.reg_write(UC_ARM_REG_C13_C0_3, TLS)
 
     def on_svc(uc, intno, data):
@@ -222,6 +229,16 @@ def main():
     world["title"] = GAME
     wait()
     check("game again: A -> X", sample(A), cur=X)
+
+    # The diagnostics NSA reads: the hook runs, the game's table is in use, the last tables looked for.
+    d = struct.unpack("<22I", mu.mem_read(SHARED + 0x300, 88))
+    check("diag: mark, version, global valid", dict(cur=d[0:2] + d[3:4]), cur=(0x31444D52, 1, 1))
+    check("diag: samples counted", dict(cur=d[2] > 100), cur=True)
+    check("diag: the game, its table used", dict(cur=(d[4] | d[5] << 32, d[6])), cur=(GAME, 1))
+    check("diag: pm:dbg asked, busy once at least", dict(cur=(d[7] > 3, d[8] >= 1)), cur=(True, True))
+    hist = [(d[10 + i * 3] | d[11 + i * 3] << 32, d[12 + i * 3]) for i in range(d[9] if d[9] < 4 else 4)]
+    check("diag: tables looked for", dict(cur=[(t, r < 0x80000000 and r & DIAG_LOADED != 0, r >= 0x80000000) for t, r in hist]),
+          cur=[(GAME, True, False), (OTHER, False, True), (GAME, True, False)])
 
     # HID's commands: one it does not know gets the stock answer; NSA's stores the IR's keys and answers with HID's.
     h, r, _ = command(0x00300000, 0)

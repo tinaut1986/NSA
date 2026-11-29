@@ -47,6 +47,18 @@ bool remap_restart_pending();
 // game's own remapping waits for the next start too. Only the table changing leaves games working at once.
 bool remap_hooks_pending();
 
+// ---- diagnostics ----
+
+// Luma3DS's major version, -1 when it does not say.
+int remap_luma_major();
+// One line (an English literal, for i18n_translate_text) on whether the remapping works now, from the files, Luma3DS
+// and what the hooks themselves leave in the shared memory. `wakeIr`: opens ir:rst to see the IR hook (UI thread only).
+const char* remap_verdict(bool wakeIr);
+// Everything about it as plain English text, for people to send: console, Luma3DS, files, the hooks' own report.
+size_t remap_report(char* out, size_t size, bool wakeIr, const char** verdict);
+// The report in /nsa/remap-report.txt (with remap_verdict's line in `verdict`); its path ("/nsa/...") or NULL.
+const char* remap_report_save(const char** verdict);
+
 // ---- a game's own remapping ----
 //
 // The same table in /nsa/remap/<title ID>.bin: the hook reads it when that game starts (no restart) and uses it instead

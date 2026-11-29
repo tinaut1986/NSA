@@ -272,5 +272,19 @@ json_t* remap_web(const char* command, const char* query, const char* body, char
         return json_object();
     }
 
+    // The same report Check the remapping writes (this runs on the UI's thread: ir:rst may be opened).
+    if(strcmp(command, "report") == 0) {
+        char* text = (char*) malloc(8192);
+        if(text == NULL) {
+            return rw_fail(500, "out of memory", error, errorSize, status);
+        }
+
+        const char* verdict = NULL;
+        remap_report(text, 8192, true, &verdict);
+        json_t* out = json_pack("{s:s,s:s}", "verdict", verdict != NULL ? verdict : "", "text", text);
+        free(text);
+        return out;
+    }
+
     return rw_fail(404, "unknown request", error, errorSize, status);
 }

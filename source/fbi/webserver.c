@@ -3416,11 +3416,12 @@ static void web_handle(web_request* r) {
         // The console asks first (webmanage.c): the page answers through /api/prompt.
         web_main_call(r, webmanage_main, api, NULL, 3000);
     } else if(strncmp(api, "remap", 5) == 0 && (api[5] == '\0' || api[5] == '/')) {
-        // Button remapping (remapweb.c): GET remap, POST remap/save (a JSON body), remap/delete, remap/off, remap/luma,
-        // remap/restart.
+        // Button remapping (remapweb.c): GET remap and remap/report, POST remap/save (a JSON body), remap/delete,
+        // remap/off, remap/luma, remap/restart.
         const char* command = api[5] == '/' ? api + 6 : "get";
         bool write = strcmp(command, "save") == 0;
-        if(get != (strcmp(command, "get") == 0) || (!get && !post)) {
+        bool reads = strcmp(command, "get") == 0 || strcmp(command, "report") == 0;
+        if(get != reads || (!get && !post)) {
             web_send_error(r, 405, "method not allowed");
         } else {
             char* body = NULL;

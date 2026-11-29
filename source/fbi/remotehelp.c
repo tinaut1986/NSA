@@ -80,6 +80,8 @@ const char remote_help_text[] =
         "POST /api/remap/delete?id=        a game's own remapping goes.  POST /api/remap/off  the global one is moved aside.\n"
         "POST /api/remap/luma              turns on Luma3DS's \"Enable loading external FIRMs and modules\".\n"
         "POST /api/remap/restart           the console asks whether to restart now.\n"
+        "GET  /api/remap/report            {verdict, text}: whether the remapping works, and a report for people (console,\n"
+        "                                  Luma3DS, files, what the hooks themselves say); Check the remapping on the console.\n"
         "GET  /api/pending                 {pending:[{id, media, version}]}: titles that did not finish installing.\n"
         "GET  /api/mods                    {mods:[{id, state installed|related|none, media, files, size, contents[]}]}: /luma/titles.\n"
         "POST /api/ticket/delete?id=   /api/tickets/unused   /api/extdata/delete?id=&media=sd|nand   /api/pending/delete?id=&media=\n"

@@ -76,13 +76,33 @@ typedef struct {
     u32 held;
 } turbo_state;
 
+// What the hooks leave for NSA (its remapping's diagnostics, remapdiag.c), in the shared memory NSA maps: the HID's at
+// HID_DIAG_OFFSET of HID's, the IR's at IR_DIAG_OFFSET of ir:rst's. Rewritten every sample:
+//   0 magic (DIAG_MAGIC_HID or DIAG_MAGIC_IR), 1 DIAG_VERSION, 2 samples (counts up), 3 the global table is valid,
+//   4.. the title_state words from titleLow to hist (DIAG_TITLE_WORDS).
+// A game's table looked for gives one entry of `hist` (title low, title high, result): the FS error (negative), else
+// the bytes read, with DIAG_LOADED when the table was valid and is used.
+#define DIAG_MAGIC_HID 0x31444D52u   // "RMD1"
+#define DIAG_MAGIC_IR  0x31494D52u   // "RMI1"
+#define DIAG_VERSION 1
+#define DIAG_HIST 4                  // a power of two
+#define DIAG_LOADED 0x40000000u
+#define DIAG_TITLE_WORDS (6 + DIAG_HIST * 3)
+#define HID_DIAG_OFFSET 0x300        // HID uses its block up to 0x2B0
+#define IR_DIAG_OFFSET 0x110         // past the IR hook's keys as pressed (0x100)
+
 // Which application the remapping was chosen for, and its own table.
 typedef struct {
     u32 lastLow;        // system tick of the last time pm:dbg was asked (0: never)
     u32 lastHigh;
+    // From here to `hist`: copied to the diagnostics (DIAG_TITLE_WORDS), in this order.
     u32 titleLow;       // the application (0: none, HOME Menu)
     u32 titleHigh;
     u32 haveGame;       // `game` holds that application's own table
+    u32 asks;           // pm:dbg asked which application runs
+    u32 fails;          // ... and it did not answer (busy, or not Luma's)
+    u32 histNext;       // the next entry of `hist`
+    u32 hist[DIAG_HIST * 3];
     char path[32];      // "/nsa/remap/<16 hex>.bin"
     char empty[4];      // the SD card archive's empty path
     config game;
@@ -245,9 +265,27 @@ static void load_game(title_state* t, u32 offset) {
     t->path[n] = 0;
 
     u32 read = 0;
-    t->haveGame = 0;
-    if(hook_read_file(t, &t->game, sizeof(config), offset, &read) >= 0 && read == sizeof(config) && config_valid(&t->game)) {
-        t->haveGame = 1;
+    s32 res = hook_read_file(t, &t->game, sizeof(config), offset, &read);
+    t->haveGame = res >= 0 && read == sizeof(config) && config_valid(&t->game);
+    u32* h = &t->hist[(t->histNext++ & (DIAG_HIST - 1)) * 3];
+    h[0] = t->titleLow;
+    h[1] = t->titleHigh;
+    h[2] = res < 0 ? (u32) res : read | (t->haveGame ? DIAG_LOADED : 0);
+}
+
+// The diagnostics block (see DIAG_MAGIC_HID): `block` is in the shared memory, or 0 when it is not mapped yet.
+static void diag_write(u32* block, u32 magic, u32 valid, const title_state* t) {
+    if(block == 0) {
+        return;
+    }
+
+    block[0] = magic;
+    block[1] = DIAG_VERSION;
+    block[2]++;
+    block[3] = valid;
+    const u32* from = &t->titleLow;
+    for(u32 i = 0; i < DIAG_TITLE_WORDS; i++) {
+        block[4 + i] = from[i];
     }
 }
 
@@ -271,7 +309,9 @@ static void follow_title(title_state* t, u32 offset) {
     u32 titleLow = 0;
     u32 titleHigh = 0;
     s32 known = hook_current_title(&titleLow, &titleHigh);
+    t->asks++;
     if(known < 0) {
+        t->fails++;
         return;   // pm:dbg busy: the remapping stays as it is
     }
 

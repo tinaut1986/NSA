@@ -1203,6 +1203,48 @@ static void ed_update(ui_view* view, void* data, linked_list* items, list_item* 
     }
 }
 
+// A game's own remapping is only read while NSA's remapping is on and Luma3DS loads it (it can be opened from Titles
+// whatever the mode): said when one is opened, with the way to fix it.
+static void ed_turn_on_answered(ui_view* view, void* data, u32 response) {
+    if(response != PROMPT_YES) {
+        return;
+    }
+
+    if(remap_luma_modules() != 1 && !remap_set_luma_modules(true)) {
+        prompt_display_notify(_("Failure"), _("Luma3DS's options were not found (/luma/config.ini). Luma3DS 13 or later writes that file; with an older one, change them in its menu (hold SELECT while the console starts)."), COLOR_TEXT, NULL, NULL, NULL);
+        return;
+    }
+
+    if(remap_get_mode() != REMAP_MODE_NSA) {
+        remap_config config;
+        remap_load(&config, NULL);   // What was kept aside when it was turned off, or none.
+        const char* why = NULL;
+        if(R_FAILED(remap_save(&config, &why))) {
+            prompt_display_notify(_("Failure"), why != NULL ? i18n_translate_text(why) : _("Failed to turn the remapping on."), COLOR_TEXT, NULL, NULL, NULL);
+            return;
+        }
+    }
+
+    remapview_dirty = true;
+    rm_ask_restart(_("NSA's remapping is on. This game's remapping is used from the next start of the console.\n\nRestart it now?"));
+}
+
+static void ed_check_active() {
+    remap_mode mode = remap_get_mode();
+    if(mode == REMAP_MODE_OFF) {
+        prompt_display_yes_no(_("Button remapping"), _("NSA's remapping is off, so this game's own remapping is not used. Turn it on? It applies when the console restarts."),
+                              COLOR_TEXT, NULL, NULL, ed_turn_on_answered);
+    } else if(mode == REMAP_MODE_REHID) {
+        prompt_display_notify(_("Button remapping"), _("Rehid is installed, so this game's own remapping is not used. Move Rehid's remappings to NSA in Button remapping, in Utilities."),
+                              COLOR_TEXT, NULL, NULL, NULL);
+    } else if(mode == REMAP_MODE_OTHER) {
+        prompt_display_notify(_("Button remapping"), _("Another patch of the HID module is on the SD card, so this game's own remapping is not used."), COLOR_TEXT, NULL, NULL, NULL);
+    } else if(remap_luma_modules() == 0) {
+        prompt_display_yes_no(_("Button remapping"), _("Luma3DS's option \"Enable loading external FIRMs and modules\" is off, so NSA's remapping is not loaded and this game's own remapping is not used. Turn the option on?"),
+                              COLOR_TEXT, NULL, NULL, ed_turn_on_answered);
+    }
+}
+
 static void ed_open(u64 titleId, const char* name) {
     ed_data* ed = (ed_data*) calloc(1, sizeof(ed_data));
     if(ed == NULL) {
@@ -1232,6 +1274,9 @@ static void ed_open(u64 titleId, const char* name) {
     list_style style = {.rowHeight = EDITOR_ROW_HEIGHT, .drawRow = ed_draw_row};
     list_set_style(view, &style);
     list_show_title_bar(view);
+    if(titleId != 0) {
+        ed_check_active();
+    }
 }
 
 // ---- the list: the mode, the remappings, adding a game ----
@@ -1725,8 +1770,23 @@ static void rv_help_open(void* data) {
                           COLOR_TEXT, NULL, NULL, NULL);
 }
 
+// What the remapping is doing now (the files, Luma3DS, the hooks' own report) and the report for people to send.
+static void rv_check(void* data) {
+    const char* verdict = NULL;
+    const char* path = remap_report_save(&verdict);
+    char text[768];
+    if(path != NULL) {
+        snprintf(text, sizeof(text), i18n_translate_text("%s\n\nEvery detail is in %s: send that file if the remapping does not work."),
+                 verdict != NULL ? i18n_translate_text(verdict) : "", path);
+    } else {
+        snprintf(text, sizeof(text), "%s\n\n%s", verdict != NULL ? i18n_translate_text(verdict) : "", _("The report could not be written to the SD card."));
+    }
+
+    prompt_display_notify(_("Check the remapping"), text, COLOR_TEXT, NULL, NULL, NULL);
+}
+
 static void rv_mode_open(rv_data* d) {
-    sheet_action actions[5];
+    sheet_action actions[6];
     u32 count = 0;
     switch(d->mode) {
         case REMAP_MODE_OFF:
@@ -1751,6 +1811,7 @@ static void rv_mode_open(rv_data* d) {
             break;
     }
 
+    actions[count++] = (sheet_action) {ICON_FILE_TEXT, _("Check the remapping"), false, rv_check, false, _("Whether it works, and a report to send")};
     actions[count++] = (sheet_action) {ICON_INFO_CIRCLE, _("If the buttons stop working"), false, rv_help_open};
     sheet_display_list(_("Button remapping"), 0, actions, count, d);
 }

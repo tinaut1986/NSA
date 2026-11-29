@@ -337,6 +337,17 @@ What `release` holds, in the order it was built:
   aside), a drag with no room, hiding by dragging to the tray, a tap bringing one back, the save and a 0.16 layout
   converted, Spanish, the bubble in Cards and Pixel, `menu_layout` saved and read back after a restart. Not tried: a
   console, HOME's theme, the guide chapter, the shake (not seen in a still).
+- [ ] Button remapping diagnostics (2026-11-29, `feat/remap-diagnostics`; a user on Reddit, Daggdroppen, found nothing
+  worked on v1.1.0). Both hooks leave a report in the shared memory NSA maps (HID's at 0x300, ir:rst's at 0x110: mark,
+  version, samples, global table valid, the application pm:dbg names, how often it was asked and did not answer, the last
+  four games' tables looked for with the FS result). Button remapping -> Remapping -> Check the remapping: one line on
+  whether it works, and `/nsa/remap-report.txt` (console, system and Luma3DS versions, Luma's option, files and dates,
+  the games' files, the hooks' report) for people to send; `GET /api/remap/report` gives the same. Saving refuses a
+  Luma3DS older than 13.0 (it never loads an .ips of a system module: checked in its source). Opening a game's remapping
+  says when NSA's remapping is off, Rehid's or another patch is there, or Luma's option is off, and offers to fix it.
+  Host and Unicorn tests pass (the report's words checked). New 3DS XL (Claude): the report and the verdicts before a
+  restart (older NSA's patch, then changed since start), and after it the hooks' report: both running, Luma3DS always
+  answering, Super Mario 3D Land's own table loaded by both, NSA's "no file". Not tried: a console where it fails.)
 - [ ] NSA's own button remapping, in place of Rehid (2026-11-27/28, `feat/nsa-remapper`; users found Rehid unreliable:
   its turbo toggles every 4 ms sample, its HOME combo fires in bursts, an unknown key name makes a rule that always
   fires, XOR rules cancel, no JSON checks, a 32 KB heap it crashes on). Rehid replaces the whole HID module; NSA instead

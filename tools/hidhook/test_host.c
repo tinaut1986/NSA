@@ -6,6 +6,8 @@ static unsigned char cfg_mem[512];
 static unsigned char state_mem[1024];
 #define CFG_ADDR   ((unsigned long) cfg_mem)
 #define STATE_ADDR ((unsigned long) state_mem)
+static unsigned char shared_mem[4096];
+#define HID_SHARED_PTR ((u8*) shared_mem)   // HID's shared memory: the diagnostics go there
 #define HOOK_HOST
 #define section(x) unused
 #include "hook.c"

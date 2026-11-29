@@ -20,14 +20,14 @@
 
 #define REMAP_DIR "sdmc:" APP_DATA_DIR "remap"
 #define REMAP_OFF_PATH REMAP_DIR "/off.ips"
-#define REMAP_IR_PATH "sdmc:/luma/sysmodules/0004013000003302.ips"
+#define REMAP_IR_PATH luma_path("/luma/sysmodules/0004013000003302.ips")
 #define REMAP_IR_OFF_PATH REMAP_DIR "/off_ir.ips"
 // Written when a save puts hooks on the SD card that the console may not be running yet (no NSA patch there before, or
 // one of an older NSA): until the next start, games' own files are read by the old hooks, or by none.
 #define REMAP_HOOKS_NEW_PATH REMAP_DIR "/hooks-new"
 #define REMAP_REPORT_PATH "sdmc:" APP_DATA_DIR "remap-report.txt"
 #define REMAP_LUMA_MIN 13   // Luma3DS patches system modules with an .ips from 13.0 (2023) on
-#define REMAP_SYSMODULES_DIR "sdmc:/luma/sysmodules"
+#define REMAP_SYSMODULES_DIR luma_path("/luma/sysmodules")
 #define REMAP_FILE_MAX 4096
 
 #define COUNT_OF(a) (sizeof(a) / sizeof(*(a)))
@@ -343,7 +343,7 @@ Result remap_save(const remap_config* config, const char** why) {
         return R_APP_INVALID_ARGUMENT;
     }
 
-    mkdir("sdmc:/luma", 0777);
+    mkdir(luma_path("/luma"), 0777);
     mkdir(REMAP_SYSMODULES_DIR, 0777);
     if(!remap_replace(REMAP_IPS_PATH, patch, size)) {
         *why = "Failed to write the patch in /luma/sysmodules.";
@@ -813,7 +813,8 @@ static size_t remap_add_date(char* out, size_t size, size_t used, u64 seconds) {
 }
 
 static size_t remap_add_file(char* out, size_t size, size_t used, const char* label, const char* path, u64 boot) {
-    used = remap_add(out, size, used, "%s %s: ", label, path + 5);   // without "sdmc:"
+    const char* shown = strchr(path, ':');
+    used = remap_add(out, size, used, "%s %s%s: ", label, strncmp(path, "sdmc:", 5) == 0 ? "" : "CTRNAND ", shown != NULL ? shown + 1 : path);
     FILE* f = fopen(path, "rb");
     if(f == NULL) {
         return remap_add(out, size, used, "none\n");

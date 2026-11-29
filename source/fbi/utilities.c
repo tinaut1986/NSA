@@ -8,6 +8,7 @@
 #include <jansson.h>
 #include <mbedtls/sha256.h>
 
+#include "luma.h"
 #include "resources.h"
 #include "section.h"
 #include "../core/core.h"
@@ -632,7 +633,7 @@ void utilities_dsp_toggle() {
 // /luma/titles, IPS patches, locale emulation) is "enable_game_patching = 0|1" in [boot]. Turning it on or off changes
 // that one character in place: the rest of the file stays as Luma wrote it. It takes effect at the next boot.
 
-#define LUMA_CONFIG_PATH "sdmc:/luma/config.ini"
+#define LUMA_CONFIG_PATH luma_path("/luma/config.ini")   // where the Luma3DS that runs reads it
 #define LUMA_GAME_PATCHING "enable_game_patching"
 
 // The offset of the value of `key` in config.ini (one '0' or '1'), or -1.

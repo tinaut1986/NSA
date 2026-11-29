@@ -12,7 +12,10 @@
 // draws: remapview.c is the screen.
 
 #define REMAP_HID_TITLE_ID 0x0004013000001D02ULL
-#define REMAP_IPS_PATH "sdmc:/luma/sysmodules/0004013000001D02.ips"
+#include "luma.h"
+
+// In the /luma Luma3DS reads (luma_path: the SD card's, or CTRNAND's when it started from there).
+#define REMAP_IPS_PATH luma_path("/luma/sysmodules/0004013000001D02.ips")
 #define REMAP_IR_TITLE_ID 0x0004013000003302ULL
 
 typedef enum {

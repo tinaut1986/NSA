@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.1` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.1.md`): the remapping's diagnostics (Check the remapping, `/nsa/remap-report.txt`, the hooks' own report), warnings when a game's remapping cannot be used, Luma3DS 13.0 required. |
 | tag `v1.1.0` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.0.md`): NSA's own button remapping in place of Rehid (global and per game, ZL/ZR/C-Stick, turbo, Circle Pad), the web page caught up with the app. Not yet tried by the owner: see "Pending tests". |
 | tag `v0.9.9` | **Stable**, published 2026-11-11 (notes: `docs/release-notes/v0.9.9.md`): lists open at the top and jump arrows (#45), themes of one's own with editors on the console and the web page, HOME's paged grids and sheets pulled down, the Pixel font's digits (#14). |
 | tag `v0.6.2` | **Stable**, published 2026-11-02 (notes: `docs/release-notes/v0.6.2.md`): a steady speed on screen for console to console transfers. |

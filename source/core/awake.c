@@ -81,6 +81,15 @@ void awake_backlight_restore() {
     }
 }
 
+void awake_exit() {
+    LightLock_Lock(&awake_lock);
+    awake_holds = 0;
+    awake_network(false);
+    LightLock_Unlock(&awake_lock);
+
+    awake_backlight_restore();
+}
+
 void awake_update() {
     if(!awake_held()) {
         // Sleep is allowed again: with the lid still closed libctru has already asked to sleep; light the screens

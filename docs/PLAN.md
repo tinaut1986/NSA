@@ -2494,6 +2494,13 @@ current, this list is the summary. What only the owner can test (local wireless)
 - The Simplified Chinese atlas (`romfs/hanfont.png`, `tools/make_hanfont.py`) is full: 644 glyphs, 36 rows of 18, 1008
   pixels of the GPU's 1024 (2026-11-10, after the hardware tests' strings). The next new characters in `i18n_zh.c` need a
   second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date.
+- **A relaunch with the lid closed sleeps at once** (2026-11-29, New 3DS XL, "Servers with the lid closed" on): after a
+  `SITE INSTALL` NSA exits cleanly (`fix/lid-closed-exit`) and starts again, but its first `aptMainLoop` already gets
+  ONSLEEP and the Wi-Fi stays off until the lid opens. Holding sleep off after `settings_load`, and then from `main()`'s
+  first line, changed nothing ("main start" to ONSLEEP 0.45 s): the sleep is agreed before `main()`, in libctru's
+  start-up or between the two apps. Left as it is (the owner: no drama); a `__appInit` of NSA's own that holds sleep
+  right after `aptInit` is the one idea left. Before the fix the exit itself hung (in `sound_exit`, the Wi-Fi gone)
+  until a forced power-off.
 - `SITE SCREENSHOT` on the console takes 17-21 s (2026-11-06, both consoles, 0.8.1; 0.17 s in Azahar) and the screen freezes
   meanwhile; it answers "not taken in time" after 15 s and the files appear later. Not the music (off: the same) nor core 1 (idle:
   the same); an FTP upload of 512 KB to the same card takes under a second. Still to measure where it goes (open, copy, write,

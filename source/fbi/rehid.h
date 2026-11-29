@@ -5,6 +5,8 @@
 
 #include <3ds.h>
 
+#include "luma.h"
+
 // Rehid (hax0kartik/rehid): a HID module that Luma3DS loads instead of the console's own (as an external module), and
 // that remaps buttons in every game from a JSON file on the SD card. NSA 1.0 installed it and edited its files; NSA has
 // its own remapping since (remap.h), and only reads Rehid's global file to move it over, before Rehid is uninstalled.
@@ -21,11 +23,11 @@
 //   "cpadtodpad": true, "dpadtocpad": true, "overridecpadpro": true, "homebutton":"L+R+START"
 
 #define REHID_TITLE_ID 0x0004013000001D02ULL
-#define REHID_MODULE_PATH "sdmc:/luma/sysmodules/0004013000001D02.cxi"
+#define REHID_MODULE_PATH luma_path("/luma/sysmodules/0004013000001D02.cxi")
 // Where rehidhelper puts the module and its IR patch while Rehid is off (the same names, so either app can turn it back).
-#define REHID_MODULE_OFF_PATH "sdmc:/luma/sysmodules/rehid.cxi"
-#define REHID_IR_PATH "sdmc:/luma/sysmodules/0004013000003302.ips"
-#define REHID_IR_OFF_PATH "sdmc:/luma/sysmodules/rehid_ir.ips"
+#define REHID_MODULE_OFF_PATH luma_path("/luma/sysmodules/rehid.cxi")
+#define REHID_IR_PATH luma_path("/luma/sysmodules/0004013000003302.ips")
+#define REHID_IR_OFF_PATH luma_path("/luma/sysmodules/rehid_ir.ips")
 #define REHID_DIR "sdmc:/rehid"
 #define REHID_GLOBAL_PATH "sdmc:/rehid/rehid.json"
 

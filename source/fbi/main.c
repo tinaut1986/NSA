@@ -409,8 +409,8 @@ int main(int argc, const char* argv[]) {
     }
 
     sleeplog("main loop left: aptMainLoop=%d ui_update=%d", aptAlive ? 1 : 0, uiAlive ? 1 : 0);
-    awake_hold(AWAKE_SERVERS, false);
-    awake_backlight_restore();
+    // The holds, the Wi-Fi's lock and the backlight stay until cleanup() is done (awake_exit): with the lid closed,
+    // letting go here took the Wi-Fi and put the console to sleep under the rest of the exit.
 
     // The Store's threads read its data in a loop: stopped before anything they use goes away.
     store_exit();
@@ -423,6 +423,7 @@ int main(int argc, const char* argv[]) {
     linkserver_stop();
 
     cleanup();
+    awake_exit();
 
     return 0;
 }

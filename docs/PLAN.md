@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.2` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.2.md`): Utilities -> Luma3DS updates Luma3DS to its latest release (boot.firm checked whole, `.bak` kept), the report reads the running Luma3DS's options and where it reads /luma, /luma on CTRNAND when Luma3DS starts from there. |
 | tag `v1.1.1` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.1.md`): the remapping's diagnostics (Check the remapping, `/nsa/remap-report.txt`, the hooks' own report), warnings when a game's remapping cannot be used, Luma3DS 13.0 required. |
 | tag `v1.1.0` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.0.md`): NSA's own button remapping in place of Rehid (global and per game, ZL/ZR/C-Stick, turbo, Circle Pad), the web page caught up with the app. Not yet tried by the owner: see "Pending tests". |
 | tag `v0.9.9` | **Stable**, published 2026-11-11 (notes: `docs/release-notes/v0.9.9.md`): lists open at the top and jump arrows (#45), themes of one's own with editors on the console and the web page, HOME's paged grids and sheets pulled down, the Pixel font's digits (#14). |
@@ -338,6 +339,16 @@ What `release` holds, in the order it was built:
   aside), a drag with no room, hiding by dragging to the tray, a tap bringing one back, the save and a 0.16 layout
   converted, Spanish, the bubble in Cards and Pixel, `menu_layout` saved and read back after a restart. Not tried: a
   console, HOME's theme, the guide chapter, the shake (not seen in a still).
+- [ ] Luma3DS updater and /luma where the running Luma3DS reads it (2026-11-29, `feat/luma-update`). Utilities ->
+  Luma3DS: the version (svcGetSystemInfo 0x10000, 0), A asks GitHub for LumaTeam/Luma3DS's latest release (never a
+  prerelease), the .zip's boot.firm is checked whole (FIRM magic, every section inside the file and its SHA-256), written
+  as .tmp and read back, the old one kept as .bak, then they change places: on the SD card, or CTRNAND's root when Luma3DS
+  started from CTRNAND (0x10000, 0x203). The remapping's patches, Rehid's paths and config.ini's options go to CTRNAND's rw
+  partition then (`luma_path`). The report shows the running Luma3DS's options (0x10000, 3; bit 1) next to config.ini.
+  Luma3DS 13.5 changed its config format (3.13 -> 3.16): at its first start it drops the old options and opens its menu
+  (external modules and game patching off). New 3DS XL (owner): updated 13.4.0 -> 13.5 with it, options ticked again, the
+  remapping works (report: running, Mario 3D Land's table loaded). Checked on the PC: 13.5's boot.firm passes, a cut or one
+  bit flipped fails; the updater itself on the New 3DS XL (boot.firm.bak left, no temp files). Not tried: a console started from CTRNAND; NSA turning the options back on after an update (not built).
 - [ ] Button remapping diagnostics (2026-11-29, `feat/remap-diagnostics`; a user on Reddit, Daggdroppen, found nothing
   worked on v1.1.0). Both hooks leave a report in the shared memory NSA maps (HID's at 0x300, ir:rst's at 0x110: mark,
   version, samples, global table valid, the application pm:dbg names, how often it was asked and did not answer, the last
@@ -2494,6 +2505,13 @@ current, this list is the summary. What only the owner can test (local wireless)
 - The Simplified Chinese atlas (`romfs/hanfont.png`, `tools/make_hanfont.py`) is full: 644 glyphs, 36 rows of 18, 1008
   pixels of the GPU's 1024 (2026-11-10, after the hardware tests' strings). The next new characters in `i18n_zh.c` need a
   second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date.
+- **A relaunch with the lid closed sleeps at once** (2026-11-29, New 3DS XL, "Servers with the lid closed" on): after a
+  `SITE INSTALL` NSA exits cleanly (`fix/lid-closed-exit`) and starts again, but its first `aptMainLoop` already gets
+  ONSLEEP and the Wi-Fi stays off until the lid opens. Holding sleep off after `settings_load`, and then from `main()`'s
+  first line, changed nothing ("main start" to ONSLEEP 0.45 s): the sleep is agreed before `main()`, in libctru's
+  start-up or between the two apps. Left as it is (the owner: no drama); a `__appInit` of NSA's own that holds sleep
+  right after `aptInit` is the one idea left. Before the fix the exit itself hung (in `sound_exit`, the Wi-Fi gone)
+  until a forced power-off.
 - `SITE SCREENSHOT` on the console takes 17-21 s (2026-11-06, both consoles, 0.8.1; 0.17 s in Azahar) and the screen freezes
   meanwhile; it answers "not taken in time" after 15 s and the files appear later. Not the music (off: the same) nor core 1 (idle:
   the same); an FTP upload of 512 KB to the same card takes under a second. Still to measure where it goes (open, copy, write,

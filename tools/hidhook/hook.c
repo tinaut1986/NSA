@@ -30,7 +30,7 @@ extern int hid_div(int numerator, int denominator) HOOK_FAR;   // 0x104060
 
 #include "hookcommon.h"
 
-#define STATE_MAGIC 0x33534D52  // "RMS3"
+#define STATE_MAGIC 0x34534D52  // "RMS4"
 #define GAME_OFFSET 0           // the HID's table, first in a game's file
 
 #define STICK_NONE    0
@@ -53,6 +53,11 @@ typedef struct {
 } state;
 
 typedef struct { u16 x, y; u8 touch; } touch_entry;
+
+// Where HID keeps the address of its shared memory (the one games and NSA map): the diagnostics go into it.
+#ifndef HID_SHARED_PTR
+#define HID_SHARED_PTR (*(u8**) 0x0010C01C)
+#endif
 
 extern void pad_read(u32* cur, u32* pressed, u32* released, s16* circlepad) HOOK_FAR;   // HID's own, 0x107A24
 extern u32 cpad_dirs(const s16* circlepad, u32 keys) HOOK_FAR;   // HID's own, 0x104958: `keys` with the position's direction bits
@@ -176,13 +181,17 @@ void hook_pad_read(u32* cur, u32* pressed, u32* released, s16* circlepad) {
     touch_entry* touch = (touch_entry*) ((u8*) cur + 16);
 
     // No valid global table: HID as stock (the patch is NSA's, but nothing to do).
+    state_init(st);
+    u8* shared = HID_SHARED_PTR;
+    u32* diag = shared != 0 ? (u32*) (shared + HID_DIAG_OFFSET) : 0;
     if(!config_valid(global)) {
+        diag_write(diag, DIAG_MAGIC_HID, 0, &st->title);
         pad_read(cur, pressed, released, circlepad);
         return;
     }
 
-    state_init(st);
     follow_title(&st->title, GAME_OFFSET);
+    diag_write(diag, DIAG_MAGIC_HID, 1, &st->title);
     const config* c = st->title.haveGame ? &st->title.game : global;
 
     if(c->deadzone != 0 && c->deadzone < CPAD_MAX) {

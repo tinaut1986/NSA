@@ -35,7 +35,7 @@ extern int ir_div(int numerator, int denominator) HOOK_FAR;   // 0x107CF4
 
 #include "hookcommon.h"
 
-#define STATE_MAGIC 0x32534952  // "RIS2"
+#define STATE_MAGIC 0x33534952  // "RIS3"
 #define GAME_OFFSET 432         // the IR's table, second in a game's file (sizeof(config))
 #define IR_STATE    0x00113340  // what the replaced instruction loads; its first word points to ir:rst's shared memory
 
@@ -137,6 +137,7 @@ void ir_keys(u8* frame) {
     if(shared != 0) {
         *(u32*) (shared + PHYSICAL_OFFSET) = *keys;
         *(u32*) (shared + PHYSICAL_OFFSET + 4) = PHYSICAL_MAGIC;
+        diag_write((u32*) (shared + IR_DIAG_OFFSET), DIAG_MAGIC_IR, 1, &st->title);
     }
 
     // HID's keys, when a rule uses them (it needs this module's too: sent in the same request).

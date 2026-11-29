@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.1` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.1.md`): the remapping's diagnostics (Check the remapping, `/nsa/remap-report.txt`, the hooks' own report), warnings when a game's remapping cannot be used, Luma3DS 13.0 required. |
 | tag `v1.1.0` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.0.md`): NSA's own button remapping in place of Rehid (global and per game, ZL/ZR/C-Stick, turbo, Circle Pad), the web page caught up with the app. Not yet tried by the owner: see "Pending tests". |
 | tag `v0.9.9` | **Stable**, published 2026-11-11 (notes: `docs/release-notes/v0.9.9.md`): lists open at the top and jump arrows (#45), themes of one's own with editors on the console and the web page, HOME's paged grids and sheets pulled down, the Pixel font's digits (#14). |
 | tag `v0.6.2` | **Stable**, published 2026-11-02 (notes: `docs/release-notes/v0.6.2.md`): a steady speed on screen for console to console transfers. |
@@ -337,6 +338,17 @@ What `release` holds, in the order it was built:
   aside), a drag with no room, hiding by dragging to the tray, a tap bringing one back, the save and a 0.16 layout
   converted, Spanish, the bubble in Cards and Pixel, `menu_layout` saved and read back after a restart. Not tried: a
   console, HOME's theme, the guide chapter, the shake (not seen in a still).
+- [ ] Button remapping diagnostics (2026-11-29, `feat/remap-diagnostics`; a user on Reddit, Daggdroppen, found nothing
+  worked on v1.1.0). Both hooks leave a report in the shared memory NSA maps (HID's at 0x300, ir:rst's at 0x110: mark,
+  version, samples, global table valid, the application pm:dbg names, how often it was asked and did not answer, the last
+  four games' tables looked for with the FS result). Button remapping -> Remapping -> Check the remapping: one line on
+  whether it works, and `/nsa/remap-report.txt` (console, system and Luma3DS versions, Luma's option, files and dates,
+  the games' files, the hooks' report) for people to send; `GET /api/remap/report` gives the same. Saving refuses a
+  Luma3DS older than 13.0 (it never loads an .ips of a system module: checked in its source). Opening a game's remapping
+  says when NSA's remapping is off, Rehid's or another patch is there, or Luma's option is off, and offers to fix it.
+  Host and Unicorn tests pass (the report's words checked). New 3DS XL (Claude): the report and the verdicts before a
+  restart (older NSA's patch, then changed since start), and after it the hooks' report: both running, Luma3DS always
+  answering, Super Mario 3D Land's own table loaded by both, NSA's "no file". Not tried: a console where it fails.)
 - [ ] NSA's own button remapping, in place of Rehid (2026-11-27/28, `feat/nsa-remapper`; users found Rehid unreliable:
   its turbo toggles every 4 ms sample, its HOME combo fires in bursts, an unknown key name makes a rule that always
   fires, XOR rules cancel, no JSON checks, a 32 KB heap it crashes on). Rehid replaces the whole HID module; NSA instead

@@ -23,3 +23,7 @@ bool awake_held();
 void awake_update();
 // The backlight on again (before sleep, HOME or the exit).
 void awake_backlight_restore();
+// At the very end of the exit, after the DSP and the services are closed: every hold dropped, ndm unlocked, the
+// backlight on. Sleep stays disallowed: allowing it with the lid closed asks the system to sleep at once, and an app
+// that no longer runs aptMainLoop never answers, so the exit hung half way (ndspExit waited on a sleeping DSP).
+void awake_exit();

@@ -20,14 +20,14 @@
 
 #define REMAP_DIR "sdmc:" APP_DATA_DIR "remap"
 #define REMAP_OFF_PATH REMAP_DIR "/off.ips"
-#define REMAP_IR_PATH "sdmc:/luma/sysmodules/0004013000003302.ips"
+#define REMAP_IR_PATH luma_path("/luma/sysmodules/0004013000003302.ips")
 #define REMAP_IR_OFF_PATH REMAP_DIR "/off_ir.ips"
 // Written when a save puts hooks on the SD card that the console may not be running yet (no NSA patch there before, or
 // one of an older NSA): until the next start, games' own files are read by the old hooks, or by none.
 #define REMAP_HOOKS_NEW_PATH REMAP_DIR "/hooks-new"
 #define REMAP_REPORT_PATH "sdmc:" APP_DATA_DIR "remap-report.txt"
 #define REMAP_LUMA_MIN 13   // Luma3DS patches system modules with an .ips from 13.0 (2023) on
-#define REMAP_SYSMODULES_DIR "sdmc:/luma/sysmodules"
+#define REMAP_SYSMODULES_DIR luma_path("/luma/sysmodules")
 #define REMAP_FILE_MAX 4096
 
 #define COUNT_OF(a) (sizeof(a) / sizeof(*(a)))
@@ -343,7 +343,7 @@ Result remap_save(const remap_config* config, const char** why) {
         return R_APP_INVALID_ARGUMENT;
     }
 
-    mkdir("sdmc:/luma", 0777);
+    mkdir(luma_path("/luma"), 0777);
     mkdir(REMAP_SYSMODULES_DIR, 0777);
     if(!remap_replace(REMAP_IPS_PATH, patch, size)) {
         *why = "Failed to write the patch in /luma/sysmodules.";
@@ -759,6 +759,27 @@ static void remap_diag_read(remap_diag* hid, remap_diag* ir, bool wakeIr) {
     }
 }
 
+// What the Luma3DS that runs uses (not /luma/config.ini on the SD card, which may be another one's): its options' bits
+// (0x10000, 3; bit 1 "Enable loading external FIRMs and modules") and whether it reads /luma from the SD card or from
+// CTRNAND (0x10000, 0x203). -1 when it does not say.
+static int remap_luma_live_modules() {
+    s64 out = 0;
+    if(remap_luma_major() < 0 || R_FAILED(svcGetSystemInfo(&out, 0x10000, 3))) {
+        return -1;
+    }
+
+    return (out >> 1) & 1;
+}
+
+static int remap_luma_sd_mode() {
+    s64 out = 0;
+    if(remap_luma_major() < 0 || R_FAILED(svcGetSystemInfo(&out, 0x10000, 0x203))) {
+        return -1;
+    }
+
+    return out != 0;
+}
+
 int remap_luma_major() {
     s64 out = 0;
     if(R_FAILED(svcGetSystemInfo(&out, 0x10000, 0)) || ((out >> 8) & 0xFFFFFF) == 0) {
@@ -792,7 +813,8 @@ static size_t remap_add_date(char* out, size_t size, size_t used, u64 seconds) {
 }
 
 static size_t remap_add_file(char* out, size_t size, size_t used, const char* label, const char* path, u64 boot) {
-    used = remap_add(out, size, used, "%s %s: ", label, path + 5);   // without "sdmc:"
+    const char* shown = strchr(path, ':');
+    used = remap_add(out, size, used, "%s %s%s: ", label, strncmp(path, "sdmc:", 5) == 0 ? "" : "CTRNAND ", shown != NULL ? shown + 1 : path);
     FILE* f = fopen(path, "rb");
     if(f == NULL) {
         return remap_add(out, size, used, "none\n");
@@ -864,7 +886,16 @@ const char* remap_verdict(bool wakeIr) {
         return "This Luma3DS is too old: NSA's remapping needs Luma3DS 13.0 or newer.";
     }
 
-    if(remap_luma_modules() != 1) {
+    if(remap_luma_sd_mode() == 0) {
+        return "Luma3DS reads its /luma folder from the console's own memory (CTRNAND), not from the SD card: it never sees NSA's remapping there.";
+    }
+
+    int live = remap_luma_live_modules();
+    if(live == 0 && remap_luma_modules() == 1) {
+        return "Luma3DS's option \"Enable loading external FIRMs and modules\" is on in /luma/config.ini but off in the Luma3DS that runs: restart the console, or turn it on in Luma3DS's menu (hold SELECT while it starts).";
+    }
+
+    if(live == 0 || (live < 0 && remap_luma_modules() != 1)) {
         return "Luma3DS's option \"Enable loading external FIRMs and modules\" is off: Luma3DS does not load NSA's remapping.";
     }
 
@@ -933,8 +964,12 @@ size_t remap_report(char* out, size_t size, bool wakeIr, const char** verdictOut
         used = remap_add(out, size, used, "Luma3DS: version not given\n");
     }
 
+    int liveModules = remap_luma_live_modules();
+    int sdMode = remap_luma_sd_mode();
+    used = remap_add(out, size, used, "Luma3DS running now: external FIRMs and modules %s, /luma read from %s\n",
+                     liveModules == 1 ? "on" : liveModules == 0 ? "OFF" : "?", sdMode == 1 ? "the SD card" : sdMode == 0 ? "CTRNAND" : "?");
     int option = remap_luma_modules();
-    used = remap_add(out, size, used, "Luma3DS option \"Enable loading external FIRMs and modules\": %s\n",
+    used = remap_add(out, size, used, "/luma/config.ini on the SD card, \"Enable loading external FIRMs and modules\": %s\n",
                      option == 1 ? "on" : option == 0 ? "OFF" : "not found in /luma/config.ini");
 
     static const char* modes[] = {"off", "NSA", "Rehid", "another patch"};

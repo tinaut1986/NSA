@@ -8,6 +8,7 @@
 #include <3ds.h>
 #include <jansson.h>
 
+#include "luma.h"
 #include "resources.h"
 #include "section.h"
 #include "webmanage.h"
@@ -157,7 +158,7 @@ json_t* webmanage_main(const char* command, const char* query, const char* body,
         action_delete_all_pending_titles(wm_list(&none, &ready), NULL);
     } else if(strcmp(command, "utilities") == 0) {
         // What Utilities shows: read here, on the main thread, as the screen does.
-        return json_pack("{s:s,s:s}", "dsp", utilities_dsp_value(), "luma", utilities_luma_value());
+        return json_pack("{s:s,s:s,s:s}", "dsp", utilities_dsp_value(), "luma", utilities_luma_value(), "lumaVersion", luma_update_value());
     } else if(strncmp(command, "utilities/", 10) == 0) {
         const char* what = command + 10;
         if(strcmp(what, "dsp-dump") == 0) {
@@ -168,6 +169,8 @@ json_t* webmanage_main(const char* command, const char* query, const char* body,
             utilities_dsp_do(2);
         } else if(strcmp(what, "luma") == 0) {
             utilities_luma_toggle();
+        } else if(strcmp(what, "luma-update") == 0) {
+            luma_update_open();
         } else if(strcmp(what, "restart") == 0) {
             utilities_restart_open();
         } else if(strcmp(what, "poweroff") == 0) {

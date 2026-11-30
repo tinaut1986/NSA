@@ -166,6 +166,21 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
+  on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
+  The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the
+  remapping off moved the patches with rename(), which fails from CTRNAND to the SD card: the global remapping was lost;
+  now copied, then deleted (`remap_move`). "Restart pending" also looks at `/nsa/remap/saved`, written at every save on
+  the SD card (CTRNAND's dates are not read). Another patch of the HID module (REMAP_MODE_OTHER, what Daggdroppen had to
+  delete by hand): Remapping -> "Use NSA's remapping instead" moves it to `/nsa/remap/other-hid.ips` (-2, -3... when one
+  is there) and turns NSA's on. With Luma3DS on CTRNAND, NSA's own old patches on the SD card go when Button remapping
+  opens (only NSA's, by their content); the report lists them, the "saved" mark and what was set aside. NSA's start:
+  once a console start (`/nsa/remap/checked`), with NSA's remapping on, the verdict is read (0.15 s) and anything but
+  "runs" or "restart it" is said, with the way to the report, before the update check. Built only (Claude): not tried on
+  a console. To try: a console started from CTRNAND (off and on again keeps the global remapping; the report's verdict
+  "runs"); a foreign `0004013000001D02.ips` set aside; Luma's external modules turned off in its menu -> the warning at
+  NSA's first start, not at the second.
+
 - [ ] Animated background (2026-11-27, `feat/animated-backdrop`; issue #60, asked on Reddit). Settings -> Animated
   background (`backdrop`, after Night mode): Off (the default), Bubbles, Snow, Starry sky, Fireflies, drawn by NSA
   (`core/backdrop.c`, written from scratch: ftpd's bubbles are GPLv3) behind the top screen in the theme's accent

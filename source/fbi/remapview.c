@@ -1238,7 +1238,7 @@ static void ed_check_active() {
         prompt_display_notify(_("Button remapping"), _("Rehid is installed, so this game's own remapping is not used. Move Rehid's remappings to NSA in Button remapping, in Utilities."),
                               COLOR_TEXT, NULL, NULL, NULL);
     } else if(mode == REMAP_MODE_OTHER) {
-        prompt_display_notify(_("Button remapping"), _("Another patch of the HID module is on the SD card, so this game's own remapping is not used."), COLOR_TEXT, NULL, NULL, NULL);
+        prompt_display_notify(_("Button remapping"), _("Another patch of the HID module is in /luma/sysmodules, so this game's own remapping is not used. Button remapping, in Utilities, can set it aside."), COLOR_TEXT, NULL, NULL, NULL);
     } else if(remap_luma_modules() == 0) {
         prompt_display_yes_no(_("Button remapping"), _("Luma3DS's option \"Enable loading external FIRMs and modules\" is off, so NSA's remapping is not loaded and this game's own remapping is not used. Turn the option on?"),
                               COLOR_TEXT, NULL, NULL, ed_turn_on_answered);
@@ -1403,6 +1403,7 @@ static void rv_populate(rv_data* d, linked_list* items) {
 
     if(d->mode == REMAP_MODE_NSA) {
         remap_cleanup_rehid_ir();
+        remap_cleanup_unused();
     }
 
     d->pending = d->mode == REMAP_MODE_NSA && remap_restart_pending();
@@ -1540,7 +1541,7 @@ static void rv_draw_top(ui_view* view, void* data, float x1, float y1, float x2,
                     text = _("Rehid (another remapping, a module Luma3DS loads instead of the console's own) is installed, and NSA's remapping cannot go with it. Press " G_A " to move Rehid's remappings to NSA and uninstall Rehid.");
                     break;
                 case REMAP_MODE_OTHER:
-                    text = _("/luma/sysmodules/0004013000001D02.ips is a patch of the HID module that is not NSA's. NSA does not touch it: delete it from a computer to use NSA's remapping.");
+                    text = _("/luma/sysmodules/0004013000001D02.ips is a patch of the HID module that is not NSA's. Press " G_A " to set it aside (it is kept) and use NSA's remapping.");
                     break;
                 default:
                     text = _("The buttons are the console's own. Press " G_A " to turn NSA's remapping on: it changes what the buttons do in every game, or in one.");
@@ -1660,6 +1661,29 @@ static void rv_turn_off_answered(ui_view* view, void* data, u32 response) {
 
 static void rv_turn_off(void* data) {
     prompt_display_yes_no(_("Button remapping"), _("Turn the remapping off? From the next start the console has its own buttons; NSA keeps the remapping."), COLOR_TEXT, data, NULL, rv_turn_off_answered);
+}
+
+// Someone else's patch of the HID module: set aside in /nsa/remap (kept, not deleted), then NSA's goes in its place.
+static void rv_replace_other_answered(ui_view* view, void* data, u32 response) {
+    rv_data* d = (rv_data*) data;
+    if(response != PROMPT_YES) {
+        return;
+    }
+
+    if(!remap_set_aside_other()) {
+        error_display(NULL, NULL, _("Failed to move the other patch to /nsa/remap."));
+        return;
+    }
+
+    d->mode = remap_get_mode();
+    d->populated = false;
+    remapview_dirty = true;
+    rv_turn_on(d);
+}
+
+static void rv_replace_other(void* data) {
+    prompt_display_yes_no(_("Button remapping"), _("Use NSA's remapping instead of the other patch of the HID module? That patch goes to /nsa/remap/other-hid.ips: it is kept, not deleted."),
+                          COLOR_TEXT, data, NULL, rv_replace_other_answered);
 }
 
 // ---- Rehid ----
@@ -1806,6 +1830,9 @@ static void rv_mode_open(rv_data* d) {
         case REMAP_MODE_REHID:
             actions[count++] = (sheet_action) {ICON_ARROWS_SORT, _("Move to NSA's remapping"), false, rv_rehid_move, false, _("Brings Rehid's remappings, then uninstalls Rehid")};
             actions[count++] = (sheet_action) {ICON_TRASH, _("Uninstall Rehid"), true, rv_rehid_uninstall};
+            break;
+        case REMAP_MODE_OTHER:
+            actions[count++] = (sheet_action) {ICON_ARROWS_SORT, _("Use NSA's remapping instead"), false, rv_replace_other, false, _("The other patch is kept in /nsa/remap")};
             break;
         default:
             break;

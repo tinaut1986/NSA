@@ -25,6 +25,16 @@
 // Written when a save puts hooks on the SD card that the console may not be running yet (no NSA patch there before, or
 // one of an older NSA): until the next start, games' own files are read by the old hooks, or by none.
 #define REMAP_HOOKS_NEW_PATH REMAP_DIR "/hooks-new"
+// Written at every save, on the SD card: the dates of CTRNAND's files cannot be read, so this one says whether the
+// patches changed since the console started wherever Luma3DS reads them.
+#define REMAP_SAVED_PATH REMAP_DIR "/saved"
+// Once a console start: NSA's start checked whether the remapping runs (remap_startup_problem).
+#define REMAP_CHECKED_PATH REMAP_DIR "/checked"
+// A patch of the HID module that was not NSA's, set aside when NSA's took its place (remap_set_aside_other).
+#define REMAP_OTHER_PATH REMAP_DIR "/other-hid.ips"
+// NSA's patches on the SD card when Luma3DS reads /luma from CTRNAND: from NSA before 1.1.2, never loaded.
+#define REMAP_SD_IPS_PATH "sdmc:/luma/sysmodules/0004013000001D02.ips"
+#define REMAP_SD_IR_PATH "sdmc:/luma/sysmodules/0004013000003302.ips"
 #define REMAP_REPORT_PATH "sdmc:" APP_DATA_DIR "remap-report.txt"
 #define REMAP_LUMA_MIN 13   // Luma3DS patches system modules with an .ips from 13.0 (2023) on
 #define REMAP_SYSMODULES_DIR luma_path("/luma/sysmodules")
@@ -105,6 +115,40 @@ static bool remap_replace(const char* path, const void* data, size_t size) {
     }
 
     return true;
+}
+
+// Copies a file whole (NULL data: false).
+static bool remap_copy(const char* from, const char* to) {
+    size_t size = 0;
+    u8* data = remap_read_file(from, REMAP_FILE_MAX * 16, &size);
+    if(data == NULL) {
+        return false;
+    }
+
+    bool ok = remap_replace(to, data, size);
+    free(data);
+    return ok;
+}
+
+// Moves a file, also from CTRNAND to the SD card (rename only works inside one archive). The old one goes only once the
+// new one is whole.
+static bool remap_move(const char* from, const char* to) {
+    remove(to);
+    if(rename(from, to) == 0) {
+        return true;
+    }
+
+    return remap_copy(from, to) && remove(from) == 0;
+}
+
+static void remap_mark(const char* path) {
+    mkdir("sdmc:" APP_DATA_DIR, 0777);
+    mkdir(REMAP_DIR, 0777);
+    FILE* f = fopen(path, "wb");
+    if(f != NULL) {
+        fputc('1', f);
+        fclose(f);
+    }
 }
 
 // Reads one of NSA's patches; false when the file is missing or not NSA's.
@@ -363,15 +407,10 @@ Result remap_save(const remap_config* config, const char** why) {
     }
 
     if(!hooksSame) {
-        mkdir("sdmc:" APP_DATA_DIR, 0777);
-        mkdir(REMAP_DIR, 0777);
-        FILE* mark = fopen(REMAP_HOOKS_NEW_PATH, "wb");
-        if(mark != NULL) {
-            fputc('1', mark);
-            fclose(mark);
-        }
+        remap_mark(REMAP_HOOKS_NEW_PATH);
     }
 
+    remap_mark(REMAP_SAVED_PATH);
     remap_games_upgrade();
     return 0;
 }
@@ -387,15 +426,12 @@ bool remap_turn_off() {
 
     mkdir("sdmc:" APP_DATA_DIR, 0777);
     mkdir(REMAP_DIR, 0777);
-    if(remap_get_ir_state() == REMAP_IR_NSA) {
-        remove(REMAP_IR_OFF_PATH);
-        if(rename(REMAP_IR_PATH, REMAP_IR_OFF_PATH) != 0) {
-            remove(REMAP_IR_PATH);
-        }
+    // Kept aside on the SD card (from CTRNAND too: a plain rename failed there and the global remapping was lost).
+    if(remap_get_ir_state() == REMAP_IR_NSA && !remap_move(REMAP_IR_PATH, REMAP_IR_OFF_PATH)) {
+        remove(REMAP_IR_PATH);
     }
 
-    remove(REMAP_OFF_PATH);
-    if(rename(REMAP_IPS_PATH, REMAP_OFF_PATH) == 0) {
+    if(remap_move(REMAP_IPS_PATH, REMAP_OFF_PATH)) {
         return true;
     }
 
@@ -415,11 +451,61 @@ static bool remap_newer_than_start(const char* path) {
 }
 
 bool remap_restart_pending() {
-    return remap_exists(REMAP_IPS_PATH) && (remap_newer_than_start(REMAP_IPS_PATH) || remap_newer_than_start(REMAP_IR_PATH));
+    return remap_exists(REMAP_IPS_PATH) && (remap_newer_than_start(REMAP_SAVED_PATH) || remap_newer_than_start(REMAP_IPS_PATH) ||
+                                            remap_newer_than_start(REMAP_IR_PATH));
 }
 
 bool remap_hooks_pending() {
     return remap_exists(REMAP_IPS_PATH) && remap_newer_than_start(REMAP_HOOKS_NEW_PATH);
+}
+
+bool remap_set_aside_other() {
+    if(remap_get_mode() != REMAP_MODE_OTHER) {
+        return false;
+    }
+
+    // A name of its own: one set aside before stays too (other-hid.ips, other-hid-2.ips...).
+    mkdir("sdmc:" APP_DATA_DIR, 0777);
+    mkdir(REMAP_DIR, 0777);
+    char to[64];
+    string_copy(to, REMAP_OTHER_PATH, sizeof(to));
+    for(u32 n = 2; remap_exists(to) && n < 100; n++) {
+        snprintf(to, sizeof(to), REMAP_DIR "/other-hid-%lu.ips", n);
+    }
+
+    return remap_move(REMAP_IPS_PATH, to);
+}
+
+void remap_cleanup_unused() {
+    if(luma_sd_mode() != 0) {
+        return;   // Luma3DS reads the SD card's (or does not say): those are the ones in use.
+    }
+
+    remap_config config;
+    if(remap_read_patch(REMAP_SD_IPS_PATH, &config, NULL)) {
+        remove(REMAP_SD_IPS_PATH);
+    }
+
+    remap_config_init(&config);
+    if(remap_read_ir_patch(REMAP_SD_IR_PATH, &config, NULL)) {
+        remove(REMAP_SD_IR_PATH);
+    }
+}
+
+const char* remap_startup_problem() {
+    // Once a console start (the hooks' check takes 0.15 s): a restart, a new Luma3DS for instance, checks again.
+    if(remap_get_mode() != REMAP_MODE_NSA || remap_newer_than_start(REMAP_CHECKED_PATH)) {
+        return NULL;
+    }
+
+    remap_mark(REMAP_CHECKED_PATH);
+    // Fine, or waiting for a restart NSA already asked for: nothing to tell.
+    const char* verdict = remap_verdict(false);
+    if(strcmp(verdict, "NSA's remapping runs.") == 0 || strncmp(verdict, "NSA's remapping runs. ", 22) == 0 || strstr(verdict, "restart it.") != NULL) {
+        return NULL;
+    }
+
+    return verdict;
 }
 
 // ---- a game's own remapping ----
@@ -874,7 +960,7 @@ const char* remap_verdict(bool wakeIr) {
     }
 
     if(mode == REMAP_MODE_OTHER) {
-        return "Another patch of the HID module is on the SD card: NSA's remapping is not used.";
+        return "Another patch of the HID module is in /luma/sysmodules: NSA's remapping is not used. Button remapping can set it aside.";
     }
 
     if(mode == REMAP_MODE_OFF) {
@@ -886,10 +972,7 @@ const char* remap_verdict(bool wakeIr) {
         return "This Luma3DS is too old: NSA's remapping needs Luma3DS 13.0 or newer.";
     }
 
-    if(remap_luma_sd_mode() == 0) {
-        return "Luma3DS reads its /luma folder from the console's own memory (CTRNAND), not from the SD card: it never sees NSA's remapping there.";
-    }
-
+    // Luma3DS reading /luma from CTRNAND is no problem: NSA writes the patches there then (luma_path).
     int live = remap_luma_live_modules();
     if(live == 0 && remap_luma_modules() == 1) {
         return "Luma3DS's option \"Enable loading external FIRMs and modules\" is on in /luma/config.ini but off in the Luma3DS that runs: restart the console, or turn it on in Luma3DS's menu (hold SELECT while it starts).";
@@ -969,7 +1052,7 @@ size_t remap_report(char* out, size_t size, bool wakeIr, const char** verdictOut
     used = remap_add(out, size, used, "Luma3DS running now: external FIRMs and modules %s, /luma read from %s\n",
                      liveModules == 1 ? "on" : liveModules == 0 ? "OFF" : "?", sdMode == 1 ? "the SD card" : sdMode == 0 ? "CTRNAND" : "?");
     int option = remap_luma_modules();
-    used = remap_add(out, size, used, "/luma/config.ini on the SD card, \"Enable loading external FIRMs and modules\": %s\n",
+    used = remap_add(out, size, used, "/luma/config.ini (where Luma3DS reads it), \"Enable loading external FIRMs and modules\": %s\n",
                      option == 1 ? "on" : option == 0 ? "OFF" : "not found in /luma/config.ini");
 
     static const char* modes[] = {"off", "NSA", "Rehid", "another patch"};
@@ -986,6 +1069,12 @@ size_t remap_report(char* out, size_t size, bool wakeIr, const char** verdictOut
     used = remap_add_file(out, size, used, "Rehid module", REHID_MODULE_PATH, boot);
     used = remap_add_file(out, size, used, "Kept aside (off)", REMAP_OFF_PATH, boot);
     used = remap_add_file(out, size, used, "Hooks-new mark", REMAP_HOOKS_NEW_PATH, boot);
+    used = remap_add_file(out, size, used, "Last save mark", REMAP_SAVED_PATH, boot);
+    used = remap_add_file(out, size, used, "Another HID patch set aside", REMAP_OTHER_PATH, boot);
+    if(sdMode == 0) {
+        used = remap_add_file(out, size, used, "Unused (Luma3DS reads CTRNAND) HID patch", REMAP_SD_IPS_PATH, boot);
+        used = remap_add_file(out, size, used, "Unused (Luma3DS reads CTRNAND) IR patch", REMAP_SD_IR_PATH, boot);
+    }
 
     remap_config config;
     bool hookCurrent = true;

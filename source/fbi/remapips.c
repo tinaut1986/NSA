@@ -365,24 +365,27 @@ size_t remap_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSi
 }
 
 size_t remap_ir_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                          uint8_t* out, size_t max) {
+                          uint32_t startEntry, uint8_t* out, size_t max) {
     uint8_t table[REMAP_CFG_SIZE];
     if(hookSize == 0 || hookSize > REMAP_IR_HOOK_ROOM || max < REMAP_IR_IPS_MAX || !remap_ir_table_build(c, table)
        || keysEntry < REMAP_IR_HOOK_ADDR || keysEntry >= REMAP_IR_HOOK_ADDR + hookSize || cstickEntry < REMAP_IR_HOOK_ADDR
-       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
+       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize || startEntry < REMAP_IR_HOOK_ADDR || startEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
         return 0;
     }
 
     uint8_t keysCall[4];
     uint8_t cstickCall[4];
+    uint8_t startCall[4];
     put32(keysCall, remap_bl(REMAP_IR_KEYS_SITE, keysEntry));
     put32(cstickCall, remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry));
+    put32(startCall, remap_bl(REMAP_IR_START_SITE, startEntry));
 
     uint8_t* o = out;
     memcpy(o, "PATCH", 5);
     o += 5;
     o = ips_record(o, REMAP_IR_KEYS_SITE, keysCall, sizeof(keysCall));
     o = ips_record(o, REMAP_IR_CSTICK_SITE, cstickCall, sizeof(cstickCall));
+    o = ips_record(o, REMAP_IR_START_SITE, startCall, sizeof(startCall));
     o = ips_record(o, REMAP_IR_HOOK_ADDR, hook, (uint16_t) hookSize);
     o = ips_record(o, REMAP_IR_CFG_ADDR, table, sizeof(table));
     memcpy(o, "EOF", 3);
@@ -473,7 +476,7 @@ bool remap_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size
 }
 
 bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                        remap_config* out, bool* hookCurrent) {
+                        uint32_t startEntry, remap_config* out, bool* hookCurrent) {
     if(hookCurrent != NULL) {
         *hookCurrent = false;
     }
@@ -486,6 +489,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
 
     bool keysCall = false;
     bool cstickCall = false;
+    bool startCall = false;
     bool current = false;
     bool currentCalls = true;
     const uint8_t* table = NULL;
@@ -501,6 +505,8 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
             uint32_t word = get32(r->body);
             cstickCall = (word & 0xFF000000u) == 0xEB000000u;
             currentCalls = currentCalls && word == remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry);
+        } else if(r->addr == REMAP_IR_START_SITE && r->length == 4) {
+            startCall = get32(r->body) == remap_bl(REMAP_IR_START_SITE, startEntry);
         } else if(r->addr == REMAP_IR_HOOK_ADDR) {
             current = hook != NULL && r->length == hookSize && memcmp(r->body, hook, hookSize) == 0;
         } else if(r->addr == REMAP_IR_CFG_ADDR && (r->length == REMAP_CFG_SIZE || r->length == REMAP_CFG_V1_SIZE)) {
@@ -522,7 +528,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
     }
 
     if(hookCurrent != NULL) {
-        *hookCurrent = current && currentCalls && tableSize == REMAP_CFG_SIZE;
+        *hookCurrent = current && currentCalls && startCall && tableSize == REMAP_CFG_SIZE;
     }
 
     return true;

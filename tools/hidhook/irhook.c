@@ -13,6 +13,12 @@
 // pressed to HID (HOOK_CMD_KEYS, on a hid:QTM session it keeps) and gets HID's back, then gives the game its own only.
 // ir:rst's two sessions are the games': the hooks never take one.
 //
+// The module samples ZL, ZR and the C-Stick only while a program has asked ir:rst to (Initialize): most Old 3DS games
+// never do, so they would never reach the remapping. On a New 3DS (where ir:rst reads them over I2C, not the infrared
+// port) a third hook, ir_start_entry, runs once before the module's main loop: it takes one of ir:rst's two places with
+// a session of its own (never a real one: no client holds it) and asks for sampling every 10 ms, as a program would. A
+// game that asks later takes the other place: sampling is on already, so it only gets in; its Shutdown leaves it on.
+//
 // The global table is in the module's unused read-only data (CFG_ADDR); a game's own is the second table of its file
 // (/nsa/remap/<title ID>.bin, at 432). See hookcommon.h. With no valid global table the module behaves as stock.
 
@@ -58,6 +64,13 @@ typedef struct {
 } state;
 
 extern u32 cstick_dirs(s16* position, u32 flags) HOOK_FAR;   // the module's own, 0x10F208
+extern s32 irrst_initialize(void* session, u32 period, s32 raw) HOOK_FAR;   // ir:rst's Initialize, 0x1041A8
+
+#define IRRST_PLACES 0x00114568   // ir:rst's two places: {session, 1 connected / 2 sampling}, as its sessions take them
+#define APPMEMTYPE   0x1FF80030   // the kernel's configuration page: 6 and up on a New 3DS
+#ifndef START_SESSION
+#define START_SESSION (STATE_ADDR + 0x5F0)   // the place's "session": an address no session object has
+#endif
 
 #ifdef HOOK_HOST
 // The host tests provide it: sends `keys`, gives HID's back; negative when HID could not be asked.
@@ -173,7 +186,30 @@ void ir_keys(u8* frame) {
     *keys = (*keys & ~consumed) | produced;
 }
 
+// Once, before the module's main loop: sampling from the start, on a New 3DS (the patch is there: NSA's remapping is on).
+// Both places are free then (no program has connected yet): the second one, so a game's session takes the first.
+void ir_start(void) {
+    if(*(volatile u8*) (APPMEMTYPE) >= 6) {
+        u32* places = (u32*) (IRRST_PLACES);
+        places[2] = START_SESSION;
+        places[3] = 1;
+        irrst_initialize((void*) (START_SESSION), 10, 0);
+    }
+}
+
 #ifndef HOOK_HOST
+// In place of `ldr r5, =0x11351C` at 0x10061C, before the module's main loop. 24 bytes pushed (8-byte aligned).
+__attribute__((naked, used, target("arm")))
+void ir_start_entry(void) {
+    __asm__ volatile(
+            "push {r0-r3, r12, lr}\n"
+            "bl ir_start\n"
+            "pop {r0-r3, r12, lr}\n"
+            "ldr r5, =0x0011351C\n"
+            "bx lr\n"
+            ".ltorg\n");
+}
+
 // In place of `ldr r0, =0x113340` at 0x1048EC. Nothing the loop keeps in r1-r3, r12 or lr is read again before being
 // written; they are kept anyway. 24 bytes pushed: the caller's frame is at sp + 24, and the stack stays 8-byte aligned.
 __attribute__((naked, section(".text.entry"), used, target("arm")))

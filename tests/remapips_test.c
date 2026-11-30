@@ -226,8 +226,8 @@ static void test_ir(void) {
     uint8_t hidPatch[REMAP_IPS_MAX];
     uint8_t irPatch[REMAP_IR_IPS_MAX];
     size_t hidSize = remap_ips_build(&c, remap_hook_code, REMAP_HOOK_SIZE, REMAP_HID_COMMAND_ENTRY, hidPatch, sizeof(hidPatch));
-    size_t irSize = remap_ir_ips_build(&c, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, irPatch, sizeof(irPatch));
-    CHECK(hidSize > 0 && irSize == 5 + 9 + 9 + 5 + REMAP_IR_HOOK_SIZE + 5 + REMAP_CFG_SIZE + 3);
+    size_t irSize = remap_ir_ips_build(&c, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, irPatch, sizeof(irPatch));
+    CHECK(hidSize > 0 && irSize == 5 + 9 + 9 + 9 + 5 + REMAP_IR_HOOK_SIZE + 5 + REMAP_CFG_SIZE + 3);
     // The two calls: bl from 0x1048EC to the keys entry, from 0x104A88 to the C-Stick's.
     uint32_t keysCall = irPatch[5 + 5] | irPatch[5 + 6] << 8 | irPatch[5 + 7] << 16 | (uint32_t) irPatch[5 + 8] << 24;
     CHECK(keysCall == (0xEB000000u | (((REMAP_IR_KEYS_ENTRY - (REMAP_IR_KEYS_SITE + 8)) >> 2) & 0xFFFFFF)));
@@ -237,19 +237,19 @@ static void test_ir(void) {
     bool current = false;
     CHECK(remap_ips_parse(hidPatch, hidSize, remap_hook_code, REMAP_HOOK_SIZE, REMAP_HID_COMMAND_ENTRY, &back, &current) && current);
     CHECK(back.keyCount == 4 && back.deadzone == 20);
-    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, &back, &current));
+    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, &back, &current));
     CHECK(current);
     CHECK(back.keyCount == 4 && back.cdeadzone == 30);   // the IR's rules are HID's again: read once
     CHECK(back.keys[0].press == (REMAP_KEY_ZL | REMAP_KEY_ZR) && back.keys[0].get == REMAP_KEY_CSTICK_LEFT);
 
     // Another version of the IR hook (entries elsewhere): still NSA's, to be written again.
-    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY + 4, REMAP_IR_CSTICK_ENTRY, &back, &current));
+    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY + 4, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, &back, &current));
     CHECK(!current);
 
     // Someone else's patch of the IR module (Rehid writes one): records NSA never writes.
     const uint8_t other[] = {'P', 'A', 'T', 'C', 'H', 0x00, 0x23, 0x40, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04, 'E', 'O', 'F'};
     remap_config_init(&back);
-    CHECK(!remap_ir_ips_parse(other, sizeof(other), remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, &back, NULL));
+    CHECK(!remap_ir_ips_parse(other, sizeof(other), remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, &back, NULL));
     CHECK(back.keyCount == 0);
 
     // A game's file: both tables; one of 300 bytes (before ZL and ZR) still reads.

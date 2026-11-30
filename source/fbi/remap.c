@@ -129,7 +129,7 @@ static bool remap_read_ir_patch(const char* path, remap_config* config, bool* ho
         return false;
     }
 
-    bool ok = remap_ir_ips_parse(data, size, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, config, hookCurrent);
+    bool ok = remap_ir_ips_parse(data, size, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, config, hookCurrent);
     free(data);
     return ok;
 }
@@ -353,7 +353,7 @@ Result remap_save(const remap_config* config, const char** why) {
     remove(REMAP_OFF_PATH);
     if(irWhy == NULL) {
         u8 irPatch[REMAP_IR_IPS_MAX];
-        size_t irSize = remap_ir_ips_build(config, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, irPatch, sizeof(irPatch));
+        size_t irSize = remap_ir_ips_build(config, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, irPatch, sizeof(irPatch));
         if(irSize == 0 || !remap_replace(REMAP_IR_PATH, irPatch, irSize)) {
             *why = "Failed to write the IR module's patch in /luma/sysmodules.";
             return R_APP_IO_ERROR;

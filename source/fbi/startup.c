@@ -17,6 +17,7 @@
 #include "linkserver.h"
 #include "settings.h"
 #include "update.h"
+#include "remap.h"
 #include "../core/core.h"
 
 // Start-up: offer once to import upstream FBI's data folder, then run the
@@ -160,10 +161,29 @@ static void startup_import_thread(void* arg) {
     data->done = true;
 }
 
-static void startup_check_updates() {
+static void startup_updates_now() {
     if(settings_get()->autoUpdate) {
         update_check_start(true);
     }
+}
+
+static void startup_remap_onresponse(ui_view* view, void* data, u32 response) {
+    startup_updates_now();
+}
+
+// NSA's button remapping is on but does not run (a new Luma3DS, an option turned off...): said once a console start,
+// with what remap_verdict found, before the update check.
+static void startup_check_updates() {
+    const char* problem = remap_startup_problem();
+    if(problem != NULL) {
+        char text[700];
+        snprintf(text, sizeof(text), "%s\n\n%s", i18n_translate_text(problem),
+                 _("Utilities -> Button remapping -> Check the remapping writes a report to send."));
+        prompt_display_notify(_("Button remapping"), text, COLOR_TEXT, NULL, NULL, startup_remap_onresponse);
+        return;
+    }
+
+    startup_updates_now();
 }
 
 // The guide's question (only when it has chapters this console was not offered), then the update check: after the

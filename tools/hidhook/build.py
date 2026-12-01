@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, "source", "fbi", "remaphook.h")
 HOOKS = [
     # name, source, link script, start, end, entry symbols written to the header
     ("hook", "hook.c", "link.ld", 0x1094C0, 0x10A000, [("REMAP_HID_COMMAND_ENTRY", "hid_command_entry")]),
-    ("irhook", "irhook.c", "link_ir.ld", 0x110900, 0x111000, [("REMAP_IR_KEYS_ENTRY", "ir_keys_entry"), ("REMAP_IR_CSTICK_ENTRY", "ir_cstick")]),
+    ("irhook", "irhook.c", "link_ir.ld", 0x110900, 0x111000, [("REMAP_IR_KEYS_ENTRY", "ir_keys_entry"), ("REMAP_IR_CSTICK_ENTRY", "ir_cstick"), ("REMAP_IR_START_ENTRY", "ir_start_entry")]),
 ]
 
 

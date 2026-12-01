@@ -138,17 +138,19 @@ static u32 apply_after(const config* c, state* st, u32 keys, s16* circlepad, tou
         }
     }
 
-    // The rules see the IR module's keys too (only when one of them uses them); HID gives its own keys only.
+    // The rules, and the buttons that touch the screen or hold the Circle Pad, see the IR module's keys too (ZL, ZR, the
+    // C-Stick): the IR hook sends them only when one of those uses them, else they are stale and count as none. HID gives
+    // its own keys only (the IR hook hides its keys they take).
     st->hidKeys = keys;
-    u32 irKeys = rules_cross(c, KEYS_IR) ? ir_keys_now(st) : 0;
+    u32 all = keys | ir_keys_now(st);
     u32 consumed = 0;
-    u32 produced = apply_rules(c, &st->turbo, keys | irKeys, &consumed) & KEYS_HID;
+    u32 produced = apply_rules(c, &st->turbo, all, &consumed) & KEYS_HID;
 
     // Key -> touch: the first binding held (and not used by a rule) presses the screen there.
     u32 n = c->nk2t < MAX_K2T ? c->nk2t : MAX_K2T;
     for(u32 i = 0; i < n; i++) {
         u32 key = c->k2t[i].key;
-        if(key != 0 && (keys & key) == key && (consumed & key) == 0) {
+        if(key != 0 && (all & key) == key && (consumed & key) == 0) {
             consumed |= key;
             touch->touch = 1;
             touch->x = c->k2t[i].x;
@@ -161,7 +163,7 @@ static u32 apply_after(const config* c, state* st, u32 keys, s16* circlepad, tou
     n = c->nk2s < MAX_K2S ? c->nk2s : MAX_K2S;
     for(u32 i = 0; i < n; i++) {
         u32 key = c->k2s[i].key;
-        if(key != 0 && (keys & key) == key && (consumed & key) == 0) {
+        if(key != 0 && (all & key) == key && (consumed & key) == 0) {
             consumed |= key;
             circlepad[0] = c->k2s[i].x;
             circlepad[1] = c->k2s[i].y;
@@ -225,9 +227,16 @@ u32 hid_command(u32* cmd) {
     st->irKeys = cmd[1] & KEYS_IR;
     st->irTickLow = low | 1;   // never 0 ("never sent")
     st->irTickHigh = high;
-    cmd[0] = (HOOK_CMD_KEYS << 16) | 0x80;   // IPC_MakeHeader(HOOK_CMD_KEYS, 2, 0)
+
+    // The IR's keys that a button that touches the screen or holds the Circle Pad takes now: the IR hook hides them.
+    // (The IR hook asks only while its own global table is valid: NSA writes both patches together.)
+    const config* c = st->title.haveGame ? &st->title.game : (const config*) (CFG_ADDR);
+    u32 held = st->irKeys | st->hidKeys;
+    u32 taken = bindings_held((const u32*) c->k2t, c->nk2t, held, KEYS_IR) | bindings_held((const u32*) c->k2s, c->nk2s, held, KEYS_IR);
+    cmd[0] = (HOOK_CMD_KEYS << 16) | 0xC0;   // IPC_MakeHeader(HOOK_CMD_KEYS, 3, 0)
     cmd[1] = 0;
     cmd[2] = st->hidKeys;
+    cmd[3] = taken & KEYS_IR;
     return 1;
 }
 

@@ -2094,6 +2094,7 @@ const i18n_entry i18n_ja[] = {
         {"Rehid is installed. NSA now has a button remapping of its own, that keeps the console's HID module (Rehid replaces it), and the two cannot go together.\n\nMove Rehid's global remapping to NSA and uninstall Rehid?", "Rehidがインストールされています。NSAには独自のボタンの割り当てがあり、本体のHIDモジュールをそのまま使います（Rehidはそれを置き換えます）。この2つは併用できません。\n\nRehidの共通の割り当てをNSAに移して、Rehidをアンインストールしますか？"},
         {"1. Hold POWER for a few seconds: the console turns off, whatever is on the screen.\n2. Turn it on holding SELECT: Luma3DS's menu opens before the remapping is loaded. Untick \"Enable loading external FIRMs and modules\" and start: the console has its own buttons again.\n3. Or take the SD card to a computer and delete /luma/sysmodules/0004013000001D02.ips.\n\nThen open NSA and fix or turn off the remapping.", "1. POWERボタンを数秒押し続けます：画面に何が出ていても本体の電源が切れます。\n2. SELECTを押しながら電源を入れます：割り当てが読み込まれる前にLuma3DSのメニューが開きます。\"Enable loading external FIRMs and modules\"のチェックを外して起動すると、本体本来のボタンに戻ります。\n3. または、SDカードをパソコンに入れて /luma/sysmodules/0004013000001D02.ips を削除します。\n\nその後NSAを開き、割り当てを直すかオフにしてください。"},
         {"Turn NSA's remapping on", "NSAの割り当てをオンにする"},
+        {"A button that moves the Circle Pad is not valid.", "スライドパッドを動かすボタンが正しくありません。"},
         {"Updating Luma3DS", "Luma3DSを更新しています"},
         {"Failed to update Luma3DS.", "Luma3DSを更新できませんでした。"},
         {"This console has Luma3DS %lu.%lu.%lu, the latest (%s).", "この本体のLuma3DSは%lu.%lu.%luで、最新版(%s)です。"},

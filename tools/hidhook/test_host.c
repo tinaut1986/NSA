@@ -205,7 +205,7 @@ int main(void) {
         changes += f.cur != last;
         last = f.cur;
     }
-    CHECK(changes >= 5 && changes <= 12);   // 60 samples, two looks at the tick each: 480 ms, about 9 changes
+    CHECK(changes >= 9 && changes <= 18);   // 60 samples, three looks at the tick each (the IR keys' age too): 720 ms, about 14 changes
     f = sample(0, 0, 0, 0, 0, 0);
     CHECK(f.cur == 0);
     f = sample(KA, 0, 0, 0, 0, 0);

@@ -61,6 +61,18 @@ bool remap_config_uses_ir(const remap_config* config) {
         }
     }
 
+    for(uint32_t i = 0; i < config->touchCount; i++) {
+        if((config->touch[i].press & REMAP_KEYS_IR) != 0) {
+            return true;
+        }
+    }
+
+    for(uint32_t i = 0; i < config->stickCount; i++) {
+        if((config->sticks[i].press & REMAP_KEYS_IR) != 0) {
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -102,15 +114,15 @@ bool remap_config_valid(const remap_config* c, const char** why) {
 
     for(uint32_t i = 0; reason == NULL && i < c->stickCount; i++) {
         const remap_stickpos* s = &c->sticks[i];
-        if(s->press == 0 || (s->press & ~REMAP_KEYS_HID) != 0 || s->x < -REMAP_STICK_RANGE || s->x > REMAP_STICK_RANGE
+        if(s->press == 0 || (s->press & ~REMAP_KEYS_ALL) != 0 || s->x < -REMAP_STICK_RANGE || s->x > REMAP_STICK_RANGE
            || s->y < -REMAP_STICK_RANGE || s->y > REMAP_STICK_RANGE) {
-            reason = "A button that moves the Circle Pad is not valid (ZL, ZR and the C-Stick cannot move it yet).";
+            reason = "A button that moves the Circle Pad is not valid.";
         }
     }
 
     for(uint32_t i = 0; reason == NULL && i < c->touchCount; i++) {
-        if(c->touch[i].press == 0 || (c->touch[i].press & ~REMAP_KEYS_HID) != 0 || c->touch[i].x >= 320 || c->touch[i].y >= 240) {
-            reason = "A button that touches the screen is not valid (ZL, ZR and the C-Stick cannot touch it yet).";
+        if(c->touch[i].press == 0 || (c->touch[i].press & ~REMAP_KEYS_ALL) != 0 || c->touch[i].x >= 320 || c->touch[i].y >= 240) {
+            reason = "A button that touches the screen is not valid.";
         }
     }
 
@@ -142,7 +154,7 @@ static bool table_build(const remap_config* c, uint32_t module, uint8_t* table) 
     put16(table + 4, CFG_VERSION);
     put16(table + 6, hid ? c->deadzone : c->cdeadzone);
     table[9] = hid ? (uint8_t) c->boxCount : 0;
-    table[10] = hid ? (uint8_t) c->touchCount : 0;
+    table[10] = (uint8_t) c->touchCount;
     table[11] = hid ? c->stick : 0;
 
     uint8_t* p = table + 12;
@@ -160,12 +172,11 @@ static bool table_build(const remap_config* c, uint32_t module, uint8_t* table) 
     }
 
     table[8] = (uint8_t) rules;
-    if(!hid) {
-        return true;
-    }
 
+    // Boxes only in HID's; the buttons that touch the screen or hold the Circle Pad in both (the IR module hides its keys
+    // they take: ZL, ZR, the C-Stick).
     p = table + 12 + REMAP_KEYS_MAX * 8;
-    for(uint32_t i = 0; i < c->boxCount; i++, p += 12) {
+    for(uint32_t i = 0; hid && i < c->boxCount; i++, p += 12) {
         put16(p, c->boxes[i].x);
         put16(p + 2, c->boxes[i].y);
         put16(p + 4, c->boxes[i].w);
@@ -354,24 +365,27 @@ size_t remap_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSi
 }
 
 size_t remap_ir_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                          uint8_t* out, size_t max) {
+                          uint32_t startEntry, uint8_t* out, size_t max) {
     uint8_t table[REMAP_CFG_SIZE];
     if(hookSize == 0 || hookSize > REMAP_IR_HOOK_ROOM || max < REMAP_IR_IPS_MAX || !remap_ir_table_build(c, table)
        || keysEntry < REMAP_IR_HOOK_ADDR || keysEntry >= REMAP_IR_HOOK_ADDR + hookSize || cstickEntry < REMAP_IR_HOOK_ADDR
-       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
+       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize || startEntry < REMAP_IR_HOOK_ADDR || startEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
         return 0;
     }
 
     uint8_t keysCall[4];
     uint8_t cstickCall[4];
+    uint8_t startCall[4];
     put32(keysCall, remap_bl(REMAP_IR_KEYS_SITE, keysEntry));
     put32(cstickCall, remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry));
+    put32(startCall, remap_bl(REMAP_IR_START_SITE, startEntry));
 
     uint8_t* o = out;
     memcpy(o, "PATCH", 5);
     o += 5;
     o = ips_record(o, REMAP_IR_KEYS_SITE, keysCall, sizeof(keysCall));
     o = ips_record(o, REMAP_IR_CSTICK_SITE, cstickCall, sizeof(cstickCall));
+    o = ips_record(o, REMAP_IR_START_SITE, startCall, sizeof(startCall));
     o = ips_record(o, REMAP_IR_HOOK_ADDR, hook, (uint16_t) hookSize);
     o = ips_record(o, REMAP_IR_CFG_ADDR, table, sizeof(table));
     memcpy(o, "EOF", 3);
@@ -462,7 +476,7 @@ bool remap_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size
 }
 
 bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                        remap_config* out, bool* hookCurrent) {
+                        uint32_t startEntry, remap_config* out, bool* hookCurrent) {
     if(hookCurrent != NULL) {
         *hookCurrent = false;
     }
@@ -475,6 +489,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
 
     bool keysCall = false;
     bool cstickCall = false;
+    bool startCall = false;
     bool current = false;
     bool currentCalls = true;
     const uint8_t* table = NULL;
@@ -490,6 +505,8 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
             uint32_t word = get32(r->body);
             cstickCall = (word & 0xFF000000u) == 0xEB000000u;
             currentCalls = currentCalls && word == remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry);
+        } else if(r->addr == REMAP_IR_START_SITE && r->length == 4) {
+            startCall = get32(r->body) == remap_bl(REMAP_IR_START_SITE, startEntry);
         } else if(r->addr == REMAP_IR_HOOK_ADDR) {
             current = hook != NULL && r->length == hookSize && memcmp(r->body, hook, hookSize) == 0;
         } else if(r->addr == REMAP_IR_CFG_ADDR && (r->length == REMAP_CFG_SIZE || r->length == REMAP_CFG_V1_SIZE)) {
@@ -511,7 +528,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
     }
 
     if(hookCurrent != NULL) {
-        *hookCurrent = current && currentCalls && tableSize == REMAP_CFG_SIZE;
+        *hookCurrent = current && currentCalls && startCall && tableSize == REMAP_CFG_SIZE;
     }
 
     return true;

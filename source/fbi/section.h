@@ -7,6 +7,8 @@ void dumpnand_open();
 void utilities_refresh();
 const char* utilities_dsp_value();
 void utilities_dsp_toggle();
+// The same choices without the sheet (the web page's): 0 dump the console's, 1 OpenDSP, 2 delete.
+void utilities_dsp_do(u32 which);
 const char* utilities_luma_value();
 void utilities_luma_toggle();
 // An option of Luma3DS's /luma/config.ini that is 0 or 1 ("enable_game_patching"): the offset of its value and the
@@ -14,10 +16,14 @@ void utilities_luma_toggle();
 long utilities_luma_option_find(const char* key, char* value);
 bool utilities_luma_option_set(long offset, char value);
 void utilities_restart_open();
-// Utilities -> Button remapping (rehidview.c): Rehid's module and its remappings.
-void rehidview_open();
-// The remapping of one game, from its sheet in Titles.
-void rehidview_open_title(u64 titleId);
+// Utilities -> Button remapping (remapview.c): NSA's own remapping, and moving away from Rehid.
+void remapview_open();
+// A game's own remapping, from its sheet in Titles.
+void remapview_open_title(u64 titleId);
+// The remapping was changed from elsewhere (the web page): the list reads it again when shown.
+void remapview_changed_elsewhere();
+// The console asks whether to restart now (the remapping changes with it).
+void remapview_ask_restart();
 void utilities_power_off_open();
 void wificonnections_open();
 // System -> Console settings -> Screen brightness (brightnessview.c).
@@ -54,6 +60,9 @@ void store_exit();
 void systemsavedata_open();
 void tickets_open();
 void titles_open();
+// Titles as a picker of one game (or demo): the same rows or grid, search, storage and region filters and sort; A calls
+// `chosen` with the game's ID, storage and name once the screen has closed, B leaves without it.
+void titles_choose(const char* title, void* data, void (*chosen)(void* data, u64 titleId, FS_MediaType mediaType, const char* name));
 void startup_run();
 void settingsmenu_open();
 // The web page's address and PIN as a QR code in a square of `side` pixels (Settings, and Remote install's web button).

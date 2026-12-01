@@ -49,6 +49,9 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.2` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.2.md`): Utilities -> Luma3DS updates Luma3DS to its latest release (boot.firm checked whole, `.bak` kept), the report reads the running Luma3DS's options and where it reads /luma, /luma on CTRNAND when Luma3DS starts from there. |
+| tag `v1.1.1` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.1.md`): the remapping's diagnostics (Check the remapping, `/nsa/remap-report.txt`, the hooks' own report), warnings when a game's remapping cannot be used, Luma3DS 13.0 required. |
+| tag `v1.1.0` | **Beta**, published 2026-11-29 (notes: `docs/release-notes/v1.1.0.md`): NSA's own button remapping in place of Rehid (global and per game, ZL/ZR/C-Stick, turbo, Circle Pad), the web page caught up with the app. Not yet tried by the owner: see "Pending tests". |
 | tag `v0.9.9` | **Stable**, published 2026-11-11 (notes: `docs/release-notes/v0.9.9.md`): lists open at the top and jump arrows (#45), themes of one's own with editors on the console and the web page, HOME's paged grids and sheets pulled down, the Pixel font's digits (#14). |
 | tag `v0.6.2` | **Stable**, published 2026-11-02 (notes: `docs/release-notes/v0.6.2.md`): a steady speed on screen for console to console transfers. |
 | tag `v0.6.1` | **Stable**, published 2026-11-02 (notes: `docs/release-notes/v0.6.1.md`): v0.6.0 plus Remote Install's Save (issue #22). |
@@ -162,6 +165,21 @@ What `release` holds, in the order it was built:
     Decisions, "The guide's chapters", before adding one for a new feature.
 
 ## Pending tests on the console (2026-10-31)
+
+- [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
+  on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
+  The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the
+  remapping off moved the patches with rename(), which fails from CTRNAND to the SD card: the global remapping was lost;
+  now copied, then deleted (`remap_move`). "Restart pending" also looks at `/nsa/remap/saved`, written at every save on
+  the SD card (CTRNAND's dates are not read). Another patch of the HID module (REMAP_MODE_OTHER, what Daggdroppen had to
+  delete by hand): Remapping -> "Use NSA's remapping instead" moves it to `/nsa/remap/other-hid.ips` (-2, -3... when one
+  is there) and turns NSA's on. With Luma3DS on CTRNAND, NSA's own old patches on the SD card go when Button remapping
+  opens (only NSA's, by their content); the report lists them, the "saved" mark and what was set aside. NSA's start:
+  once a console start (`/nsa/remap/checked`), with NSA's remapping on, the verdict is read (0.15 s) and anything but
+  "runs" or "restart it" is said, with the way to the report, before the update check. Built only (Claude): not tried on
+  a console. To try: a console started from CTRNAND (off and on again keeps the global remapping; the report's verdict
+  "runs"); a foreign `0004013000001D02.ips` set aside; Luma's external modules turned off in its menu -> the warning at
+  NSA's first start, not at the second.
 
 - [ ] Animated background (2026-11-27, `feat/animated-backdrop`; issue #60, asked on Reddit). Settings -> Animated
   background (`backdrop`, after Night mode): Off (the default), Bubbles, Snow, Starry sky, Fireflies, drawn by NSA
@@ -336,26 +354,83 @@ What `release` holds, in the order it was built:
   aside), a drag with no room, hiding by dragging to the tray, a tap bringing one back, the save and a 0.16 layout
   converted, Spanish, the bubble in Cards and Pixel, `menu_layout` saved and read back after a restart. Not tried: a
   console, HOME's theme, the guide chapter, the shake (not seen in a still).
-- [ ] Button remapping with Rehid (2026-11-22, `feat/rehid`; the owner asked for a GUI for hax0kartik/rehid inside NSA).
-  Utilities -> Button remapping (`rehid.c`: module, files, limits; `rehidview.c`: screens), and "Button remapping" in a
-  game's sheet in Titles once Rehid is on the SD card. Rehid is a HID module Luma3DS loads (`/luma/sysmodules/
-  0004013000001D02.cxi`, needs "Enable loading external FIRMs and modules"); its repo has **no licence**, so NSA never
-  carries it: it downloads the latest release's module from GitHub, checks the SHA-256 GitHub gives, keeps the one it
-  replaces in `sdmc:/nsa/rehid/previous.cxi` ("Go back to the previous version"). Off/on renames the module and its IR
-  patch to rehidhelper's names (`rehid.cxi`, `rehid_ir.ips`). Remappings: `/rehid/rehid.json` (global, HOME Menu too) and
-  `/rehid/<TID>/rehid.json` (a game's file replaces the global one whole). The editor writes every change at once, read back
-  first, keeping Rehid's limits it does not check itself: **10 entries per list** (an 11th overflows Rehid's arrays),
-  key/touch/cpad entries with exactly two fields, whole-number coordinates; a game's file that is not JSON stops that game
-  with an error screen, so NSA offers to delete one. NSA's own title keeps a `{}` file, so NSA always has the console's
-  buttons. Buttons are taken by pressing them (a screen takes every key down until all are let go; Cancel is a tap). If the
-  buttons stop working: hold POWER, start holding SELECT, untick the Luma option (in the screen's help), or
-  `SITE REHID OFF` over FTP. Claude, Azahar: the list, global and game editors (keys, turbo, touch point, touch zone with
-  `/api/input/drag?x2=`, Circle Pad, Circle Pad as D-Pad, HOME combo), a file of 13 entries (10 kept, "4 entries... go"),
-  a damaged file (deleted from the question), off/on renames, Luma's option written in config.ini, the game picker.
-  Azahar answers any HID command with success, so there the state always reads "Running". 2026-11-25, the owner on the
-  New 3DS XL: Rehid v5.0 installed from NSA (download and checksum) and remappings work in games. The guide has a chapter
-  for it (0.17, "Button remapping") and two new Utilities steps, not tried on a console yet. Not tried: `SITE REHID`, the
-  web page (no editor there yet: phase 2), an Old 3DS (no ZL/ZR/C-Stick: the editor still offers them).
+- [ ] Luma3DS updater and /luma where the running Luma3DS reads it (2026-11-29, `feat/luma-update`). Utilities ->
+  Luma3DS: the version (svcGetSystemInfo 0x10000, 0), A asks GitHub for LumaTeam/Luma3DS's latest release (never a
+  prerelease), the .zip's boot.firm is checked whole (FIRM magic, every section inside the file and its SHA-256), written
+  as .tmp and read back, the old one kept as .bak, then they change places: on the SD card, or CTRNAND's root when Luma3DS
+  started from CTRNAND (0x10000, 0x203). The remapping's patches, Rehid's paths and config.ini's options go to CTRNAND's rw
+  partition then (`luma_path`). The report shows the running Luma3DS's options (0x10000, 3; bit 1) next to config.ini.
+  Luma3DS 13.5 changed its config format (3.13 -> 3.16): at its first start it drops the old options and opens its menu
+  (external modules and game patching off). New 3DS XL (owner): updated 13.4.0 -> 13.5 with it, options ticked again, the
+  remapping works (report: running, Mario 3D Land's table loaded). Checked on the PC: 13.5's boot.firm passes, a cut or one
+  bit flipped fails; the updater itself on the New 3DS XL (boot.firm.bak left, no temp files). Not tried: a console started from CTRNAND; NSA turning the options back on after an update (not built).
+- [ ] Button remapping diagnostics (2026-11-29, `feat/remap-diagnostics`; a user on Reddit, Daggdroppen, found nothing
+  worked on v1.1.0). Both hooks leave a report in the shared memory NSA maps (HID's at 0x300, ir:rst's at 0x110: mark,
+  version, samples, global table valid, the application pm:dbg names, how often it was asked and did not answer, the last
+  four games' tables looked for with the FS result). Button remapping -> Remapping -> Check the remapping: one line on
+  whether it works, and `/nsa/remap-report.txt` (console, system and Luma3DS versions, Luma's option, files and dates,
+  the games' files, the hooks' report) for people to send; `GET /api/remap/report` gives the same. Saving refuses a
+  Luma3DS older than 13.0 (it never loads an .ips of a system module: checked in its source). Opening a game's remapping
+  says when NSA's remapping is off, Rehid's or another patch is there, or Luma's option is off, and offers to fix it.
+  Host and Unicorn tests pass (the report's words checked). New 3DS XL (Claude): the report and the verdicts before a
+  restart (older NSA's patch, then changed since start), and after it the hooks' report: both running, Luma3DS always
+  answering, Super Mario 3D Land's own table loaded by both, NSA's "no file". Not tried: a console where it fails.)
+- [ ] NSA's own button remapping, in place of Rehid (2026-11-27/28, `feat/nsa-remapper`; users found Rehid unreliable:
+  its turbo toggles every 4 ms sample, its HOME combo fires in bursts, an unknown key name makes a rule that always
+  fires, XOR rules cancel, no JSON checks, a 32 KB heap it crashes on). Rehid replaces the whole HID module; NSA instead
+  patches the console's own one: `/luma/sysmodules/0004013000001D02.ips` (only "Enable loading external FIRMs and
+  modules"), written by NSA, holding a redirected call (0x103908, HID's pad read), NSA's hook (`tools/hidhook/hook.c`,
+  built by `tools/hidhook/build.py` into `source/fbi/remaphook.h`) and the global table in HID's unused read-only data
+  (0x10B300). No Nintendo code is in it; NSA writes it only after checking the console's HID by SHA-256 (the same on the
+  New 3DS XL and the 2DS). The hook: dead zone (radial, rescaled), Circle Pad <-> D-Pad, touch zones -> buttons, button
+  rules (combos first, a rule's buttons hidden: no XOR), buttons -> a touch. Games' own remappings: the hook asks Luma's
+  pm:dbg which application runs every 2 s and reads `/nsa/remap/<title ID>.bin` (the same 300-byte table) when it
+  changes; Luma lets HID read the SD card (it patches Process9's access check). A game's file needs no restart; the
+  global one (and a new hook) applies from the next start. `remapips.c` (pure, `tests/remapips_test.c`), `remap.c`
+  (mode, HID check, save, off/on, games, Rehid import and uninstall), `remapview.c` (list: mode, global, games, add a
+  game; editor per remapping; Titles has Button remapping in a game's sheet). NSA's own screens read the buttons as
+  pressed while a remapping is on the SD card (`input_use_physical`: HID's shared memory keeps them in its header), and
+  drop touches a button makes up. Rehid: the mode row says so, nothing to edit; NSA offers to move its global and games'
+  remappings (what has nothing like it, turbo, HOME combo, ZL/ZR/C-Stick..., is listed first) and uninstall it (its IR
+  patch only when its SHA-256 is one Rehid writes). `SITE REMAP [OFF]` replaces `SITE REHID`; DEBUG `SITE HIDMEM`.
+  Research and hook tests (Unicorn, real HID code with faked services): `../hidpatch-work/README.md` on the owner's PC.
+  The owner on the 2DS: buttons, combos, dead zone + swap, touch <-> buttons (2026-11-27), NSA reads physical buttons
+  (also hwtest), SELECT not touching inside NSA, the HID experiment (pm:dbg and the SD from inside HID), games' own
+  remappings applied and changed without restart (2026-11-28). The owner on the New 3DS XL (2026-11-28): moving from
+  Rehid (test files), ZL/ZR/C-Stick captured, rules that mix them with other buttons.
+  ZL, ZR and the C-Stick (2026-11-28): the IR module's own patch (`/luma/sysmodules/0004013000003302.ips`, `irhook.c`,
+  built as Thumb), its sampling thread's keys and C-Stick (dead zone too); a rule may mix both modules' buttons: the IR
+  hook sends its keys to HID's hook with a new HID command (0x7E, at the dispatcher's unknown-command branch) and gets
+  HID's back. Turbo per rule (5-30 a second, timed by the system tick) and buttons that hold the Circle Pad somewhere
+  (HID's own direction bits, 0x104958): tables version 2 (432 bytes; games' files 864; version 1 still read and written
+  again on save). Add a game opens Titles' own screen as a picker (`titles_choose`: rows or grid, search, storage, region
+  and sort; games and demos). Tried on the New 3DS XL (2026-11-28): the guide chapter, a damaged game file (Damaged,
+  opens empty), choosing a game with A. Not tried: turbo and buttons that hold the Circle Pad in a game, Luma's option
+  turned on from NSA. Known: a game that never opens ir:rst gets no ZL/ZR (the IR module does not
+  sample; ir:rst has two sessions, the games'); HOME Menu uses a suspended game's remapping (pm:dbg reports the app);
+  touch zones hide touches from NSA's own screens too. Not done (the owner did not want it): Rehid's HOME combo.
+- [ ] The web page catches up with the app (2026-11-28, `feat/web-catchup`, cut from `feat/nsa-remapper`; tried with
+  `../hidpatch-work/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
+  editor with a picture of the screen and the Circle Pad, `remapweb.c`), deleting tickets, extra data, pending titles
+  and mods (new screens; the console asks, `webmanage.c`), the rest of the settings and the clock's, a title's tools
+  (CIA export and send, icon, ExeFS, seed, secure value, mods), a save's backup now and sends, Files' actions (run,
+  HOME icon, install and delete, tickets, archives, send, a folder's installs and deletes, its size), Utilities on
+  System, the Store (`store_web`: the console's copy of each catalogue, icons, getting an app asks there), brightness,
+  time zone and clock, Wi-Fi connections and copies (`websystem.c`), game card titles and DSiWare, region filter,
+  several titles at once, and the page in the console's eleven languages (`romfs/web/lang/`). The general piece:
+  `web_main_call` runs a request on the main thread. Tried on the console with answers "No" (and undone): every
+  question shows on the page, settings, brightness, zone, clock sync, a Wi-Fi copy made and deleted, a game's
+  remapping saved and deleted, the Store's question. Later (2026-11-28): the phone's bar is up to four favourite
+  screens and More (all of them in a sheet, stars), the page's own dropdowns for every select and the settings' choices,
+  a Wi-Fi connection deleted from the page, Settings read again every 5 s, songs sent to /nsa/music/ and chosen there,
+  Add a game on Titles' screen. Tried on the console with answers "Yes" (`../hidpatch-work/webtests/console_yes.py`,
+  test data only, all deleted): a copy of a connection written into an empty one and that one deleted, the icon, the
+  ExeFS and a CIA of a game, a save backed up now, a zip extracted here, a song chosen, a damaged remapping file, the
+  global remapping saved again (same patch), NSA's CIA installed from the SD card. The console's own page in a headless
+  Chrome (`page_check.mjs`): every screen at phone and desktop sizes with no script error or sideways overflow, More,
+  a dropdown, the seven animated backgrounds. Not tried: sending to another console, installing from the Store or
+  URLs, the deletes of real data (tickets, extra data, titles, mods), the page with a finger on a phone, the other
+  languages read by people.
 - [ ] Game card in Titles (2026-11-22, `feat/game-card-title`). Tried on the New 3DS XL with a CTR card: it is listed with a grey
   background, the "Game card" tag and a gamepad badge, rounded icon corners, save backup works. Not tried: taking the card out
   and putting it in with the list open (it must go and come back by itself), restoring a backup onto the card's save (writes
@@ -2071,7 +2146,7 @@ current, this list is the summary. What only the owner can test (local wireless)
       at the bottom on a phone), a status bar (console, SD space, battery from `info`, clock), screens by the URL's hash (`#titles`,
       `#files/dir/`, so the browser's back works). Lists are plain rows (or an icon grid) built once and filtered, sorted and filled in
       place; names and icons load one request at a time, the rows on screen first, icons kept as blobs. A click opens the item's
-      **sheet** (its card with cells, then the actions, as on the console; a bottom sheet on a phone). Install is four tiles (URLs, a CIA
+      **sheet** (its card with cells, then the actions, as on the console; a bottom sheet on a phone). Install is five tiles (URLs, the download queue, a CIA
       from the PC: uploaded to `/nsa/web-install/`, installed, deleted; history; log). Files: selection (Ctrl/Shift click, the icon),
       right-click menus, a clipboard (copy / cut, paste bar), **drag rows onto a folder or a breadcrumb to move** (Ctrl copies), drop
       files or whole folders from the computer (on a folder row: into it), upload panel with speed, picture viewer, audio player, text
@@ -2445,6 +2520,13 @@ current, this list is the summary. What only the owner can test (local wireless)
 - The Simplified Chinese atlas (`romfs/hanfont.png`, `tools/make_hanfont.py`) is full: 644 glyphs, 36 rows of 18, 1008
   pixels of the GPU's 1024 (2026-11-10, after the hardware tests' strings). The next new characters in `i18n_zh.c` need a
   second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date.
+- **A relaunch with the lid closed sleeps at once** (2026-11-29, New 3DS XL, "Servers with the lid closed" on): after a
+  `SITE INSTALL` NSA exits cleanly (`fix/lid-closed-exit`) and starts again, but its first `aptMainLoop` already gets
+  ONSLEEP and the Wi-Fi stays off until the lid opens. Holding sleep off after `settings_load`, and then from `main()`'s
+  first line, changed nothing ("main start" to ONSLEEP 0.45 s): the sleep is agreed before `main()`, in libctru's
+  start-up or between the two apps. Left as it is (the owner: no drama); a `__appInit` of NSA's own that holds sleep
+  right after `aptInit` is the one idea left. Before the fix the exit itself hung (in `sound_exit`, the Wi-Fi gone)
+  until a forced power-off.
 - `SITE SCREENSHOT` on the console takes 17-21 s (2026-11-06, both consoles, 0.8.1; 0.17 s in Azahar) and the screen freezes
   meanwhile; it answers "not taken in time" after 15 s and the files appear later. Not the music (off: the same) nor core 1 (idle:
   the same); an FTP upload of 512 KB to the same card takes under a second. Still to measure where it goes (open, copy, write,

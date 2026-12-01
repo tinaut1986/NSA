@@ -119,6 +119,38 @@ static void storelist_load(storelist_data* data) {
     json_decref(root);
 }
 
+u32 storelist_sources(store_source* out, u32 max) {
+    storelist_data* data = (storelist_data*) calloc(1, sizeof(storelist_data));
+    if(data == NULL) {
+        return 0;
+    }
+
+    storelist_load(data);
+    u32 count = data->count < max ? data->count : max;
+    memcpy(out, data->stores, count * sizeof(store_source));
+    free(data);
+    return count;
+}
+
+bool storelist_find(const char* key, store_source* out) {
+    store_source* all = (store_source*) calloc(STORELIST_MAX + 1, sizeof(store_source));
+    if(all == NULL) {
+        return false;
+    }
+
+    u32 count = storelist_sources(all, STORELIST_MAX + 1);
+    bool found = false;
+    for(u32 i = 0; i < count && !found; i++) {
+        if(strcmp(all[i].key, key) == 0) {
+            *out = all[i];
+            found = true;
+        }
+    }
+
+    free(all);
+    return found;
+}
+
 static void storelist_save(storelist_data* data) {
     json_t* root = json_array();
     for(u32 i = 1; i < data->count; i++) {

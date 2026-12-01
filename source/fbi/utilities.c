@@ -8,6 +8,7 @@
 #include <jansson.h>
 #include <mbedtls/sha256.h>
 
+#include "luma.h"
 #include "resources.h"
 #include "section.h"
 #include "../core/core.h"
@@ -632,7 +633,7 @@ void utilities_dsp_toggle() {
 // /luma/titles, IPS patches, locale emulation) is "enable_game_patching = 0|1" in [boot]. Turning it on or off changes
 // that one character in place: the rest of the file stays as Luma wrote it. It takes effect at the next boot.
 
-#define LUMA_CONFIG_PATH "sdmc:/luma/config.ini"
+#define LUMA_CONFIG_PATH luma_path("/luma/config.ini")   // where the Luma3DS that runs reads it
 #define LUMA_GAME_PATCHING "enable_game_patching"
 
 // The offset of the value of `key` in config.ini (one '0' or '1'), or -1.
@@ -701,6 +702,18 @@ const char* utilities_luma_value() {
     }
 
     return utilities_luma_state > 0 ? _("On") : utilities_luma_state == 0 ? _("Off") : _("Not found");
+}
+
+// The DSP firmware's choices without the sheet (the web page shows its own): 0 dump, 1 OpenDSP, 2 delete.
+void utilities_dsp_do(u32 which) {
+    utilities_dsp_value();
+    if(which == 0) {
+        utilities_dsp_choose_dump(NULL);
+    } else if(which == 1) {
+        utilities_opendsp_start(NULL);
+    } else if(which == 2 && utilities_dsp_state != 0) {
+        utilities_dsp_choose_delete(NULL);
+    }
 }
 
 // Turns it the other way at once, then offers to restart (Luma reads it at boot).

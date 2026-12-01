@@ -6,8 +6,8 @@
 #include <3ds.h>
 
 #include "resources.h"
+#include "remap.h"
 #include "chain.h"
-#include "rehid.h"
 #include "section.h"
 #include "action/action.h"
 #include "task/uitask.h"
@@ -68,6 +68,11 @@ typedef struct {
     // Marking several titles to send to another 3DS at once (issue #53): A marks, START sends.
     bool picking;
     char pickInfo[160];
+
+    // Choosing one game for another screen (titles_choose): games and demos only, A chooses.
+    void (*chosen)(void* data, u64 titleId, FS_MediaType mediaType, const char* name);
+    void* chosenData;
+    const char* chooseTitle;
 } titles_data;
 
 #define ROW_HEIGHT 40
@@ -164,6 +169,11 @@ static bool titles_region_shown(titles_data* data, title_info* info) {
 static bool titles_visible(void* data, list_item* item) {
     titles_data* listData = (titles_data*) data;
     title_info* info = (title_info*) item->data;
+
+    if(listData->chosen != NULL) {
+        title_kind kind = title_kind_of(info->titleId);
+        return (kind == TITLE_KIND_GAME || kind == TITLE_KIND_DEMO) && titles_region_shown(listData, info);
+    }
 
     if(!listData->showKind[title_kind_of(info->titleId)] || !titles_region_shown(listData, info)) {
         return false;
@@ -714,7 +724,7 @@ static void titles_delete(void* data) { titles_run(data, action_delete_title); }
 static void titles_delete_ticket(void* data) { titles_run(data, action_delete_title_ticket); }
 static void titles_remap_buttons(void* data) {
     titles_data* listData = (titles_data*) data;
-    rehidview_open_title(((title_info*) listData->actionSelected->data)->titleId);
+    remapview_open_title(((title_info*) listData->actionSelected->data)->titleId);
 }
 
 static void titles_extract_smdh(void* data) { titles_run(data, action_extract_smdh); }
@@ -1045,8 +1055,8 @@ static void titles_actions_open(titles_data* data, linked_list* items, list_item
             actions[count++] = (sheet_action) {ICON_WORLD_DOWNLOAD, _("SpotPass data"), false, titles_manage_boss, true};
         }
 
-        // Its button remapping (Rehid), once Rehid is on the SD card or the game already has one.
-        if(title_kind_of(info->titleId) == TITLE_KIND_GAME && (rehid_get_state() != REHID_NOT_INSTALLED || rehid_config_exists(info->titleId))) {
+        // Its own button remapping, while NSA's remapping is on.
+        if(title_kind_of(info->titleId) == TITLE_KIND_GAME && remap_get_mode() == REMAP_MODE_NSA) {
             actions[count++] = (sheet_action) {ICON_DEVICE_GAMEPAD_2, _("Button remapping"), false, titles_remap_buttons, true};
         }
 
@@ -1094,8 +1104,9 @@ static void titles_view_changed(void* data) {
 
 static bool titles_filter_active(ui_view* view, void* data) {
     titles_data* listData = (titles_data*) data;
-    bool all = listData->showGameCard && listData->showSD && listData->showNAND && listData->group;
-    for(u32 i = 0; i < 6; i++) {
+    bool choosing = listData->chosen != NULL;
+    bool all = listData->showGameCard && listData->showSD && listData->showNAND && (choosing || listData->group);
+    for(u32 i = 0; i < 6 && !choosing; i++) {
         all = all && listData->showKind[i];
     }
 
@@ -1217,6 +1228,37 @@ static void titles_filter_open(ui_view* view, void* data) {
     popover_display(&def, data);
 }
 
+// Choosing a game: storage, region and sort (the kind is games, nothing is grouped). Groups 0, 1, 2 are Titles' 0, 2, 4.
+static const u32 titles_choose_groups[3] = {0, 2, 4};
+
+static bool titles_choose_is_on(void* data, u32 group, u32 option) {
+    return titles_popover_is_on(data, titles_choose_groups[group], option);
+}
+
+static void titles_choose_select(void* data, u32 group, u32 option) {
+    titles_popover_select(data, titles_choose_groups[group], option);
+}
+
+static bool titles_choose_is_reversed(void* data, u32 group, u32 option) {
+    return titles_popover_is_reversed(data, titles_choose_groups[group], option);
+}
+
+static void titles_choose_filter_open(ui_view* view, void* data) {
+    popover_def def = {
+            .groupCount = 3,
+            .groups = {
+                    {_("Show"), true, 3, {"SD", "NAND", _("Game card")}, {ICON_DEVICE_SD_CARD, ICON_CPU, ICON_DEVICE_GAMEPAD_2}},
+                    {_("Region"), true, 5, {_("Region free"), _("Europe"), _("America"), _("Japan"), _("Other")}, {ICON_WORLD, ICON_FLAG_EU, ICON_FLAG_US, ICON_FLAG_JP, ICON_DOTS}},
+                    {_("Sort by"), false, 3, {_("Name"), "ID", _("Size")}, {ICON_ABC, ICON_KEY, ICON_DATABASE}, true, true}
+            },
+            .isOn = titles_choose_is_on,
+            .select = titles_choose_select,
+            .isReversed = titles_choose_is_reversed
+    };
+
+    popover_display(&def, data);
+}
+
 // ---- a game's chain: the game, its update and its DLC (chain.c) ----
 
 static u64 titles_chain_id(list_item* item) {
@@ -1291,13 +1333,14 @@ static bool titles_card_poll(titles_data* data, linked_list* items) {
 static void titles_update(ui_view* view, void* data, linked_list* items, list_item* selected, bool selectedTouched) {
     titles_data* listData = (titles_data*) data;
 
-    view->name = _("Titles");
+    bool choosing = listData->chosen != NULL;
+    view->name = choosing ? listData->chooseTitle : _("Titles");
     listData->items = items;
     titles_group(listData, items);
 
     // How many have loaded, for the title bar.
     u32 loaded = list_count_progress(view, items, !listData->populateData.finished, titles_item_ready);
-    view->info = _(" actions    view    filter    search    back");
+    view->info = choosing ? _(" choose    view    filter    search    back") : _(" actions    view    filter    search    back");
     if(listData->picking) {
         snprintf(listData->pickInfo, sizeof(listData->pickInfo), _(" mark (hold: options)   START send (%lu)    done"), (unsigned long) titles_picked_count(items));
         view->info = listData->pickInfo;
@@ -1342,7 +1385,12 @@ static void titles_update(ui_view* view, void* data, linked_list* items, list_it
     }
 
     if(hidKeysDown() & KEY_L) {
-        titles_filter_open(view, listData);
+        if(choosing) {
+            titles_choose_filter_open(view, listData);
+        } else {
+            titles_filter_open(view, listData);
+        }
+
         return;
     }
 
@@ -1393,7 +1441,30 @@ static void titles_update(ui_view* view, void* data, linked_list* items, list_it
     }
 
     // A title still loading has nothing to act on yet.
-    if(selected != NULL && selected->data != NULL && selectedTouched && ((title_info*) selected->data)->loaded) {
+    // Choosing has no long press, so the list does not turn A into a touch: A is read here.
+    if(selected != NULL && selected->data != NULL && (selectedTouched || (choosing && (hidKeysDown() & KEY_A))) && ((title_info*) selected->data)->loaded) {
+        if(choosing) {
+            // The screen goes first; the other one opens over what was under it.
+            title_info* info = (title_info*) selected->data;
+            u64 titleId = info->titleId;
+            FS_MediaType mediaType = info->mediaType;
+            char name[sizeof(selected->name)];
+            string_copy(name, selected->name, sizeof(name));
+            void (*chosen)(void*, u64, FS_MediaType, const char*) = listData->chosen;
+            void* chosenData = listData->chosenData;
+
+            if(!listData->populateData.finished) {
+                task_stop_populate(listData->populateData.cancelEvent, &listData->populateData.finished);
+            }
+
+            ui_pop();
+            task_clear_titles(items);
+            list_destroy(view);
+            free(listData);
+            chosen(chosenData, titleId, mediaType, name);
+            return;
+        }
+
         if(listData->picking) {
             titles_pick_toggle(listData, items, (title_info*) selected->data);
             return;
@@ -1485,7 +1556,7 @@ static int titles_compare(void* data, const void* p1, const void* p2) {
     }
 }
 
-void titles_open() {
+static void titles_open_as(const char* chooseTitle, void* chosenData, void (*chosen)(void*, u64, FS_MediaType, const char*)) {
     titles_data* data = (titles_data*) calloc(1, sizeof(titles_data));
     if(data == NULL) {
         error_display(NULL, NULL, "Failed to allocate titles data.");
@@ -1498,10 +1569,13 @@ void titles_open() {
     data->populateData.compare = titles_compare;
 
     data->populateData.finished = true;
+    data->chosen = chosen;
+    data->chosenData = chosenData;
+    data->chooseTitle = chooseTitle;
 
     titles_restore(data);
 
-    ui_view* view = list_display(_("Titles"), "", data, titles_update, titles_draw_top);
+    ui_view* view = list_display(chosen != NULL ? chooseTitle : _("Titles"), "", data, titles_update, titles_draw_top);
     if(view == NULL) {
         free(data);
         return;
@@ -1520,12 +1594,25 @@ void titles_open() {
     };
     list_set_style(view, &style);
     list_set_filter(view, titles_visible);
-    list_set_long_press(view, titles_long_press);
+    if(chosen == NULL) {
+        list_set_long_press(view, titles_long_press);
+    }
 
     // Right to left.
-    list_add_search_tool(view, _("Search titles"));
-    list_add_tool(view, ICON_FILTER, titles_filter_active, titles_filter_open);
-    list_add_tool(view, ICON_SQUARE_CHECK, titles_pick_active, titles_pick_press);
+    list_add_search_tool(view, chosen != NULL ? _("Search games") : _("Search titles"));
+    list_add_tool(view, ICON_FILTER, titles_filter_active, chosen != NULL ? titles_choose_filter_open : titles_filter_open);
+    if(chosen == NULL) {
+        list_add_tool(view, ICON_SQUARE_CHECK, titles_pick_active, titles_pick_press);
+    }
+
     list_add_tile_tool(view, &settings_get()->titles.tile);
     list_add_view_tools(view, titles_view_changed);
+}
+
+void titles_open() {
+    titles_open_as(NULL, NULL, NULL);
+}
+
+void titles_choose(const char* title, void* data, void (*chosen)(void* data, u64 titleId, FS_MediaType mediaType, const char* name)) {
+    titles_open_as(title, data, chosen);
 }

@@ -1,0 +1,186 @@
+// NSA input remapper, the IR module's part (0004013000003302): ZL, ZR and the C-Stick of the New 3DS (and the Circle Pad
+// Pro), which games read through ir:rst, not HID.
+//
+// ir:rst's sampling thread (0x104764) reads them over I2C, works out the C-Stick's direction bits (`bl 0x10F208` at
+// 0x104A88, from the calibrated position at sp+8: s16 x, y), adds ZL (0x4000) and ZR (0x8000) to the keys at sp+12, then
+// at 0x1048EC loads its state (0x113340), works out pressed/released against the previous keys and writes the entry to
+// the shared memory games read. Two hooks:
+// - ir_cstick: in place of that call; the C-Stick's dead zone first, then the call.
+// - ir_keys_entry: in place of the instruction at 0x1048EC (it does that load itself); the rules, on the keys and the
+//   C-Stick in the caller's frame, before ir:rst uses them (pressed/released then follow from the remapped keys).
+//
+// Rules may take or give HID's buttons too (ZL -> A, A -> ZL): when the remapping has one, the hook sends its keys as
+// pressed to HID (HOOK_CMD_KEYS, on a hid:QTM session it keeps) and gets HID's back, then gives the game its own only.
+// ir:rst's two sessions are the games': the hooks never take one.
+//
+// The global table is in the module's unused read-only data (CFG_ADDR); a game's own is the second table of its file
+// (/nsa/remap/<title ID>.bin, at 432). See hookcommon.h. With no valid global table the module behaves as stock.
+
+#ifndef CFG_ADDR
+#define CFG_ADDR   0x00112600   // the unused end of the IR module's read-only data (it ends at 0x112508)
+#endif
+#ifndef STATE_ADDR
+#define STATE_ADDR 0x00115A00   // past its .bss end (0x115948), in its last RW page (ends 0x116000)
+#endif
+
+#ifndef HOOK_HOST
+// Built as Thumb to fit (build.py): ARM where it must be, the module's ARM functions called through a register.
+#define HOOK_ARM __attribute__((target("arm")))
+#define HOOK_FAR __attribute__((long_call))
+
+// The module's own signed division (ARM's run-time __aeabi_idiv, used 8 times by the module): no libgcc copy needed.
+extern int ir_div(int numerator, int denominator) HOOK_FAR;   // 0x107CF4
+#define HOOK_DIV(a, b) ir_div((a), (b))
+#endif
+
+#include "hookcommon.h"
+
+#define STATE_MAGIC 0x33534952  // "RIS3"
+#define GAME_OFFSET 432         // the IR's table, second in a game's file (sizeof(config))
+#define IR_STATE    0x00113340  // what the replaced instruction loads; its first word points to ir:rst's shared memory
+
+// The keys as pressed (before the rules), for NSA's own screens: in ir:rst's shared memory past its ring (0x98 bytes of a
+// 4 KB block), with a mark that says they are there (libctru maps the block as irrstSharedMem).
+#define PHYSICAL_OFFSET 0x100
+#define PHYSICAL_MAGIC  0x53594850  // "PHYS"
+
+#define CSTICK_RIGHT 0x01000000u
+#define CSTICK_LEFT  0x02000000u
+#define CSTICK_UP    0x04000000u
+#define CSTICK_DOWN  0x08000000u
+#define CSTICK_BITS  0x0F000000u
+
+typedef struct {
+    u32 magic;
+    u32 hid;            // a hid:QTM session, for HOOK_CMD_KEYS (0: none yet)
+    turbo_state turbo;
+    title_state title;
+} state;
+
+extern u32 cstick_dirs(s16* position, u32 flags) HOOK_FAR;   // the module's own, 0x10F208
+
+#ifdef HOOK_HOST
+// The host tests provide it: sends `keys`, gives HID's back; negative when HID could not be asked.
+s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys);
+#else
+static const char hid_name[8] __attribute__((aligned(4))) = "hid:QTM";
+
+// HOOK_CMD_KEYS: this module's keys to HID, HID's back. The session is opened once (without waiting: HID's services
+// have six each) and dropped when a request fails, to be opened again next time.
+static s32 hook_exchange_keys(state* st, u32 keys, u32* hidKeys) {
+    if(st->hid == 0 && srv_get_handle(&st->hid, hid_name, 7, 1) < 0) {
+        st->hid = 0;
+        return -1;
+    }
+
+    u32* cmd = cmdbuf();
+    cmd[0] = (HOOK_CMD_KEYS << 16) | 0x40;   // IPC_MakeHeader(HOOK_CMD_KEYS, 1, 0)
+    cmd[1] = keys;
+    if(svc_send(st->hid) < 0 || cmd[0] != ((HOOK_CMD_KEYS << 16) | 0x80) || (s32) cmd[1] < 0) {
+        svc_close(st->hid);
+        st->hid = 0;
+        return -1;
+    }
+
+    *hidKeys = cmd[2] & KEYS_HID;
+    return 0;
+}
+#endif
+
+static const config* active(state* st) {
+    const config* global = (const config*) (CFG_ADDR);
+    if(!config_valid(global)) {
+        return 0;
+    }
+
+    if(st->magic != STATE_MAGIC) {
+        u8* clear = (u8*) st;
+        for(u32 i = 0; i < sizeof(state); i++) {
+            clear[i] = 0;
+        }
+
+        st->magic = STATE_MAGIC;
+    }
+
+    return st->title.haveGame ? &st->title.game : global;
+}
+
+// In place of `bl 0x10F208` at 0x104A88 (an ARM `bl`: this one stays ARM): the dead zone, then the direction bits from
+// the new position.
+HOOK_ARM u32 ir_cstick(s16* position, u32 flags) {
+    const config* c = active((state*) (STATE_ADDR));
+    if(c != 0 && c->deadzone != 0 && c->deadzone < CPAD_MAX) {
+        apply_deadzone(position, c->deadzone);
+    }
+
+    return cstick_dirs(position, flags);
+}
+
+// The caller's frame: s16 x, y at +8 (the C-Stick), keys at +12.
+void ir_keys(u8* frame) {
+    state* st = (state*) (STATE_ADDR);
+    const config* c = active(st);
+    if(c == 0) {
+        return;
+    }
+
+    follow_title(&st->title, GAME_OFFSET);
+    if(st->title.haveGame) {
+        c = &st->title.game;   // the game changed: its own table (else the one `active` gave stays right)
+    } else {
+        c = (const config*) (CFG_ADDR);
+    }
+
+    u32* keys = (u32*) (frame + 12);
+    s16* stick = (s16*) (frame + 8);
+    u8* shared = *(u8**) IR_STATE;
+    if(shared != 0) {
+        *(u32*) (shared + PHYSICAL_OFFSET) = *keys;
+        *(u32*) (shared + PHYSICAL_OFFSET + 4) = PHYSICAL_MAGIC;
+        diag_write((u32*) (shared + IR_DIAG_OFFSET), DIAG_MAGIC_IR, 1, &st->title);
+    }
+
+    // HID's keys, when a rule uses them (it needs this module's too: sent in the same request).
+    u32 hidKeys = 0;
+    if(rules_cross(c, KEYS_HID) && hook_exchange_keys(st, *keys & KEYS_IR, &hidKeys) < 0) {
+        hidKeys = 0;
+    }
+
+    u32 consumed = 0;
+    u32 produced = apply_rules(c, &st->turbo, *keys | hidKeys, &consumed) & KEYS_IR;
+
+    // The C-Stick moves a rule takes are hidden; the ones it gives push it all the way.
+    if(consumed & CSTICK_BITS) {
+        stick[0] = stick[1] = 0;
+    }
+
+    if(produced & CSTICK_BITS) {
+        s16 dx = (produced & CSTICK_RIGHT) ? CPAD_MAX : (produced & CSTICK_LEFT) ? -CPAD_MAX : 0;
+        s16 dy = (produced & CSTICK_UP) ? CPAD_MAX : (produced & CSTICK_DOWN) ? -CPAD_MAX : 0;
+        if(dx != 0 && dy != 0) {
+            dx = dx > 0 ? CPAD_DIAG : -CPAD_DIAG;
+            dy = dy > 0 ? CPAD_DIAG : -CPAD_DIAG;
+        }
+
+        stick[0] = dx;
+        stick[1] = dy;
+    }
+
+    *keys = (*keys & ~consumed) | produced;
+}
+
+#ifndef HOOK_HOST
+// In place of `ldr r0, =0x113340` at 0x1048EC. Nothing the loop keeps in r1-r3, r12 or lr is read again before being
+// written; they are kept anyway. 24 bytes pushed: the caller's frame is at sp + 24, and the stack stays 8-byte aligned.
+__attribute__((naked, section(".text.entry"), used, target("arm")))
+void ir_keys_entry(void) {
+    __asm__ volatile(
+            "push {r1-r4, r12, lr}\n"
+            "add r0, sp, #24\n"
+            "bl ir_keys\n"
+            "pop {r1-r4, r12, lr}\n"
+            "ldr r0, =0x00113340\n"
+            "bx lr\n"
+            ".ltorg\n");
+}
+#endif

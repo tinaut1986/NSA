@@ -16,16 +16,26 @@
 #include <3ds.h>
 #include <jansson.h>
 
+#include "datetime.h"
 #include "ftpserver.h"
+#include "linkserver.h"
 #include "settings.h"
 #include "section.h"
 #include "relaunch.h"
 #include "dlqueue.h"
 #include "remotehelp.h"
+#include "foldersize.h"
+#include "launch3dsx.h"
+#include "remapweb.h"
+#include "storelist.h"
+#include "viewers.h"
+#include "webmanage.h"
+#include "websystem.h"
 #include "transfer.h"
 #include "webserver.h"
 #include "action/action.h"
 #include "task/uitask.h"
+#include "../core/backdrop.h"
 #include "../core/bgmusic.h"
 #include "../core/core.h"
 #include "../core/speedlog.h"
@@ -1030,8 +1040,8 @@ static int web_compare_ids(const void* a, const void* b) {
 // Fast: ids, kind, version and size only. The names and icons come title by title.
 static void web_api_titles(web_request* r) {
     json_t* list = json_array();
-    static const FS_MediaType media[2] = {MEDIATYPE_SD, MEDIATYPE_NAND};
-    for(u32 m = 0; m < 2; m++) {
+    static const FS_MediaType media[3] = {MEDIATYPE_SD, MEDIATYPE_NAND, MEDIATYPE_GAME_CARD};
+    for(u32 m = 0; m < 3; m++) {
         u32 count = 0;
         if(R_FAILED(AM_GetTitleCount(media[m], &count)) || count == 0) {
             continue;
@@ -1045,10 +1055,6 @@ static void web_api_titles(web_request* r) {
         if(R_SUCCEEDED(AM_GetTitleList(&count, media[m], count, ids))) {
             qsort(ids, count, sizeof(u64), web_compare_ids);
             for(u32 i = 0; i < count; i++) {
-                if(((ids[i] >> 32) & 0x8000) != 0) {
-                    continue;   // DSiWare: its own screens.
-                }
-
                 AM_TitleEntry entry;
                 if(R_FAILED(AM_GetTitleInfo(media[m], 1, &ids[i], &entry))) {
                     continue;
@@ -1125,27 +1131,46 @@ static void web_api_title(web_request* r) {
     char name[0x100] = "";
     char publisher[0x100] = "";
     char description[0x200] = "";
+    u32 smdhRegion = 0;
     SMDH* smdh = web_read_smdh(&title);
     if(smdh != NULL) {
         SMDH_title* names = smdh_select_title(smdh);
         utf16_to_utf8((uint8_t*) name, names->shortDescription, sizeof(name) - 1);
         utf16_to_utf8((uint8_t*) publisher, names->publisher, sizeof(publisher) - 1);
         utf16_to_utf8((uint8_t*) description, names->longDescription, sizeof(description) - 1);
+        smdhRegion = smdh->region;
         free(smdh);
     }
 
     char code[0x10] = "";
     AM_GetTitleProductCode(title.mediaType, title.titleId, code);
 
+    // Its regions (the SMDH's lock bits), for the page's filter: "free", or some of jpn usa eur aus chn kor twn.
+    json_t* regions = json_array();
+    if(smdhRegion != 0) {
+        static const char* const names[] = {"jpn", "usa", "eur", "aus", "chn", "kor", "twn"};
+        if((smdhRegion & 0x7F) == 0x7F) {
+            json_array_append_new(regions, json_string("free"));
+        } else {
+            for(u32 i = 0; i < 7; i++) {
+                if(smdhRegion & (1u << i)) {
+                    json_array_append_new(regions, json_string(names[i]));
+                }
+            }
+        }
+    }
+
     char skip[4] = "";
     if(web_query_get(r->query, "data", skip, sizeof(skip)) && strcmp(skip, "0") == 0) {
-        web_send_json(r, 200, json_pack("{s:b,s:s,s:s,s:s,s:s}", "ok", 1, "name", name, "publisher", publisher, "code", code, "description", description));
+        web_send_json(r, 200, json_pack("{s:b,s:s,s:s,s:s,s:s,s:o}", "ok", 1, "name", name, "publisher", publisher, "code", code, "description", description,
+                                        "regions", regions));
         return;
     }
 
     bool save, ext, boss;
     web_title_data_flags(&title, &save, &ext, &boss);
-    web_send_json(r, 200, json_pack("{s:b,s:s,s:s,s:s,s:s,s:b,s:b,s:b}", "ok", 1, "name", name, "publisher", publisher, "code", code, "description", description, "save", save, "ext", ext, "boss", boss));
+    web_send_json(r, 200, json_pack("{s:b,s:s,s:s,s:s,s:s,s:b,s:b,s:b,s:o}", "ok", 1, "name", name, "publisher", publisher, "code", code, "description", description, "save", save, "ext", ext, "boss", boss,
+                                    "regions", regions));
 }
 
 // Sends an SMDH's large icon as a 48x48 BMP (frees the SMDH).
@@ -1524,7 +1549,10 @@ typedef enum {
     REQ_LAUNCH,
     REQ_DELETE,
     REQ_INSTALL_URL,
-    REQ_PACK           // A save package for the page to download.
+    REQ_PACK,          // A save package for the page to download.
+    REQ_TITLE_ACTION,  // One of a title's actions (`action`), as its sheet in Titles runs it.
+    REQ_SAVE_ACTION,   // A save's: back it up now, send it, send one of its backups.
+    REQ_FILE_ACTION    // One of a file's or a folder's actions in Files (`path`, SD card).
 } web_request_kind;
 
 static struct {
@@ -1537,6 +1565,7 @@ static struct {
     bool flag;                 // REQ_RECEIVE: import; REQ_DELETE: with the ticket.
     char path[WEB_PATH_MAX];
     char urls[4096];
+    char action[24];
 } web_job;
 
 // Claims the slot; false (and the answer sent) when the console is still on the last request.
@@ -1549,6 +1578,168 @@ static bool web_job_begin(web_request* r, web_request_kind kind) {
     memset(&web_job, 0, sizeof(web_job));
     web_job.kind = kind;
     return true;
+}
+
+// An empty list the actions can take items into and out of (they keep what they are given while their question is open).
+static linked_list* web_action_list() {
+    static linked_list list;
+    static bool ready = false;
+    if(!ready) {
+        linked_list_init(&list);
+        ready = true;
+    }
+
+    return &list;
+}
+
+// REQ_TITLE_ACTION: what the title's sheet in Titles runs, on an item made for it (the action keeps it).
+static void web_title_action() {
+    list_item* item = task_title_item(web_job.title.mediaType, web_job.title.titleId);
+    if(item == NULL) {
+        error_display(NULL, NULL, "Failed to read the title.");
+        return;
+    }
+
+    static const struct {
+        const char* name;
+        void (*run)(linked_list* items, list_item* selected);
+    } actions[] = {
+            {"extract-icon", action_extract_smdh},       {"extract-exefs", action_extract_exefs},
+            {"export-cia", action_export_cia},           {"send-cia", action_export_cia_send},
+            {"import-seed", action_import_seed},         {"sv-import", action_import_secure_value},
+            {"sv-export", action_export_secure_value},   {"sv-delete", action_delete_secure_value},
+    };
+
+    for(u32 i = 0; i < sizeof(actions) / sizeof(*actions); i++) {
+        if(strcmp(actions[i].name, web_job.action) == 0) {
+            linked_list* list = web_action_list();
+            linked_list_add(list, item);
+            actions[i].run(list, item);
+            return;
+        }
+    }
+}
+
+static FS_Archive web_sd_archive() {
+    static FS_Archive sd = 0;
+    if(sd == 0 && R_FAILED(fs_open_archive(&sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, "")))) {
+        sd = 0;
+    }
+
+    return sd;
+}
+
+static void web_launch_answer(ui_view* view, void* data, u32 response) {
+    char* path = (char*) data;
+    if(response == PROMPT_YES) {
+        Result res = launch3dsx_start(path);
+        if(R_FAILED(res)) {
+            error_display_res(NULL, NULL, res, "Failed to start the program.");
+        }
+    }
+
+    free(path);
+}
+
+// REQ_FILE_ACTION: what the file's (or folder's) sheet in Files runs.
+static void web_file_action() {
+    const char* a = web_job.action;
+    const char* path = web_job.path;
+    const char* slash = strrchr(path, '/');
+    const char* name = slash != NULL && slash[1] != '\0' ? slash + 1 : path;
+
+    if(strcmp(a, "run") == 0) {
+        char why[200];
+        if(!launch3dsx_available(why, sizeof(why))) {
+            prompt_display_notify("Failure", why, COLOR_TEXT, NULL, NULL, NULL);
+            return;
+        }
+
+        char* copy = strdup(path);
+        if(copy != NULL) {
+            prompt_display_yes_no("Confirmation", "Start this program? NSA closes first.", COLOR_TEXT, copy, NULL, web_launch_answer);
+        }
+
+        return;
+    }
+
+    if(strcmp(a, "home") == 0) {
+        homeicon_open(path);
+        return;
+    }
+
+    if(strcmp(a, "nds-home") == 0) {
+        ndsfwd_open(path);
+        return;
+    }
+
+    if(strcmp(a, "extract") == 0 || strcmp(a, "extract-here") == 0) {
+        action_extract_archive(path, strcmp(a, "extract") == 0, NULL, NULL);
+        return;
+    }
+
+    if(strcmp(a, "view-archive") == 0) {
+        archiveview_open(path, NULL, NULL);
+        return;
+    }
+
+    FS_Archive sd = web_sd_archive();
+    if(sd == 0) {
+        error_display(NULL, NULL, "Failed to open the SD card.");
+        return;
+    }
+
+    bool dir = web_job.flag;
+    if(strcmp(a, "send") == 0) {
+        if(dir) {
+            transfer_send_folder(sd, path, name, path);
+        } else {
+            struct stat st;
+            char full[WEB_PATH_MAX + 8];
+            snprintf(full, sizeof(full), "sdmc:%s", path);
+            transfer_send_file(sd, path, name, stat(full, &st) == 0 ? (u64) st.st_size : 0, path);
+        }
+
+        return;
+    }
+
+    list_item* item = NULL;
+    if(R_FAILED(task_create_file_item(&item, sd, path, dir ? FS_ATTRIBUTE_DIRECTORY : 0, false)) || item == NULL) {
+        error_display(NULL, NULL, "Failed to read the file.");
+        return;
+    }
+
+    static const struct {
+        const char* name;
+        void (*run)(linked_list* items, list_item* selected);
+    } actions[] = {
+            {"install-delete", action_install_cia_delete}, {"ticket", action_install_ticket},
+            {"ticket-delete", action_install_ticket_delete}, {"delete-cias", action_delete_dir_cias},
+            {"delete-tickets", action_delete_dir_tickets},
+    };
+
+    linked_list* list = web_action_list();
+    for(u32 i = 0; i < sizeof(actions) / sizeof(*actions); i++) {
+        if(strcmp(actions[i].name, a) == 0) {
+            linked_list_add(list, item);
+            actions[i].run(list, item);
+            return;
+        }
+    }
+
+    // A folder's: install every CIA and ticket in it (and delete them after).
+    if(strcmp(a, "install-all") == 0 || strcmp(a, "install-all-delete") == 0) {
+        linked_list_add(list, item);
+        if(strcmp(a, "install-all") == 0) {
+            action_install_cias(list, item, NULL, NULL);
+        } else {
+            action_install_cias_delete(list, item, NULL, NULL);
+        }
+
+        return;
+    }
+
+    task_free_file(item);
 }
 
 static void web_job_run() {
@@ -1593,12 +1784,275 @@ static void web_job_run() {
         case REQ_INSTALL_URL:
             action_install_url_remote("Install from the URL(s) sent from the web page?", web_job.urls, NULL, NULL);
             break;
+        case REQ_TITLE_ACTION:
+            web_title_action();
+            break;
+        case REQ_SAVE_ACTION:
+            if(strcmp(web_job.action, "backup") == 0) {
+                action_export_save_files(&web_job.title, web_job.name, web_job.saveKind, web_job.extId);
+            } else if(strcmp(web_job.action, "send") == 0) {
+                action_send_save_files(&web_job.title, web_job.name, web_job.saveKind, web_job.extId);
+            } else if(strcmp(web_job.action, "send-backup") == 0) {
+                action_send_save_backup(&web_job.title, web_job.name, web_job.saveKind, web_job.path);
+            }
+            break;
+        case REQ_FILE_ACTION:
+            web_file_action();
+            break;
         default:
             break;
     }
 
     web_job.kind = REQ_NONE;
     web_job.pending = false;
+}
+
+// POST /api/title/action?id=&media=&action=: one of a title's actions (web_title_action); the console asks or shows it.
+static void web_api_title_action(web_request* r) {
+    title_info title;
+    char action[24] = "";
+    if(!web_parse_title(r, &title)) {
+        return;
+    }
+
+    if(!web_query_get(r->query, "action", action, sizeof(action))) {
+        web_send_error(r, 400, "action missing");
+        return;
+    }
+
+    if(!web_job_begin(r, REQ_TITLE_ACTION)) {
+        return;
+    }
+
+    web_job.title = title;
+    string_copy(web_job.action, action, sizeof(web_job.action));
+    web_job.pending = true;
+    web_send_ok(r);
+}
+
+// POST /api/save/action?id=&media=&kind=&action=backup|send|send-backup[&path=][&name=]: a save's, on the console.
+static void web_api_save_action(web_request* r) {
+    title_info title;
+    save_kind kind;
+    if(!web_parse_title(r, &title) || !web_parse_kind(r, &kind)) {
+        return;
+    }
+
+    char action[24] = "";
+    char path[WEB_PATH_MAX] = "";
+    u32 extId = 0;
+    web_query_get(r->query, "action", action, sizeof(action));
+    web_query_get(r->query, "path", path, sizeof(path));
+    bool known = strcmp(action, "backup") == 0 || strcmp(action, "send") == 0 || strcmp(action, "send-backup") == 0;
+    if(!known || (strcmp(action, "send-backup") == 0 && path[0] == '\0')) {
+        web_send_error(r, 400, "action: backup, send, or send-backup with a path");
+        return;
+    }
+
+    if(!action_save_data_exists(&title, kind, &extId)) {
+        web_send_error(r, 404, "the title has no data of that kind");
+        return;
+    }
+
+    if(!web_job_begin(r, REQ_SAVE_ACTION)) {
+        return;
+    }
+
+    web_job.title = title;
+    web_job.saveKind = kind;
+    web_job.extId = extId;
+    web_query_get(r->query, "name", web_job.name, sizeof(web_job.name));
+    string_copy(web_job.action, action, sizeof(web_job.action));
+    string_copy(web_job.path, path, sizeof(web_job.path));
+    web_job.pending = true;
+    web_send_ok(r);
+}
+
+// POST /api/file/action?path=&action=[&dir=1]: a file's or a folder's action in Files (SD card).
+static void web_api_file_action(web_request* r) {
+    char action[24] = "";
+    char path[WEB_PATH_MAX] = "";
+    char dir[4] = "";
+    web_query_get(r->query, "action", action, sizeof(action));
+    web_query_get(r->query, "dir", dir, sizeof(dir));
+    if(!web_query_get(r->query, "path", path, sizeof(path)) || path[0] != '/' || strstr(path, "..") != NULL) {
+        web_send_error(r, 400, "path: a plain path inside the SD card");
+        return;
+    }
+
+    if(action[0] == '\0') {
+        web_send_error(r, 400, "action missing");
+        return;
+    }
+
+    if(!web_job_begin(r, REQ_FILE_ACTION)) {
+        return;
+    }
+
+    string_copy(web_job.path, path, sizeof(web_job.path));
+    string_copy(web_job.action, action, sizeof(web_job.action));
+    web_job.flag = strcmp(dir, "1") == 0;
+    web_job.pending = true;
+    web_send_ok(r);
+}
+
+// GET /api/dir/size?path=: files, folders and bytes under a folder of the SD card (read here, on the server's thread, as
+// "What takes the room" counts: the listings carry the sizes, and folders counted before are remembered).
+static void web_api_dir_size(web_request* r) {
+    char path[WEB_PATH_MAX] = "";
+    if(!web_query_get(r->query, "path", path, sizeof(path)) || path[0] != '/' || strstr(path, "..") != NULL) {
+        web_send_error(r, 400, "path: a plain path inside the SD card");
+        return;
+    }
+
+    size_t len = strlen(path);
+    if(path[len - 1] != '/' && len + 1 < sizeof(path)) {
+        path[len] = '/';
+        path[len + 1] = '\0';
+    }
+
+    FS_Archive sd = web_sd_archive();
+    u64 bytes = 0;
+    u32 files = 0, folders = 0;
+    bool whole = sd != 0 && foldersize_count_now(sd, ARCHIVE_SDMC, path, &bytes, &files, &folders);
+    web_send_json(r, 200, json_pack("{s:b,s:I,s:I,s:I,s:b}", "ok", true, "files", (json_int_t) files, "folders", (json_int_t) folders, "size", (json_int_t) bytes,
+                                    "whole", whole));
+}
+
+static void web_main_call(web_request* r, web_main_fn fn, const char* command, char* body, int waitMs);
+
+// ---- the Store (store.c): its stores, an app's icon, asking the console to get an app ----
+
+// The path the page fetches a store's file at (/api/file): "sdmc:/nsa/x" -> "/nsa/x".
+static const char* web_sd_path(const char* path) {
+    return strncmp(path, "sdmc:", 5) == 0 ? path + 5 : path;
+}
+
+static void web_api_store_sources(web_request* r) {
+    store_source* all = (store_source*) calloc(17, sizeof(store_source));
+    if(all == NULL) {
+        web_send_error(r, 500, "out of memory");
+        return;
+    }
+
+    u32 count = storelist_sources(all, 17);
+    json_t* list = json_array();
+    for(u32 i = 0; i < count; i++) {
+        char cache[FILE_PATH_MAX];
+        char installed[FILE_PATH_MAX];
+        store_source_file(&all[i], STORE_FILE_CACHE, cache, sizeof(cache));
+        store_source_file(&all[i], STORE_FILE_INSTALLED, installed, sizeof(installed));
+        struct stat st;
+        bool have = stat(cache, &st) == 0;
+        u64 mtime = 0;
+        if(have) {
+            archive_getmtime(cache, &mtime);   // libctru's stat gives 0
+        }
+        json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:s,s:s,s:s?,s:I,s:s}", "key", all[i].key, "title", all[i].title, "author", all[i].author,
+                                              "description", all[i].description, "url", all[i].url, "cache", have ? web_sd_path(cache) : NULL,
+                                              "cacheTime", (json_int_t) mtime, "installed", web_sd_path(installed)));
+    }
+
+    free(all);
+    web_send_json(r, 200, json_pack("{s:b,s:o}", "ok", true, "stores", list));
+}
+
+// An app's icon from the store's pack (STORE_FILE_PACK: 64 bytes of slug, then 48x48 pixels of 4 bytes, A B G R): the raw
+// pixels, which the page draws. The pack's slugs are read once per store and kept (the server's thread only).
+#define WEB_ICON_SIDE 48
+#define WEB_ICON_RECORD (64 + WEB_ICON_SIDE * WEB_ICON_SIDE * 4)
+
+static struct {
+    char key[16];
+    u64 mtime;   // with the size: a new pack is read again
+    u64 size;
+    char (*slugs)[64];
+    u32 count;
+} web_icons;
+
+static void web_api_store_icon(web_request* r) {
+    char key[16] = "";
+    char slug[64] = "";
+    store_source source;
+    web_query_get(r->query, "source", key, sizeof(key));
+    if(!web_query_get(r->query, "slug", slug, sizeof(slug)) || !storelist_find(key, &source)) {
+        web_send_error(r, 400, "source and slug");
+        return;
+    }
+
+    char path[FILE_PATH_MAX];
+    store_source_file(&source, STORE_FILE_PACK, path, sizeof(path));
+    struct stat st;
+    FILE* file = stat(path, &st) == 0 ? fopen(path, "rb") : NULL;
+    if(file == NULL) {
+        web_send_error(r, 404, "no icons yet: open that store on the console once");
+        return;
+    }
+
+    u64 mtime = 0;
+    archive_getmtime(path, &mtime);
+    if(strcmp(web_icons.key, key) != 0 || web_icons.mtime != mtime || web_icons.size != (u64) st.st_size || web_icons.slugs == NULL) {
+        free(web_icons.slugs);
+        web_icons.count = (u32) (st.st_size / WEB_ICON_RECORD);
+        web_icons.slugs = (char (*)[64]) calloc(web_icons.count + 1, 64);
+        for(u32 i = 0; web_icons.slugs != NULL && i < web_icons.count; i++) {
+            if(fseek(file, (long) i * WEB_ICON_RECORD, SEEK_SET) != 0 || fread(web_icons.slugs[i], 1, 64, file) != 64) {
+                web_icons.count = i;
+                break;
+            }
+
+            web_icons.slugs[i][63] = '\0';
+        }
+
+        string_copy(web_icons.key, key, sizeof(web_icons.key));
+        web_icons.mtime = mtime;
+        web_icons.size = (u64) st.st_size;
+    }
+
+    u8* pixels = NULL;
+    for(u32 i = 0; web_icons.slugs != NULL && i < web_icons.count; i++) {
+        if(strcmp(web_icons.slugs[i], slug) == 0) {
+            pixels = (u8*) malloc(WEB_ICON_SIDE * WEB_ICON_SIDE * 4);
+            if(pixels != NULL && (fseek(file, (long) i * WEB_ICON_RECORD + 64, SEEK_SET) != 0 || fread(pixels, 1, WEB_ICON_SIDE * WEB_ICON_SIDE * 4, file) != WEB_ICON_SIDE * WEB_ICON_SIDE * 4)) {
+                free(pixels);
+                pixels = NULL;
+            }
+
+            break;
+        }
+    }
+
+    fclose(file);
+    if(pixels == NULL) {
+        web_send_error(r, 404, "no icon");
+        return;
+    }
+
+    if(web_send_head(r, 200, "application/octet-stream", WEB_ICON_SIDE * WEB_ICON_SIDE * 4, "Cache-Control: max-age=3600\r\n")) {
+        web_send_all(r->fd, (const char*) pixels, WEB_ICON_SIDE * WEB_ICON_SIDE * 4);
+    }
+
+    free(pixels);
+}
+
+// The app is looked up here (its store's copy, on this thread), then the console asks as the Store's sheet does.
+static void web_api_store_install(web_request* r) {
+    char key[16] = "";
+    char slug[64] = "";
+    store_source source;
+    web_query_get(r->query, "source", key, sizeof(key));
+    if(!web_query_get(r->query, "slug", slug, sizeof(slug)) || !storelist_find(key, &source)) {
+        web_send_error(r, 400, "source and slug");
+        return;
+    }
+
+    char* entry = store_web_entry(&source, slug);
+    if(entry == NULL) {
+        web_send_error(r, 404, "no such app in that store's copy (open the store on the console to update it)");
+        return;
+    }
+
+    web_main_call(r, store_web, "install", entry, 5000);
 }
 
 static void web_api_save_pack(web_request* r) {
@@ -2286,6 +2740,92 @@ static char* web_read_urls(web_request* r) {
     return urls;
 }
 
+bool webserver_query(const char* query, const char* key, char* out, size_t cap) {
+    return web_query_get(query, key, out, cap);
+}
+
+// Anything else that lives on the main thread (remapweb.c...): the page asks, the main loop runs `fn` with the request's
+// query and body and answers, as for the queue above. One at a time.
+static struct {
+    volatile int state;    // 0 nothing, 1 asked, 2 ready.
+    web_main_fn fn;
+    char command[24];
+    char query[1024];
+    char* body;
+    json_t* json;
+    int status;
+    char error[160];
+} web_main_job;
+
+static void web_main_call(web_request* r, web_main_fn fn, const char* command, char* body, int waitMs) {
+    if(web_main_job.state != 0) {
+        free(body);
+        web_send_error(r, 409, "the console is still answering the last one");
+        return;
+    }
+
+    web_main_job.fn = fn;
+    string_copy(web_main_job.command, command, sizeof(web_main_job.command));
+    string_copy(web_main_job.query, r->query, sizeof(web_main_job.query));
+    web_main_job.body = body;
+    web_main_job.json = NULL;
+    web_main_job.status = 200;
+    web_main_job.error[0] = '\0';
+    web_main_job.state = 1;
+    for(int waited = 0; web_main_job.state == 1 && web_run; waited += WEB_NAP_MS) {
+        if(waited > waitMs) {
+            break;
+        }
+
+        svcSleepThread((s64) WEB_NAP_MS * 1000000);
+    }
+
+    if(web_main_job.state != 2) {
+        // The main loop frees the body once it gets to it, and drops what it answers.
+        web_main_job.state = 3;
+        web_send_error(r, 503, "the console did not answer in time");
+        return;
+    }
+
+    json_t* json = web_main_job.json;
+    web_main_job.json = NULL;
+    int status = web_main_job.status;
+    char error[160];
+    string_copy(error, web_main_job.error, sizeof(error));
+    web_main_job.state = 0;
+    if(json == NULL) {
+        web_send_error(r, status, error[0] != '\0' ? error : "failed");
+        return;
+    }
+
+    json_object_set_new(json, "ok", json_true());
+    web_send_json(r, 200, json);
+}
+
+static void web_main_poll() {
+    if(web_main_job.state != 1 && web_main_job.state != 3) {
+        return;
+    }
+
+    bool late = web_main_job.state == 3;
+    json_t* json = web_main_job.fn(web_main_job.command, web_main_job.query, web_main_job.body != NULL ? web_main_job.body : "", web_main_job.error,
+                                   sizeof(web_main_job.error), &web_main_job.status);
+    free(web_main_job.body);
+    web_main_job.body = NULL;
+    if(late) {
+        // The page stopped waiting: what was asked is done, the answer goes nowhere.
+        if(json != NULL) {
+            json_decref(json);
+        }
+
+        web_main_job.state = 0;
+        return;
+    }
+
+    web_main_job.json = json;
+    web_main_job.state = 2;
+}
+
 static void web_api_queue_add(web_request* r) {
     char* urls = web_read_urls(r);
     if(urls != NULL) {
@@ -2354,15 +2894,37 @@ static json_t* web_settings_json() {
         json_array_append_new(songs, json_string(name));
     }
 
-    return json_pack("{s:b,s:s,s:o,s:s,s:o,s:s,s:s,s:i,s:i,s:i,s:i,s:s,s:o,s:b,s:b}", "ok", 1,
-                     "theme", theme_get(s->theme)->id, "themes", themes,
-                     "accent", theme_accent_get(s->accent)->id, "accents", accents,
-                     "night", web_night_ids[s->night < 3 ? s->night : 0],
-                     "language", i18n_language_code(s->language),
-                     "sounds", (int) s->sounds, "soundVolume", (int) s->soundVolume,
-                     "music", (int) s->music, "musicVolume", (int) s->musicVolume,
-                     "musicSong", s->musicSong, "songs", songs,
-                     "clock24", datefmt_clock24(), "monthFirst", datefmt_month_first());
+    json_t* ports = json_array();
+    for(u32 i = 0; i < FTP_PORT_CHOICES; i++) {
+        json_array_append_new(ports, json_integer(ftpserver_port_choice(i)));
+    }
+
+    json_t* out = json_pack("{s:b,s:s,s:o,s:s,s:o,s:s,s:s,s:i,s:i,s:i,s:i,s:s,s:o,s:b,s:b}", "ok", 1,
+                            "theme", theme_get(s->theme)->id, "themes", themes,
+                            "accent", theme_accent_get(s->accent)->id, "accents", accents,
+                            "night", web_night_ids[s->night < 3 ? s->night : 0],
+                            "language", i18n_language_code(s->language),
+                            "sounds", (int) s->sounds, "soundVolume", (int) s->soundVolume,
+                            "music", (int) s->music, "musicVolume", (int) s->musicVolume,
+                            "musicSong", s->musicSong, "songs", songs,
+                            "clock24", datefmt_clock24(), "monthFirst", datefmt_month_first());
+    // The rest of the Settings screen (the web server's own options stay on the console: changing them here would cut
+    // this page off), and the clock's formats (System -> Date and time).
+    json_object_set_new(out, "backdrop", json_integer(s->backdrop));
+    json_object_set_new(out, "backdrops", json_integer(BACKDROP_COUNT));
+    json_object_set_new(out, "channel", json_string(s->channel == UPDATE_CHANNEL_BETA ? "beta" : "stable"));
+    json_object_set_new(out, "autoUpdate", json_boolean(s->autoUpdate));
+    json_object_set_new(out, "ftp", json_boolean(s->ftpServer));
+    json_object_set_new(out, "ftpPort", json_integer(s->ftpPort));
+    json_object_set_new(out, "ftpPorts", ports);
+    json_object_set_new(out, "ftpPausesMusic", json_boolean(s->ftpPausesMusic));
+    json_object_set_new(out, "links", json_boolean(s->linkServer));
+    json_object_set_new(out, "serversAwake", json_boolean(s->serversAwake));
+    json_object_set_new(out, "clock", json_integer(s->datetime.clock));
+    json_object_set_new(out, "dateOrder", json_integer(s->datetime.order));
+    json_object_set_new(out, "summer", json_integer(s->datetime.summer));
+    json_object_set_new(out, "syncOnStart", json_boolean(s->datetime.syncOnStart));
+    return out;
 }
 
 static void web_api_settings(web_request* r) {
@@ -2451,6 +3013,37 @@ static void web_api_settings_set(web_request* r) {
         return;
     }
 
+    // The rest of the Settings screen, and the clock's formats.
+    values.backdrop = web_number(r, "backdrop", values.backdrop);
+    values.autoUpdate = web_number(r, "autoUpdate", values.autoUpdate) != 0;
+    values.ftpServer = web_number(r, "ftp", values.ftpServer) != 0;
+    values.ftpPort = web_number(r, "ftpPort", values.ftpPort);
+    values.ftpPausesMusic = web_number(r, "ftpPausesMusic", values.ftpPausesMusic) != 0;
+    values.linkServer = web_number(r, "links", values.linkServer) != 0;
+    values.serversAwake = web_number(r, "serversAwake", values.serversAwake) != 0;
+    values.datetime.clock = web_number(r, "clock", values.datetime.clock);
+    values.datetime.order = web_number(r, "dateOrder", values.datetime.order);
+    values.datetime.summer = web_number(r, "summer", values.datetime.summer);
+    values.datetime.syncOnStart = web_number(r, "syncOnStart", values.datetime.syncOnStart) != 0;
+    if(web_query_get(r->query, "channel", text, sizeof(text))) {
+        if(strcmp(text, "stable") != 0 && strcmp(text, "beta") != 0) {
+            web_send_error(r, 400, "channel is stable or beta");
+            return;
+        }
+
+        values.channel = strcmp(text, "beta") == 0 ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE;
+    }
+
+    bool port = false;
+    for(u32 i = 0; i < FTP_PORT_CHOICES; i++) {
+        port = port || ftpserver_port_choice(i) == values.ftpPort;
+    }
+
+    if(values.backdrop >= BACKDROP_COUNT || !port || values.datetime.clock > 2 || values.datetime.order > 2 || values.datetime.summer > 2) {
+        web_send_error(r, 400, "backdrop 0-(backdrops-1), ftpPort one of ftpPorts, clock/dateOrder/summer 0-2");
+        return;
+    }
+
     web_settings.values = values;
     web_settings.state = 1;
     for(int waited = 0; web_settings.state == 1 && web_run; waited += WEB_NAP_MS) {
@@ -2476,6 +3069,48 @@ static void web_settings_apply() {
     s->music = web_settings.values.music;
     s->musicVolume = web_settings.values.musicVolume;
     string_copy(s->musicSong, web_settings.values.musicSong, sizeof(s->musicSong));
+
+    // What the Settings screen does when these change (settingsmenu.c).
+    const settings_data* v = &web_settings.values;
+    if(s->backdrop != v->backdrop) {
+        s->backdrop = v->backdrop;
+        backdrop_set((backdrop_style) s->backdrop);
+    }
+
+    s->channel = v->channel;
+    s->autoUpdate = v->autoUpdate;
+    s->ftpPausesMusic = v->ftpPausesMusic;
+    s->serversAwake = v->serversAwake;
+    bool ftpMoved = s->ftpPort != v->ftpPort;
+    s->ftpPort = v->ftpPort;
+    if(s->ftpServer != v->ftpServer || (ftpMoved && v->ftpServer)) {
+        if(ftpserver_running() || ftpserver_waiting()) {
+            ftpserver_stop();
+        }
+
+        if(v->ftpServer) {
+            ftpserver_start_when_online();
+        }
+
+        s->ftpServer = v->ftpServer;
+    }
+
+    if(s->linkServer != v->linkServer) {
+        if(v->linkServer) {
+            linkserver_start_when_online();
+        } else {
+            linkserver_stop();
+        }
+
+        s->linkServer = v->linkServer;
+    }
+
+    s->datetime.clock = v->datetime.clock;
+    s->datetime.order = v->datetime.order;
+    s->datetime.summer = v->datetime.summer;
+    s->datetime.syncOnStart = v->datetime.syncOnStart;
+    datetime_apply();
+
     settings_apply();
     settings_save();
     web_settings.state = 2;
@@ -2590,6 +3225,23 @@ static void web_handle(web_request* r) {
         return;
     }
 
+    // The page's words in the console's other languages (public, as the page itself).
+    if(strncmp(r->path, "/lang/", 6) == 0) {
+        static const char* const langs[] = {"ca", "fr", "de", "it", "pt", "ru", "ja", "zh", "tw"};
+        const char* code = r->path + 6;
+        for(u32 i = 0; i < sizeof(langs) / sizeof(*langs); i++) {
+            if(strncmp(code, langs[i], 2) == 0 && strcmp(code + 2, ".json") == 0 && strcmp(r->method, "GET") == 0) {
+                char path[64];
+                snprintf(path, sizeof(path), "romfs:/web/lang/%s.json", langs[i]);
+                web_send_romfs(r, path, "application/json; charset=utf-8", true);
+                return;
+            }
+        }
+
+        web_send_error(r, 404, "not found");
+        return;
+    }
+
     if(strncmp(r->path, "/api/", 5) != 0) {
         web_send_error(r, 404, "not found");
         return;
@@ -2674,6 +3326,20 @@ static void web_handle(web_request* r) {
         web_api_title_launch(r);
     } else if(post && strcmp(api, "title/delete") == 0) {
         web_api_title_delete(r);
+    } else if(post && strcmp(api, "title/action") == 0) {
+        web_api_title_action(r);
+    } else if(post && strcmp(api, "save/action") == 0) {
+        web_api_save_action(r);
+    } else if(post && strcmp(api, "file/action") == 0) {
+        web_api_file_action(r);
+    } else if(get && strcmp(api, "store/sources") == 0) {
+        web_api_store_sources(r);
+    } else if(get && strcmp(api, "store/icon") == 0) {
+        web_api_store_icon(r);
+    } else if(post && strcmp(api, "store/install") == 0) {
+        web_api_store_install(r);
+    } else if(get && strcmp(api, "dir/size") == 0) {
+        web_api_dir_size(r);
     } else if(get && strcmp(api, "screens") == 0) {
         web_api_screens(r);
     } else if(post && strcmp(api, "input/press") == 0) {
@@ -2716,6 +3382,56 @@ static void web_handle(web_request* r) {
         web_queue_call(r, "clear", NULL);
     } else if(post && strcmp(api, "queue/item") == 0) {
         web_queue_call(r, "item", NULL);
+    } else if(get && strcmp(api, "pending") == 0) {
+        json_t* out = json_pack("{s:b,s:o}", "ok", true, "pending", webmanage_pending_json());
+        web_send_json(r, 200, out);
+    } else if(get && (strcmp(api, "brightness") == 0 || strcmp(api, "datetime") == 0 || strcmp(api, "wifi") == 0)) {
+        web_main_call(r, websystem_main, api, NULL, 3000);
+    } else if(post && (strcmp(api, "brightness/set") == 0 || strcmp(api, "datetime/zone") == 0 || strncmp(api, "wifi/", 5) == 0)) {
+        web_main_call(r, websystem_main, api, NULL, 5000);
+    } else if(post && strncmp(api, "titles/", 7) == 0) {
+        char* body = web_read_body(r, 8192);
+        if(body == NULL) {
+            web_send_error(r, 400, "send the titles: one \"<title ID> <sd|nand|card>\" a line");
+        } else {
+            web_main_call(r, websystem_main, api, body, 10000);
+        }
+    } else if(post && strcmp(api, "datetime/sync") == 0) {
+        // The Internet's time (NTP): on this thread, as it may take a few seconds.
+        const char* problem = NULL;
+        s64 changedBy = 0;
+        if(datetime_sync_now(&problem, &changedBy)) {
+            web_send_json(r, 200, json_pack("{s:b,s:I}", "ok", true, "changedBy", (json_int_t) changedBy));
+        } else {
+            web_send_error(r, 502, problem != NULL ? problem : "the clock could not be set");
+        }
+    } else if(get && strcmp(api, "utilities") == 0) {
+        web_main_call(r, webmanage_main, "utilities", NULL, 3000);
+    } else if(get && strcmp(api, "mods") == 0) {
+        json_t* out = json_pack("{s:b,s:o}", "ok", true, "mods", webmanage_mods_json());
+        web_send_json(r, 200, out);
+    } else if(post && (strcmp(api, "ticket/delete") == 0 || strcmp(api, "tickets/unused") == 0 || strcmp(api, "extdata/delete") == 0
+                       || strcmp(api, "pending/delete") == 0 || strcmp(api, "pending/all") == 0 || strcmp(api, "mods/delete") == 0
+                       || strncmp(api, "utilities/", 10) == 0)) {
+        // The console asks first (webmanage.c): the page answers through /api/prompt.
+        web_main_call(r, webmanage_main, api, NULL, 3000);
+    } else if(strncmp(api, "remap", 5) == 0 && (api[5] == '\0' || api[5] == '/')) {
+        // Button remapping (remapweb.c): GET remap and remap/report, POST remap/save (a JSON body), remap/delete,
+        // remap/off, remap/luma, remap/restart.
+        const char* command = api[5] == '/' ? api + 6 : "get";
+        bool write = strcmp(command, "save") == 0;
+        bool reads = strcmp(command, "get") == 0 || strcmp(command, "report") == 0;
+        if(get != reads || (!get && !post)) {
+            web_send_error(r, 405, "method not allowed");
+        } else {
+            char* body = NULL;
+            if(write && (body = web_read_body(r, 16384)) == NULL) {
+                web_send_error(r, 400, "send the remapping (JSON, up to 16 KB)");
+                return;
+            }
+
+            web_main_call(r, remap_web, command, body, 15000);
+        }
     } else {
         web_send_error(r, 404, "unknown request");
     }
@@ -2972,6 +3688,8 @@ void webserver_poll_main() {
         web_queue.body = NULL;
         web_queue.state = 2;
     }
+
+    web_main_poll();
 
     // Settings changed from the page.
     if(web_settings.state == 1) {

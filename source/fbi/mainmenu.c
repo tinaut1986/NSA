@@ -9,6 +9,7 @@
 #include "resources.h"
 #include "section.h"
 #include "foldersize.h"
+#include "luma.h"
 #include "settings.h"
 #include "datetime.h"
 #include "dlqueue.h"
@@ -77,7 +78,8 @@ static const mainmenu_entry utilities[] = {
         {ICON_VOLUME, "DSP firmware", "Homebrew needs it to play sound. On: Nintendo's; OpenDSP: the open source one. A: dump it or put OpenDSP.", NULL, NULL, SYSTEM_MEDIATYPE_SD, SYSTEM_MEDIATYPE_CTR_NAND, NULL, NULL, 0, false, utilities_dsp_value, utilities_dsp_toggle},
         {ICON_PUZZLE, "Game patching", "Luma3DS's game patching, for LayeredFS mods and IPS patches. A change takes effect when the console restarts.", NULL, NULL, SYSTEM_MEDIATYPE_SD, -1, NULL, NULL, 0, false, utilities_luma_value, utilities_luma_toggle},
         {ICON_DATABASE, "What takes the room", "Which folders and files take the most room on the SD card, biggest first, each with its share.", "Biggest first", foldersize_open_sd, SYSTEM_MEDIATYPE_SD, -1},
-        {ICON_DEVICE_GAMEPAD_2, "Button remapping", "Change what the buttons do in every game, or in one, with Rehid (a HID module Luma3DS loads). NSA installs it and edits its remappings.", "Rehid, in every game", rehidview_open, SYSTEM_MEDIATYPE_SD, -1},
+        {ICON_DEVICE_GAMEPAD_2, "Button remapping", "Change what the buttons do in every game, or in one: other buttons, buttons that touch the screen, touch zones, the Circle Pad and its dead zone.", "In every game, or in one", remapview_open, SYSTEM_MEDIATYPE_SD, -1},
+        {ICON_DOWNLOAD, "Luma3DS", "The version of Luma3DS this console runs. A: look for its latest release and install it (NSA checks it first and keeps the old boot.firm as boot.firm.bak).", NULL, NULL, SYSTEM_MEDIATYPE_SD, -1, NULL, NULL, 0, false, luma_update_value, luma_update_open},
         {ICON_REFRESH, "Restart", "Restart the console. NSA closes first.", "Restart the console", utilities_restart_open, -1, -1},
         {ICON_POWER, "Power off", "Turn the console off. NSA closes first.", "Turn the console off", utilities_power_off_open, -1, -1},
 };
@@ -107,7 +109,7 @@ static const mainmenu_entry entries[] = {
         {ICON_ALERT_TRIANGLE, "Advanced", "The console's own memories and system data. Handle with care.", NULL, NULL, SYSTEM_MEDIATYPE_CTR_NAND, SYSTEM_MEDIATYPE_TWL_NAND, NULL, advanced, COUNT_OF(advanced), true},
         {ICON_BOLT, "Utilities", "What Luma3DS's Rosalina menu and GodMode9 were for.", NULL, NULL, -1, -1, NULL, utilities, COUNT_OF(utilities), false},
         {ICON_3DS, "System", "The console at a glance: model, versions, network, battery and space.", NULL, NULL, -1, -1, systeminfo_draw_top, system_groups, COUNT_OF(system_groups), false},
-        {ICON_SETTINGS, "Settings", "Theme, colours, language, updates and the FTP server.", NULL, settingsmenu_open, -1, -1},
+        {ICON_SETTINGS, "Settings", "Theme, colours, language, updates, and the FTP and web servers.", NULL, settingsmenu_open, -1, -1},
 };
 
 #define ENTRY_COUNT COUNT_OF(entries)

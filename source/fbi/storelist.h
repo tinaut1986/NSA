@@ -1,5 +1,10 @@
 #pragma once
 
+#include <stdbool.h>
+#include <stddef.h>
+
+struct json_t;
+
 // The stores the Store opens: Universal-DB, built in, and the ones the user adds (any .unistore, the format
 // Universal-Updater reads), kept in sdmc:/nsa/stores.json. Opening the Store shows them first.
 
@@ -30,3 +35,15 @@ void store_source_make_dir(const store_source* source);
 
 // store.c: the Store on `source`'s apps (copied: the caller's may go).
 void store_open_source(const store_source* source);
+
+// The stores the Store offers (Universal-DB first), up to `max`: how many. Any thread (it reads stores.json).
+u32 storelist_sources(store_source* out, u32 max);
+
+// ---- the web page (store.c, webserver.c) ----
+// The store whose key is `key` ("" Universal-DB): false when there is none.
+bool storelist_find(const char* key, store_source* out);
+// One app of a store's copy on the SD card (STORE_FILE_CACHE) as JSON text (malloc'd), or NULL. Any thread.
+char* store_web_entry(const store_source* source, const char* slug);
+// Main thread (web_main_call): "install" with the entry as `body` and ?what=cia|3dsx|other&index= starts what the Store's
+// sheet starts for that app (its question on the console, the download queue offered).
+struct json_t* store_web(const char* command, const char* query, const char* body, char* error, size_t errorSize, int* status);

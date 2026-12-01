@@ -217,7 +217,7 @@ json_t* remap_web(const char* command, const char* query, const char* body, char
             remap_mode mode = remap_get_mode();
             if(mode == REMAP_MODE_REHID || mode == REMAP_MODE_OTHER) {
                 return rw_fail(409, mode == REMAP_MODE_REHID ? "Rehid is installed: move its remapping to NSA on the console first"
-                                                             : "another patch of the HID module is on the SD card: NSA leaves it alone",
+                                                             : "another patch of the HID module is in /luma/sysmodules: set it aside on the console first",
                                error, errorSize, status);
             }
 

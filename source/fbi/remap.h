@@ -49,6 +49,15 @@ bool remap_restart_pending();
 // The hooks themselves are new since the console started (NSA's patch put there, or one of an older NSA replaced): a
 // game's own remapping waits for the next start too. Only the table changing leaves games working at once.
 bool remap_hooks_pending();
+// Someone else's patch of the HID module (REMAP_MODE_OTHER) goes to /nsa/remap/other-hid.ips, so NSA's can take its
+// place. False when there is none or it could not be moved.
+bool remap_set_aside_other();
+// When Luma3DS reads /luma from CTRNAND, NSA's own patches left on the SD card (by NSA before 1.1.2) go: Luma3DS never
+// loads them. Anything that is not NSA's stays.
+void remap_cleanup_unused();
+// At NSA's start: remap_verdict's line when NSA's remapping is on but does not run (Luma3DS changed, an option went
+// off...), once a console start; NULL when it runs, waits for a restart or is not on.
+const char* remap_startup_problem();
 
 // ---- diagnostics ----
 

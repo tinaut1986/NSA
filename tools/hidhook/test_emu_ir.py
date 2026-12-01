@@ -16,6 +16,10 @@ from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_A
 BASE = 0x100000
 KEYS_SITE = 0x1048EC
 CSTICK_SITE = 0x104A88
+START_SITE = 0x10061C         # ldr r5, =0x11351C, before the module's main loop
+INITIALIZE = 0x1041A8         # ir:rst's Initialize (session, period, raw): a stub here records its arguments
+PLACES = 0x114568             # ir:rst's two places {session, state}
+START_SESSION = 0x115A00 + 0x5F0
 HOOK = 0x110900
 CFG = 0x112600
 TLS = 0x380000
@@ -50,6 +54,7 @@ def bl(src, dst):
 header = open(sys.argv[3]).read()
 keys_entry = int(re.search(r"REMAP_IR_KEYS_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 cstick_entry = int(re.search(r"REMAP_IR_CSTICK_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
+start_entry = int(re.search(r"REMAP_IR_START_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 
 code = bytearray(open(sys.argv[1], "rb").read())
 hook = open(sys.argv[2], "rb").read()
@@ -58,6 +63,8 @@ assert struct.unpack_from("<I", code, CSTICK_SITE - BASE)[0] == 0xEB0029DE, "sto
 assert not any(code[HOOK - BASE:0x111000 - BASE]) and not any(code[CFG - BASE:0x113000 - BASE])
 code[KEYS_SITE - BASE:KEYS_SITE - BASE + 4] = bl(KEYS_SITE, keys_entry)
 code[CSTICK_SITE - BASE:CSTICK_SITE - BASE + 4] = bl(CSTICK_SITE, cstick_entry)
+assert struct.unpack_from("<I", code, START_SITE - BASE)[0] == 0xE59F5418, "stock ldr r5, [pc, #1048]"
+code[START_SITE - BASE:START_SITE - BASE + 4] = bl(START_SITE, start_entry)
 code[HOOK - BASE:HOOK - BASE + len(hook)] = hook
 code[CFG - BASE:CFG - BASE + SIZE] = table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40)
 
@@ -105,7 +112,7 @@ def on_svc(uc, intno, data):
     elif h == HIDQ:
         assert c[0] == 0x007E0040, hex(c[0])
         world["sent"].append(c[1])
-        reply = {0: 0x007E0080, 1: 0, 2: world["hidKeys"]}
+        reply = {0: 0x007E00C0, 1: 0, 2: world["hidKeys"], 3: world.get("taken", 0)}
     elif h == PM:
         t = world["title"]
         reply = {1: 0xC8A12100} if t is None else {1: 0, 2: t & 0xFFFFFFFF, 3: t >> 32}
@@ -223,12 +230,16 @@ world["hidKeys"] = 0
 check("cross: nothing held, nothing given", keys_sample(0)[0] == 0)
 check("cross: ZR untouched", keys_sample(ZR)[0] == ZR)
 
-# Back to a game without cross rules: no more requests to HID.
+# Back to a game without cross rules: HID is still asked (its buttons that touch the screen or hold the Circle Pad may
+# take ZL, ZR or the C-Stick); what it says it takes, the game does not see.
 world["title"] = GAME
 world["tick"] += 3 * 268111856
 sent = len(world["sent"])
 keys_sample(ZL)
-check("no cross rules: HID not asked", len(world["sent"]) == sent, world["sent"])
+check("no cross rules: HID asked anyway", len(world["sent"]) == sent + 1, world["sent"])
+world["taken"] = ZL
+check("ZL taken by HID's binding: hidden", keys_sample(ZL | ZR)[0] == ZR, None)
+world["taken"] = 0
 
 # A turbo: ZL gives ZR for 50 ms, then not for 50 ms... (a sample every 10 ms here).
 world["title"] = TURBOG
@@ -238,6 +249,32 @@ seen = [v == ZR for v in raw]
 check("turbo: given at once, then every other 50 ms", seen == [True] * 5 + [False] * 5 + [True] * 5 + [False] * 5, seen)
 check("turbo: ZL let go", keys_sample(0)[0] == 0)
 check("turbo: pressed again, given at once", keys_sample(ZL)[0] == ZR)
+
+# Before the main loop, once: on a New 3DS the hook takes ir:rst's second place and asks for sampling every 10 ms; on an
+# Old 3DS nothing (there ir:rst would use the infrared port). The replaced instruction's r5 either way.
+SCRATCH = SHARED + 0x800
+mu.mem_write(INITIALIZE, struct.pack("<6I", 0xE59F300C, 0xE8830007, 0xE3A00000, 0xE12FFF1E, 0, SCRATCH))
+mu.mem_map(0x1FF80000, 0x1000, UC_PROT_ALL)
+
+
+def start(memtype):
+    mu.mem_write(0x1FF80030, bytes([memtype]))
+    mu.mem_write(PLACES, bytes(16))
+    mu.mem_write(SCRATCH, bytes(12))
+    mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+    mu.reg_write(UC_ARM_REG_R4, 0x44444444)
+    mu.emu_start(START_SITE, START_SITE + 4, count=10000)
+    return (mu.reg_read(UC_ARM_REG_R4), struct.unpack("<IIII", mu.mem_read(PLACES, 16)), struct.unpack("<III", mu.mem_read(SCRATCH, 12)),
+            mu.reg_read(UC_ARM_REG_SP) == STACK + 0x8000)
+
+
+r4, places, args, sp = start(7)
+from unicorn.arm_const import UC_ARM_REG_R5
+check("start, New 3DS: r5 as the stock code leaves it", mu.reg_read(UC_ARM_REG_R5) == 0x11351C and r4 == 0x44444444 and sp)
+check("start, New 3DS: second place taken, Initialize(it, 10 ms, calibrated)", places == (0, 0, START_SESSION, 1) and args == (START_SESSION, 10, 0),
+      (places, args))
+r4, places, args, sp = start(2)
+check("start, Old 3DS: nothing", places == (0, 0, 0, 0) and args == (0, 0, 0) and mu.reg_read(UC_ARM_REG_R5) == 0x11351C, (places, args))
 
 check("files asked for", opened == ["/nsa/remap/%016X.bin" % t for t in (GAME, CROSS, GAME, TURBOG)], opened)
 check("handles balanced (the hid:QTM session is kept)", handles["open"] == 1, handles["open"])

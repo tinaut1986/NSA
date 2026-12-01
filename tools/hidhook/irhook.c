@@ -15,9 +15,19 @@
 //
 // The module samples ZL, ZR and the C-Stick only while a program has asked ir:rst to (Initialize): most Old 3DS games
 // never do, so they would never reach the remapping. On a New 3DS (where ir:rst reads them over I2C, not the infrared
-// port) a third hook, ir_start_entry, runs once before the module's main loop: it takes one of ir:rst's two places with
-// a session of its own (never a real one: no client holds it) and asks for sampling every 10 ms, as a program would. A
-// game that asks later takes the other place: sampling is on already, so it only gets in; its Shutdown leaves it on.
+// port) a third hook, ir_start_entry, runs once before the module's main loop: it asks for sampling every 10 ms, as a
+// program would, with a "session" that takes none of ir:rst's two places (HOME Menu holds one, the game the other). On
+// a New 3DS two gates in ir:rst's commands then count that sampling as a client's:
+// - ir_init_gate, called in place of `cmp r0, #2` at 0x104208 in Initialize (r0: how many places sample): when none
+//   does, it stops the start's sampling (Shutdown with its session) and the program starts sampling as in the stock
+//   module, at its own period. Joining the start's sampling instead (the first build of the gates, 2026-12-01) left
+//   Majora's Mask 3D without ZL and ZR, though HOME Menu had them; a second program gets in, as stock.
+// - ir_shutdown_gate, called in place of `cmp r0, #1` at 0x103FA0 in Shutdown (a program's own, or its session
+//   closing): 2, so sampling is never stopped; the program's place is only marked as no longer sampling.
+// - ir_exit_entry, in place of `bl 0x100D38` at 0x10097C, where the module leaves its main loop (the console turns off
+//   or restarts) and frees the shared memory: Shutdown with the start's session first, which the gate lets stop
+//   sampling (on any console). Else the sampling thread wrote to the freed memory: ir crashed at 0x104920.
+// (NSA 1.1.4 took a place instead: with HOME Menu in the other, games got none and lost ZL, ZR and the C-Stick.)
 //
 // The global table is in the module's unused read-only data (CFG_ADDR); a game's own is the second table of its file
 // (/nsa/remap/<title ID>.bin, at 432). See hookcommon.h. With no valid global table the module behaves as stock.
@@ -64,13 +74,10 @@ typedef struct {
 } state;
 
 extern u32 cstick_dirs(s16* position, u32 flags) HOOK_FAR;   // the module's own, 0x10F208
-extern s32 irrst_initialize(void* session, u32 period, s32 raw) HOOK_FAR;   // ir:rst's Initialize, 0x1041A8
 
-#define IRRST_PLACES 0x00114568   // ir:rst's two places: {session, 1 connected / 2 sampling}, as its sessions take them
-#define APPMEMTYPE   0x1FF80030   // the kernel's configuration page: 6 and up on a New 3DS
-#ifndef START_SESSION
-#define START_SESSION (STATE_ADDR + 0x5F0)   // the place's "session": an address no session object has
-#endif
+#define APPMEMTYPE 0x1FF80030   // the kernel's configuration page: 6 and up on a New 3DS
+#define STR(x) #x
+#define XSTR(x) STR(x)
 
 #ifdef HOOK_HOST
 // The host tests provide it: sends `keys`, gives HID's back; negative when HID could not be asked.
@@ -120,9 +127,9 @@ static const config* active(state* st) {
     return st->title.haveGame ? &st->title.game : global;
 }
 
-// In place of `bl 0x10F208` at 0x104A88 (an ARM `bl`: this one stays ARM): the dead zone, then the direction bits from
+// In place of `bl 0x10F208` at 0x104A88, through ir_cstick (ARM, below): the dead zone, then the direction bits from
 // the new position.
-HOOK_ARM u32 ir_cstick(s16* position, u32 flags) {
+__attribute__((used, noinline)) u32 ir_cstick_thumb(s16* position, u32 flags) {
     const config* c = active((state*) (STATE_ADDR));
     if(c != 0 && c->deadzone != 0 && c->deadzone < CPAD_MAX) {
         apply_deadzone(position, c->deadzone);
@@ -186,28 +193,67 @@ void ir_keys(u8* frame) {
     *keys = (*keys & ~consumed) | produced;
 }
 
-// Once, before the module's main loop: sampling from the start, on a New 3DS (the patch is there: NSA's remapping is on).
-// Both places are free then (no program has connected yet): the second one, so a game's session takes the first.
-void ir_start(void) {
-    if(*(volatile u8*) (APPMEMTYPE) >= 6) {
-        u32* places = (u32*) (IRRST_PLACES);
-        places[2] = START_SESSION;
-        places[3] = 1;
-        irrst_initialize((void*) (START_SESSION), 10, 0);
-    }
-}
-
 #ifndef HOOK_HOST
-// In place of `ldr r5, =0x11351C` at 0x10061C, before the module's main loop. 24 bytes pushed (8-byte aligned).
+// In place of `ldr r5, =0x11351C` at 0x10061C, once before the module's main loop: sampling from the start, on a New 3DS
+// (the patch is there: NSA's remapping is on). No program has connected yet: no place samples, so Initialize starts it.
+// Its "session" is APPMEMTYPE's address, which no session object has: in no place, so nothing is marked; the gate lets
+// that call through as stock. 24 bytes pushed (8-byte aligned).
+// The gates follow, for a New 3DS (on an Old 3DS ir:rst works as stock): each is a `bl` in place of a compare and makes
+// it again, on r0 changed. Only r0 (written again before it is read), r12 and lr (both functions saved it on entry)
+// change; Shutdown, called from the init gate, keeps r4-r11. Initialize and Shutdown keep the caller's session in r5. In assembly, all sharing their constants: the IR
+// hook's room is full.
 __attribute__((naked, used, target("arm")))
 void ir_start_entry(void) {
     __asm__ volatile(
             "push {r0-r3, r12, lr}\n"
-            "bl ir_start\n"
-            "pop {r0-r3, r12, lr}\n"
-            "ldr r5, =0x0011351C\n"
+            "ldr r0, 9f\n"
+            "ldrb r0, [r0]\n"
+            "cmp r0, #6\n"                                 // a New 3DS?
+            "ldrhs r0, 9f\n"                               // the session: APPMEMTYPE's address
+            "movhs r1, #10\n"                              // every 10 ms; r2 is 0 here (calibrated)
+            "blhs irrst_initialize\n"
+            "ldr r5, =0x0011351C\n"                        // the replaced instruction
+            "pop {r0-r3, r12, pc}\n"
+            ".global ir_init_gate\n"
+            "ir_init_gate:\n"                              // Initialize, the first program: the start's sampling stopped first
+            "ldr r12, 9f\n"
+            "cmp r5, r12\n"                                // r5: the session; the start's own call is stock
+            "beq 1f\n"
+            "cmp r0, #0\n"                                 // no place samples
+            "bne 1f\n"
+            "ldrb r12, [r12]\n"
+            "cmp r12, #6\n"                                // a New 3DS
+            "blo 1f\n"
+            "push {r1-r3, lr}\n"                           // r1-r3: read again by Initialize
+            "ldr r0, 9f\n"
+            "bl irrst_shutdown\n"                          // the start's session: stops (an error if not sampling)
+            "pop {r1-r3, lr}\n"
+            "mov r0, #0\n"
+            "1: cmp r0, #2\n"                              // the replaced instruction
             "bx lr\n"
-            ".ltorg\n");
+            ".global ir_shutdown_gate\n"
+            "ir_shutdown_gate:\n"                          // Shutdown: 2 (never stop); the start's: 0 (stop)
+            "ldr r12, 9f\n"
+            "cmp r5, r12\n"
+            "moveq r0, #0\n"
+            "ldrneb r12, [r12]\n"
+            "cmpne r12, #5\n"                              // a New 3DS: higher
+            "movhi r0, #2\n"
+            "cmp r0, #1\n"                                 // the replaced instruction
+            "bx lr\n"
+            ".global ir_exit_entry\n"
+            "ir_exit_entry:\n"                             // leaving the main loop: stop sampling, then free
+            "push {r4, lr}\n"
+            "ldr r0, 9f\n"                                 // the start's session
+            "bl irrst_shutdown\n"
+            "pop {r4, lr}\n"
+            "b irrst_free\n"                               // the replaced call
+            ".global ir_cstick\n"
+            "ir_cstick:\n"                                 // ARM (called with bl from ARM code), the rest Thumb
+            "ldr r12, =ir_cstick_thumb\n"
+            "bx r12\n"
+            ".ltorg\n"
+            "9: .word " XSTR(APPMEMTYPE) "\n");
 }
 
 // In place of `ldr r0, =0x113340` at 0x1048EC. Nothing the loop keeps in r1-r3, r12 or lr is read again before being

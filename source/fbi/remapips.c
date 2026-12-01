@@ -365,20 +365,28 @@ size_t remap_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSi
 }
 
 size_t remap_ir_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                          uint32_t startEntry, uint8_t* out, size_t max) {
+                          uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint8_t* out, size_t max) {
     uint8_t table[REMAP_CFG_SIZE];
     if(hookSize == 0 || hookSize > REMAP_IR_HOOK_ROOM || max < REMAP_IR_IPS_MAX || !remap_ir_table_build(c, table)
        || keysEntry < REMAP_IR_HOOK_ADDR || keysEntry >= REMAP_IR_HOOK_ADDR + hookSize || cstickEntry < REMAP_IR_HOOK_ADDR
-       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize || startEntry < REMAP_IR_HOOK_ADDR || startEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
+       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize || startEntry < REMAP_IR_HOOK_ADDR || startEntry >= REMAP_IR_HOOK_ADDR + hookSize
+       || initGate < REMAP_IR_HOOK_ADDR || initGate >= REMAP_IR_HOOK_ADDR + hookSize || shutdownGate < REMAP_IR_HOOK_ADDR
+       || shutdownGate >= REMAP_IR_HOOK_ADDR + hookSize || exitEntry < REMAP_IR_HOOK_ADDR || exitEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
         return 0;
     }
 
     uint8_t keysCall[4];
     uint8_t cstickCall[4];
     uint8_t startCall[4];
+    uint8_t initJump[4];
+    uint8_t shutdownJump[4];
+    uint8_t exitCall[4];
     put32(keysCall, remap_bl(REMAP_IR_KEYS_SITE, keysEntry));
     put32(cstickCall, remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry));
     put32(startCall, remap_bl(REMAP_IR_START_SITE, startEntry));
+    put32(initJump, remap_bl(REMAP_IR_INIT_SITE, initGate));
+    put32(shutdownJump, remap_bl(REMAP_IR_SHUTDOWN_SITE, shutdownGate));
+    put32(exitCall, remap_bl(REMAP_IR_EXIT_SITE, exitEntry));
 
     uint8_t* o = out;
     memcpy(o, "PATCH", 5);
@@ -386,6 +394,9 @@ size_t remap_ir_ips_build(const remap_config* c, const uint8_t* hook, size_t hoo
     o = ips_record(o, REMAP_IR_KEYS_SITE, keysCall, sizeof(keysCall));
     o = ips_record(o, REMAP_IR_CSTICK_SITE, cstickCall, sizeof(cstickCall));
     o = ips_record(o, REMAP_IR_START_SITE, startCall, sizeof(startCall));
+    o = ips_record(o, REMAP_IR_INIT_SITE, initJump, sizeof(initJump));
+    o = ips_record(o, REMAP_IR_SHUTDOWN_SITE, shutdownJump, sizeof(shutdownJump));
+    o = ips_record(o, REMAP_IR_EXIT_SITE, exitCall, sizeof(exitCall));
     o = ips_record(o, REMAP_IR_HOOK_ADDR, hook, (uint16_t) hookSize);
     o = ips_record(o, REMAP_IR_CFG_ADDR, table, sizeof(table));
     memcpy(o, "EOF", 3);
@@ -476,13 +487,14 @@ bool remap_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size
 }
 
 bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                        uint32_t startEntry, remap_config* out, bool* hookCurrent) {
+                        uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, remap_config* out,
+                        bool* hookCurrent) {
     if(hookCurrent != NULL) {
         *hookCurrent = false;
     }
 
-    ips_rec recs[8];
-    int count = ips_records(data, size, recs, 8);
+    ips_rec recs[9];
+    int count = ips_records(data, size, recs, 9);
     if(count < 0) {
         return false;
     }
@@ -490,6 +502,8 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
     bool keysCall = false;
     bool cstickCall = false;
     bool startCall = false;
+    bool gates = true;
+    int gateCount = 0;
     bool current = false;
     bool currentCalls = true;
     const uint8_t* table = NULL;
@@ -507,6 +521,15 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
             currentCalls = currentCalls && word == remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry);
         } else if(r->addr == REMAP_IR_START_SITE && r->length == 4) {
             startCall = get32(r->body) == remap_bl(REMAP_IR_START_SITE, startEntry);
+        } else if(r->addr == REMAP_IR_INIT_SITE && r->length == 4) {
+            gates = gates && get32(r->body) == remap_bl(REMAP_IR_INIT_SITE, initGate);
+            gateCount++;
+        } else if(r->addr == REMAP_IR_SHUTDOWN_SITE && r->length == 4) {
+            gates = gates && get32(r->body) == remap_bl(REMAP_IR_SHUTDOWN_SITE, shutdownGate);
+            gateCount++;
+        } else if(r->addr == REMAP_IR_EXIT_SITE && r->length == 4) {
+            gates = gates && get32(r->body) == remap_bl(REMAP_IR_EXIT_SITE, exitEntry);
+            gateCount++;
         } else if(r->addr == REMAP_IR_HOOK_ADDR) {
             current = hook != NULL && r->length == hookSize && memcmp(r->body, hook, hookSize) == 0;
         } else if(r->addr == REMAP_IR_CFG_ADDR && (r->length == REMAP_CFG_SIZE || r->length == REMAP_CFG_V1_SIZE)) {
@@ -528,7 +551,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
     }
 
     if(hookCurrent != NULL) {
-        *hookCurrent = current && currentCalls && startCall && tableSize == REMAP_CFG_SIZE;
+        *hookCurrent = current && currentCalls && startCall && gates && gateCount == 3 && tableSize == REMAP_CFG_SIZE;
     }
 
     return true;

@@ -6,6 +6,8 @@ ENTRY(ir_keys_entry)
 srv_get_handle = 0x00102250;
 cstick_dirs = 0x0010F208;
 irrst_initialize = 0x001041A8;
+irrst_shutdown = 0x00103F5C;
+irrst_free = 0x00100D38;
 ir_div = 0x00107CF4;
 
 MEMORY

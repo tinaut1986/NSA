@@ -168,6 +168,24 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`; Pillow-B on GBAtemp, New 2DS
+  XL with v1.1.4: remapping on with no rules, they work in HOME Menu but not in games; off, they work). v1.1.4's start
+  took one of ir:rst's two places with a session of its own; HOME Menu holds the other, so a game got none (its
+  Initialize 'succeeds' with nothing, and its Shutdown stops sampling for all until a restart). Now the start's
+  Initialize uses a session in no place, and on a New 3DS two calls in ir:rst (Initialize's `cmp r0, #2` at 0x104208,
+  Shutdown's `cmp r0, #1` at 0x103FA0) count that sampling: programs only get in, and none stops it. A v1.1.4 patch
+  reads as not current (written again). Emulator test (`test_emu_ir.py`) and host test pass; not tried on a console:
+  turn the remapping on with no rules, restart, try ZL/ZR/C-Stick in a game, leave it and open another; then an Old
+  3DS game; the 2DS (Old) must work as before.
+  First try on the New 3DS XL (owner, 2026-12-01): ZL/ZR not working in Majora's Mask 3D (not understood yet), and ir
+  crashed at 0x104920 on NSA's restart (dump `crash_dump_00000004`, far 0x10): the module frees its shared memory
+  after its main loop (0x100D38, called at 0x10097C) while sampling, which nothing stopped any more, still runs. Now a
+  call there runs Shutdown with the start's session first, which the gate lets stop sampling; `ir_cstick` became Thumb
+  behind an ARM stub for the room (1736 of 1792 bytes). A patch of the first build reads as not current.
+  Majora: HOME Menu has ZL/ZR and Majora without the remapping too; with it, not. Majora joined the start's sampling
+  (10 ms) instead of starting its own, as it does in the stock module once HOME Menu lets go; v1.1.4 did the same.
+  Now the init gate, when no place samples, stops the start's sampling (Shutdown with its session) and lets the
+  program start it as stock; a second program gets in, as stock (1768 of 1792 bytes).
 - [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
   on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
   The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the

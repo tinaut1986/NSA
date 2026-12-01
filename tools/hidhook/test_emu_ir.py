@@ -9,7 +9,7 @@ import re
 import struct
 import sys
 
-from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_ALL, UC_HOOK_INTR
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_ALL, UC_HOOK_INTR, UC_HOOK_CODE
 from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
                                UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_CPSR, UC_ARM_REG_C13_C0_3)
 
@@ -19,7 +19,12 @@ CSTICK_SITE = 0x104A88
 START_SITE = 0x10061C         # ldr r5, =0x11351C, before the module's main loop
 INITIALIZE = 0x1041A8         # ir:rst's Initialize (session, period, raw): a stub here records its arguments
 PLACES = 0x114568             # ir:rst's two places {session, state}
-START_SESSION = 0x115A00 + 0x5F0
+START_SESSION = 0x1FF80030    # the start's "session": APPMEMTYPE's address, in no place
+INIT_SITE = 0x104208          # cmp r0, #2 in Initialize (places sampling)
+SHUTDOWN_SITE = 0x103FA0      # cmp r0, #1 in Shutdown
+SHUTDOWN = 0x103F5C           # ir:rst's Shutdown (session)
+EXIT_SITE = 0x10097C          # bl 0x100D38 (frees the shared memory) after the main loop
+FREE = 0x100D38
 HOOK = 0x110900
 CFG = 0x112600
 TLS = 0x380000
@@ -55,6 +60,9 @@ header = open(sys.argv[3]).read()
 keys_entry = int(re.search(r"REMAP_IR_KEYS_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 cstick_entry = int(re.search(r"REMAP_IR_CSTICK_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 start_entry = int(re.search(r"REMAP_IR_START_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
+init_gate = int(re.search(r"REMAP_IR_INIT_GATE 0x([0-9A-F]+)u", header).group(1), 16)
+shutdown_gate = int(re.search(r"REMAP_IR_SHUTDOWN_GATE 0x([0-9A-F]+)u", header).group(1), 16)
+exit_entry = int(re.search(r"REMAP_IR_EXIT_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 
 code = bytearray(open(sys.argv[1], "rb").read())
 hook = open(sys.argv[2], "rb").read()
@@ -65,6 +73,12 @@ code[KEYS_SITE - BASE:KEYS_SITE - BASE + 4] = bl(KEYS_SITE, keys_entry)
 code[CSTICK_SITE - BASE:CSTICK_SITE - BASE + 4] = bl(CSTICK_SITE, cstick_entry)
 assert struct.unpack_from("<I", code, START_SITE - BASE)[0] == 0xE59F5418, "stock ldr r5, [pc, #1048]"
 code[START_SITE - BASE:START_SITE - BASE + 4] = bl(START_SITE, start_entry)
+assert struct.unpack_from("<I", code, INIT_SITE - BASE)[0] == 0xE3500002, "stock cmp r0, #2"
+code[INIT_SITE - BASE:INIT_SITE - BASE + 4] = bl(INIT_SITE, init_gate)
+assert struct.unpack_from("<I", code, SHUTDOWN_SITE - BASE)[0] == 0xE3500001, "stock cmp r0, #1"
+code[SHUTDOWN_SITE - BASE:SHUTDOWN_SITE - BASE + 4] = bl(SHUTDOWN_SITE, shutdown_gate)
+assert bytes(code[EXIT_SITE - BASE:EXIT_SITE - BASE + 4]) == bl(EXIT_SITE, FREE), "stock bl 0x100D38"
+code[EXIT_SITE - BASE:EXIT_SITE - BASE + 4] = bl(EXIT_SITE, exit_entry)
 code[HOOK - BASE:HOOK - BASE + len(hook)] = hook
 code[CFG - BASE:CFG - BASE + SIZE] = table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40)
 
@@ -250,8 +264,9 @@ check("turbo: given at once, then every other 50 ms", seen == [True] * 5 + [Fals
 check("turbo: ZL let go", keys_sample(0)[0] == 0)
 check("turbo: pressed again, given at once", keys_sample(ZL)[0] == ZR)
 
-# Before the main loop, once: on a New 3DS the hook takes ir:rst's second place and asks for sampling every 10 ms; on an
-# Old 3DS nothing (there ir:rst would use the infrared port). The replaced instruction's r5 either way.
+# Before the main loop, once: on a New 3DS the hook asks for sampling every 10 ms with a session in no place (both stay
+# free: HOME Menu's and the game's); on an Old 3DS nothing (there ir:rst would use the infrared port). The replaced
+# instruction's r5 either way. r2 is 0 at that point in the stock code (the result checked before it).
 SCRATCH = SHARED + 0x800
 mu.mem_write(INITIALIZE, struct.pack("<6I", 0xE59F300C, 0xE8830007, 0xE3A00000, 0xE12FFF1E, 0, SCRATCH))
 mu.mem_map(0x1FF80000, 0x1000, UC_PROT_ALL)
@@ -263,6 +278,7 @@ def start(memtype):
     mu.mem_write(SCRATCH, bytes(12))
     mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
     mu.reg_write(UC_ARM_REG_R4, 0x44444444)
+    mu.reg_write(UC_ARM_REG_R2, 0)
     mu.emu_start(START_SITE, START_SITE + 4, count=10000)
     return (mu.reg_read(UC_ARM_REG_R4), struct.unpack("<IIII", mu.mem_read(PLACES, 16)), struct.unpack("<III", mu.mem_read(SCRATCH, 12)),
             mu.reg_read(UC_ARM_REG_SP) == STACK + 0x8000)
@@ -271,10 +287,72 @@ def start(memtype):
 r4, places, args, sp = start(7)
 from unicorn.arm_const import UC_ARM_REG_R5
 check("start, New 3DS: r5 as the stock code leaves it", mu.reg_read(UC_ARM_REG_R5) == 0x11351C and r4 == 0x44444444 and sp)
-check("start, New 3DS: second place taken, Initialize(it, 10 ms, calibrated)", places == (0, 0, START_SESSION, 1) and args == (START_SESSION, 10, 0),
+check("start, New 3DS: no place taken, Initialize(its session, 10 ms, calibrated)", places == (0, 0, 0, 0) and args == (START_SESSION, 10, 0),
       (places, args))
 r4, places, args, sp = start(2)
 check("start, Old 3DS: nothing", places == (0, 0, 0, 0) and args == (0, 0, 0) and mu.reg_read(UC_ARM_REG_R5) == 0x11351C, (places, args))
+
+# The gates, in ir:rst's own Initialize and Shutdown: from the replaced compare to where the code goes next.
+INIT_EXITS = {0x104220: "get in", 0x104268: "start sampling", 0x104278: "refused"}
+SHUTDOWN_EXITS = {0x103FAC: "keep sampling", 0x103FE4: "stop sampling"}
+
+
+def run_to(site, exits, memtype, count, session=0x12345678):
+    mu.mem_write(0x1FF80030, bytes([memtype]))
+    mu.reg_write(UC_ARM_REG_R0, count)
+    mu.reg_write(UC_ARM_REG_R5, session)
+    mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+    where = []
+
+    def on_code(uc, address, size, data):
+        if address == SHUTDOWN and site == INIT_SITE:
+            where.append("Shutdown(%X)" % uc.reg_read(UC_ARM_REG_R0))   # called by the gate: returns at once
+            uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+        elif address in exits:
+            where.append(exits[address])
+            uc.emu_stop()
+
+    h = mu.hook_add(UC_HOOK_CODE, on_code)
+    mu.emu_start(site, 0x111000, count=100)
+    mu.hook_del(h)
+    return ", ".join(where) if where else None
+
+
+for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
+    new = memtype >= 6
+    for count, expected in ((0, "Shutdown(1FF80030), start sampling" if new else "start sampling"), (1, "get in"), (2, "refused")):
+        got = run_to(INIT_SITE, INIT_EXITS, memtype, count)
+        check(f"Initialize, {kind}, {count} sampling: {expected}", got == expected, got)
+    for count, expected in ((0, "keep sampling" if new else "stop sampling"), (1, "keep sampling" if new else "stop sampling"), (2, "keep sampling")):
+        got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count)
+        check(f"Shutdown, {kind}, {count} sampling: {expected}", got == expected, got)
+got = run_to(INIT_SITE, INIT_EXITS, 7, 0, session=START_SESSION)
+check("Initialize, New 3DS, the start's own call: start sampling", got == "start sampling", got)
+for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
+    for count in (0, 1, 2):
+        got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count, session=START_SESSION)
+        check(f"Shutdown, {kind}, the start's session, {count} sampling: stop sampling", got == "stop sampling", got)
+
+# Leaving the main loop (the console turns off): Shutdown with the start's session, then the module's own free, with the
+# registers the stock call would have (r4-r11 and sp as they were).
+seen = []
+
+
+def on_exit_code(uc, address, size, data):
+    if address == SHUTDOWN:
+        seen.append(("shutdown", uc.reg_read(UC_ARM_REG_R0)))
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))   # returns at once
+    elif address == FREE:
+        seen.append(("free", uc.reg_read(UC_ARM_REG_LR), uc.reg_read(UC_ARM_REG_SP), uc.reg_read(UC_ARM_REG_R4)))
+        uc.emu_stop()
+
+
+mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+mu.reg_write(UC_ARM_REG_R4, 0x44444444)
+h = mu.hook_add(UC_HOOK_CODE, on_exit_code)
+mu.emu_start(EXIT_SITE, 0x111000, count=100)
+mu.hook_del(h)
+check("exit: Shutdown(the start's session), then the free, returning after the call", seen == [("shutdown", START_SESSION), ("free", EXIT_SITE + 4, STACK + 0x8000, 0x44444444)], seen)
 
 check("files asked for", opened == ["/nsa/remap/%016X.bin" % t for t in (GAME, CROSS, GAME, TURBOG)], opened)
 check("handles balanced (the hid:QTM session is kept)", handles["open"] == 1, handles["open"])

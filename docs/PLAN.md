@@ -186,6 +186,34 @@ What `release` holds, in the order it was built:
   (10 ms) instead of starting its own, as it does in the stock module once HOME Menu lets go; v1.1.4 did the same.
   Now the init gate, when no place samples, stops the start's sampling (Shutdown with its session) and lets the
   program start it as stock; a second program gets in, as stock (1768 of 1792 bytes).
+  Still no ZL/ZR in Majora. Split on the console (owner, 2026-12-02): HID's patch alone: they work; the IR patch with
+  its two old calls only (v1.1.3's): they work; any build that keeps ir:rst sampling: they do not. Majora reads them
+  through the Circle Pad Pro (ir:USER), emulated by the module from the same hardware (object 0x114134, state at +8: 2
+  on, 1 standby; 0x109150 turns it on and fails when it is already on). Its emulation's power-on (0x1063B4) failed with
+  ir:rst holding the hardware. Now: no start at boot (HOME Menu starts ir:rst; the Shutdown gate keeps it), a call at
+  0x1063B4 stops NSA's sampling when the hardware is on, and a call at 0x105724 gives each Circle Pad Pro packet's ZL
+  and ZR the rules (its C-Stick not yet: room; 1784 of 1792 bytes, with --use-blx). To try: Majora with no rules (ZL/ZR
+  work), with a rule on ZL (it must win), an Old 3DS game without Circle Pad Pro with a ZL rule, HOME Menu, a restart.
+  Still none in Majora (owner). With Rosalina's debugger (gdb on port 4000, `attach` to ir, pid 26): the hardware
+  object's byte +0xC is a mode, bit 0 the emulated Circle Pad Pro, bit 1 ir:rst. Majora reads through the emulation
+  (0x105708 hit with the v1.1.3 patch). With NSA's sampling on, Majora connects (mode 3) and then disconnects again
+  (0x105910, ir:USER's Disconnect): connecting while ir:rst samples skips the interrupt (0x1087C8). The power-on call
+  (0x1063B4) was never reached; replaced by a call at 0x105A24 in the connection (0x105A04, mutex held) that stops
+  NSA's sampling first (1780 of 1792 bytes). Breakpoints in a running game drop its Circle Pad Pro: reopen the game.
+  Owner, 2026-12-02, New 3DS XL: Majora with the remapping on and no rules: ZL/ZR work; with ZL -> A: ZL gives A.
+  Still to try: an Old 3DS game without Circle Pad Pro with a ZL rule, HOME Menu, a restart from NSA (no ir crash),
+  the 2DS as before. A rule's C-Stick move is now given to Circle Pad Pro games too (raw 0x80 + 126 for CPAD_MAX;
+  room made: one stop routine for the gates, the two ARM entries jump to their Thumb code, the C-Stick hook is reached
+  with a `blx` the patch writes; 1784 of 1792 bytes).
+  Owner, 2026-12-02, Majora: all four C-Stick directions from a ZR rule, once the raw axes are turned back 45 degrees
+  (0x10A030 gives x = (a - b) / sqrt(2), y = (a + b) / sqrt(2); the hook writes a = (x + y) * 37 >> 6, b = (y - x) * 37
+  >> 6). A rule from one of HID's buttons (R -> C-Stick) only acted while ZL, ZR or the C-Stick were in use: the
+  hardware interrupts only on a change, and a period with no new packet (Receive with r1 = 2, 0x105604) resent the last
+  one without the hook. Now that period goes through the hook with the last packet as read (buttons kept at 0x1140AB,
+  the raw C-Stick in the ring slot's spare bytes 0x1140B2, written by the hook); a first try sent the module's neutral
+  packet instead and a C-Stick held still was centred every period. Owner, same day, build ed90dbb: R -> C-Stick alone,
+  the C-Stick held still, ZR -> C-Up and plain ZL/ZR all work in Majora. Hook room: 1780 of 1792 bytes (the hex digit
+  table went).
 - [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
   on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
   The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the

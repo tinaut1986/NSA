@@ -336,6 +336,12 @@ static uint32_t remap_bl(uint32_t from, uint32_t to) {
     return 0xEB000000u | (((to - (from + 8)) >> 2) & 0x00FFFFFFu);
 }
 
+// A call from ARM code to a Thumb function (the IR hook's C-Stick entry).
+static uint32_t remap_blx(uint32_t from, uint32_t to) {
+    uint32_t offset = to - (from + 8);
+    return 0xFA000000u | ((offset & 2) << 23) | ((offset >> 2) & 0x00FFFFFFu);
+}
+
 static uint32_t remap_b(uint32_t from, uint32_t to) {
     return 0xEA000000u | (((to - (from + 8)) >> 2) & 0x00FFFFFFu);
 }
@@ -364,39 +370,69 @@ size_t remap_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSi
     return (size_t) (o - out);
 }
 
+// The emulated Circle Pad Pro's period with no new packet from the hardware (Receive with r1 = 2, 0x105604; the hardware
+// sends nothing while ZL, ZR and the C-Stick stay as they are) sent the last packet again without the rules: a rule from
+// one of HID's buttons only acted while ZL, ZR or the C-Stick were in use. That period now goes the way of a new packet,
+// through the hook (0x105724), with the last packet again: its buttons as read (kept at 0x1140AB) and its C-Stick as read
+// (the hook keeps it in the ring slot's spare bytes 6-7, 0x1140B2), not as the rules left them.
+// - At 0x105604 (68 bytes): `mov r0, #2; strb r0, [r7]` (r7 = 0x113330, the module's "neutral packet" flag, 2: the
+//   period's again), `b 0x105688`; then, from the flag's test, the last packet (slot 0, 0x1140AC) if it is one (0x81 ...
+//   0xFF), else the neutral packet: `ldrb r2, [r4, #4]; tst r2, #0x80; beq 0x1056E0; ldrb r2, [r4, #8]; cmp r2, #0xFF;
+//   bne 0x1056E0; ldr r0, [r4, #4]; str r0, [sp, #0x60]; strb r2, [sp, #0x64]; ldrb r0, [r4, #3]; strb r0, [sp, #0x61];
+//   ldrh r0, [r4, #0xA]; strh r0, [sp, #0x62]; b 0x105724`.
+// - At 0x1056CC (88 bytes), the flag's test: `ldrb r0, [r7]; cmp r0, #1; blo 0x105704 (the hardware); strb r9, [r7] (0);
+//   bhi 0x105610 (the period's again)`, the module's neutral packet as it was (0x81, the buttons, 0x80, 0x80, 0xFF;
+//   `b 0x105724`), then its hardware read moved up a word (a `nop` dropped): `ldr r0, =0x114134; add r1, sp, #0x60;
+//   bl 0x1086E4; lsrs r0, r0, #31; beq 0x105724`, the same read again (`bl 0x1086E4` ends at 0x105720).
+static const uint8_t remap_ir_cpp_idle[REMAP_IR_CPP_IDLE_SIZE] = {
+    0x02, 0x00, 0xA0, 0xE3, 0x00, 0x00, 0xC7, 0xE5, 0x1D, 0x00, 0x00, 0xEA,
+    0x04, 0x20, 0xD4, 0xE5, 0x80, 0x00, 0x12, 0xE3, 0x30, 0x00, 0x00, 0x0A,
+    0x08, 0x20, 0xD4, 0xE5, 0xFF, 0x00, 0x52, 0xE3, 0x2D, 0x00, 0x00, 0x1A,
+    0x04, 0x00, 0x94, 0xE5, 0x60, 0x00, 0x8D, 0xE5, 0x64, 0x20, 0xCD, 0xE5,
+    0x03, 0x00, 0xD4, 0xE5, 0x61, 0x00, 0xCD, 0xE5, 0xBA, 0x00, 0xD4, 0xE1,
+    0xB2, 0x06, 0xCD, 0xE1, 0x36, 0x00, 0x00, 0xEA,
+};
+static const uint8_t remap_ir_cpp_read[REMAP_IR_CPP_READ_SIZE] = {
+    0x00, 0x00, 0xD7, 0xE5, 0x01, 0x00, 0x50, 0xE3, 0x0A, 0x00, 0x00, 0x3A,
+    0x00, 0x90, 0xC7, 0xE5, 0xCB, 0xFF, 0xFF, 0x8A, 0x81, 0x00, 0xA0, 0xE3,
+    0x60, 0x00, 0xCD, 0xE5, 0x03, 0x10, 0xD4, 0xE5, 0xFF, 0x00, 0xA0, 0xE3,
+    0x64, 0x00, 0xCD, 0xE5, 0x61, 0x10, 0xCD, 0xE5, 0x62, 0xB0, 0xCD, 0xE5,
+    0x63, 0xB0, 0xCD, 0xE5, 0x07, 0x00, 0x00, 0xEA, 0xE0, 0x01, 0x9F, 0xE5,
+    0x60, 0x10, 0x8D, 0xE2, 0xF4, 0x0B, 0x00, 0xEB, 0xA0, 0x0F, 0xB0, 0xE1,
+    0x02, 0x00, 0x00, 0x0A, 0xCC, 0x01, 0x9F, 0xE5, 0x60, 0x10, 0x8D, 0xE2,
+    0xEF, 0x0B, 0x00, 0xEB,
+};
+
+static bool remap_in_hook(uint32_t entry, size_t hookSize) {
+    return entry >= REMAP_IR_HOOK_ADDR && entry < REMAP_IR_HOOK_ADDR + hookSize;
+}
+
 size_t remap_ir_ips_build(const remap_config* c, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                          uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint8_t* out, size_t max) {
+                          uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint32_t cppConnect, uint32_t cppEntry, uint8_t* out,
+                          size_t max) {
     uint8_t table[REMAP_CFG_SIZE];
     if(hookSize == 0 || hookSize > REMAP_IR_HOOK_ROOM || max < REMAP_IR_IPS_MAX || !remap_ir_table_build(c, table)
-       || keysEntry < REMAP_IR_HOOK_ADDR || keysEntry >= REMAP_IR_HOOK_ADDR + hookSize || cstickEntry < REMAP_IR_HOOK_ADDR
-       || cstickEntry >= REMAP_IR_HOOK_ADDR + hookSize || startEntry < REMAP_IR_HOOK_ADDR || startEntry >= REMAP_IR_HOOK_ADDR + hookSize
-       || initGate < REMAP_IR_HOOK_ADDR || initGate >= REMAP_IR_HOOK_ADDR + hookSize || shutdownGate < REMAP_IR_HOOK_ADDR
-       || shutdownGate >= REMAP_IR_HOOK_ADDR + hookSize || exitEntry < REMAP_IR_HOOK_ADDR || exitEntry >= REMAP_IR_HOOK_ADDR + hookSize) {
+       || !remap_in_hook(keysEntry, hookSize) || !remap_in_hook(cstickEntry, hookSize) || !remap_in_hook(initGate, hookSize)
+       || !remap_in_hook(shutdownGate, hookSize) || !remap_in_hook(exitEntry, hookSize) || !remap_in_hook(cppConnect, hookSize)
+       || !remap_in_hook(cppEntry, hookSize)) {
         return 0;
     }
 
-    uint8_t keysCall[4];
-    uint8_t cstickCall[4];
-    uint8_t startCall[4];
-    uint8_t initJump[4];
-    uint8_t shutdownJump[4];
-    uint8_t exitCall[4];
-    put32(keysCall, remap_bl(REMAP_IR_KEYS_SITE, keysEntry));
-    put32(cstickCall, remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry));
-    put32(startCall, remap_bl(REMAP_IR_START_SITE, startEntry));
-    put32(initJump, remap_bl(REMAP_IR_INIT_SITE, initGate));
-    put32(shutdownJump, remap_bl(REMAP_IR_SHUTDOWN_SITE, shutdownGate));
-    put32(exitCall, remap_bl(REMAP_IR_EXIT_SITE, exitEntry));
+    static const uint32_t sites[7] = {REMAP_IR_KEYS_SITE, REMAP_IR_CSTICK_SITE, REMAP_IR_INIT_SITE, REMAP_IR_SHUTDOWN_SITE,
+                                      REMAP_IR_EXIT_SITE, REMAP_IR_CPP_CONNECT_SITE, REMAP_IR_CPP_KEYS_SITE};
+    const uint32_t targets[7] = {keysEntry, cstickEntry, initGate, shutdownGate, exitEntry, cppConnect, cppEntry};
 
     uint8_t* o = out;
     memcpy(o, "PATCH", 5);
     o += 5;
-    o = ips_record(o, REMAP_IR_KEYS_SITE, keysCall, sizeof(keysCall));
-    o = ips_record(o, REMAP_IR_CSTICK_SITE, cstickCall, sizeof(cstickCall));
-    o = ips_record(o, REMAP_IR_START_SITE, startCall, sizeof(startCall));
-    o = ips_record(o, REMAP_IR_INIT_SITE, initJump, sizeof(initJump));
-    o = ips_record(o, REMAP_IR_SHUTDOWN_SITE, shutdownJump, sizeof(shutdownJump));
-    o = ips_record(o, REMAP_IR_EXIT_SITE, exitCall, sizeof(exitCall));
+    for(int i = 0; i < 7; i++) {
+        uint8_t call[4];
+        put32(call, sites[i] == REMAP_IR_CSTICK_SITE ? remap_blx(sites[i], targets[i]) : remap_bl(sites[i], targets[i]));
+        o = ips_record(o, sites[i], call, sizeof(call));
+    }
+
+    o = ips_record(o, REMAP_IR_CPP_IDLE_SITE, remap_ir_cpp_idle, sizeof(remap_ir_cpp_idle));
+    o = ips_record(o, REMAP_IR_CPP_READ_SITE, remap_ir_cpp_read, sizeof(remap_ir_cpp_read));
     o = ips_record(o, REMAP_IR_HOOK_ADDR, hook, (uint16_t) hookSize);
     o = ips_record(o, REMAP_IR_CFG_ADDR, table, sizeof(table));
     memcpy(o, "EOF", 3);
@@ -487,25 +523,27 @@ bool remap_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size
 }
 
 bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                        uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, remap_config* out,
+                        uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint32_t cppConnect, uint32_t cppEntry, remap_config* out,
                         bool* hookCurrent) {
     if(hookCurrent != NULL) {
         *hookCurrent = false;
     }
 
-    ips_rec recs[9];
-    int count = ips_records(data, size, recs, 9);
+    ips_rec recs[13];
+    int count = ips_records(data, size, recs, 13);
     if(count < 0) {
         return false;
     }
 
     bool keysCall = false;
     bool cstickCall = false;
-    bool startCall = false;
+    bool oldStart = false;
     bool gates = true;
     int gateCount = 0;
     bool current = false;
     bool currentCalls = true;
+    bool idle = false;
+    bool read = false;
     const uint8_t* table = NULL;
     size_t tableSize = 0;
     for(int i = 0; i < count; i++) {
@@ -517,10 +555,10 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
             currentCalls = currentCalls && word == remap_bl(REMAP_IR_KEYS_SITE, keysEntry);
         } else if(r->addr == REMAP_IR_CSTICK_SITE && r->length == 4) {
             uint32_t word = get32(r->body);
-            cstickCall = (word & 0xFF000000u) == 0xEB000000u;
-            currentCalls = currentCalls && word == remap_bl(REMAP_IR_CSTICK_SITE, cstickEntry);
+            cstickCall = (word & 0xFF000000u) == 0xEB000000u || (word & 0xFE000000u) == 0xFA000000u;   // bl (older), blx
+            currentCalls = currentCalls && word == remap_blx(REMAP_IR_CSTICK_SITE, cstickEntry);
         } else if(r->addr == REMAP_IR_START_SITE && r->length == 4) {
-            startCall = get32(r->body) == remap_bl(REMAP_IR_START_SITE, startEntry);
+            oldStart = true;   // NSA 1.1.4's start (it kept the hardware on: the Circle Pad Pro's emulation failed)
         } else if(r->addr == REMAP_IR_INIT_SITE && r->length == 4) {
             gates = gates && get32(r->body) == remap_bl(REMAP_IR_INIT_SITE, initGate);
             gateCount++;
@@ -530,6 +568,17 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
         } else if(r->addr == REMAP_IR_EXIT_SITE && r->length == 4) {
             gates = gates && get32(r->body) == remap_bl(REMAP_IR_EXIT_SITE, exitEntry);
             gateCount++;
+        } else if(r->addr == REMAP_IR_CPP_CONNECT_SITE && r->length == 4) {
+            gates = gates && get32(r->body) == remap_bl(REMAP_IR_CPP_CONNECT_SITE, cppConnect);
+            gateCount++;
+        } else if(r->addr == REMAP_IR_CPP_KEYS_SITE && r->length == 4) {
+            gates = gates && get32(r->body) == remap_bl(REMAP_IR_CPP_KEYS_SITE, cppEntry);
+            gateCount++;
+        } else if(r->addr == REMAP_IR_CPP_IDLE_SITE) {
+            // NSA's, of this version or an older one (12 bytes: the neutral packet, the C-Stick centred while held still).
+            idle = r->length == REMAP_IR_CPP_IDLE_SIZE && memcmp(r->body, remap_ir_cpp_idle, REMAP_IR_CPP_IDLE_SIZE) == 0;
+        } else if(r->addr == REMAP_IR_CPP_READ_SITE) {
+            read = r->length == REMAP_IR_CPP_READ_SIZE && memcmp(r->body, remap_ir_cpp_read, REMAP_IR_CPP_READ_SIZE) == 0;
         } else if(r->addr == REMAP_IR_HOOK_ADDR) {
             current = hook != NULL && r->length == hookSize && memcmp(r->body, hook, hookSize) == 0;
         } else if(r->addr == REMAP_IR_CFG_ADDR && (r->length == REMAP_CFG_SIZE || r->length == REMAP_CFG_V1_SIZE)) {
@@ -551,7 +600,7 @@ bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, s
     }
 
     if(hookCurrent != NULL) {
-        *hookCurrent = current && currentCalls && startCall && gates && gateCount == 3 && tableSize == REMAP_CFG_SIZE;
+        *hookCurrent = current && currentCalls && !oldStart && gates && gateCount == 5 && idle && read && tableSize == REMAP_CFG_SIZE;
     }
 
     return true;

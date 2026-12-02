@@ -226,8 +226,8 @@ static void test_ir(void) {
     uint8_t hidPatch[REMAP_IPS_MAX];
     uint8_t irPatch[REMAP_IR_IPS_MAX];
     size_t hidSize = remap_ips_build(&c, remap_hook_code, REMAP_HOOK_SIZE, REMAP_HID_COMMAND_ENTRY, hidPatch, sizeof(hidPatch));
-    size_t irSize = remap_ir_ips_build(&c, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, irPatch, sizeof(irPatch));
-    CHECK(hidSize > 0 && irSize == 5 + 6 * 9 + 5 + REMAP_IR_HOOK_SIZE + 5 + REMAP_CFG_SIZE + 3);
+    size_t irSize = remap_ir_ips_build(&c, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, irPatch, sizeof(irPatch));
+    CHECK(hidSize > 0 && irSize == 5 + 7 * 9 + 5 + REMAP_IR_CPP_IDLE_SIZE + 5 + REMAP_IR_CPP_READ_SIZE + 5 + REMAP_IR_HOOK_SIZE + 5 + REMAP_CFG_SIZE + 3);
     // The two calls: bl from 0x1048EC to the keys entry, from 0x104A88 to the C-Stick's.
     uint32_t keysCall = irPatch[5 + 5] | irPatch[5 + 6] << 8 | irPatch[5 + 7] << 16 | (uint32_t) irPatch[5 + 8] << 24;
     CHECK(keysCall == (0xEB000000u | (((REMAP_IR_KEYS_ENTRY - (REMAP_IR_KEYS_SITE + 8)) >> 2) & 0xFFFFFF)));
@@ -237,37 +237,60 @@ static void test_ir(void) {
     bool current = false;
     CHECK(remap_ips_parse(hidPatch, hidSize, remap_hook_code, REMAP_HOOK_SIZE, REMAP_HID_COMMAND_ENTRY, &back, &current) && current);
     CHECK(back.keyCount == 4 && back.deadzone == 20);
-    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, &back, &current));
+    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
     CHECK(current);
     CHECK(back.keyCount == 4 && back.cdeadzone == 30);   // the IR's rules are HID's again: read once
     CHECK(back.keys[0].press == (REMAP_KEY_ZL | REMAP_KEY_ZR) && back.keys[0].get == REMAP_KEY_CSTICK_LEFT);
 
     // Another version of the IR hook (entries elsewhere): still NSA's, to be written again.
-    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY + 4, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, &back, &current));
+    CHECK(remap_ir_ips_parse(irPatch, irSize, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY + 4, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
     CHECK(!current);
 
-    // NSA 1.1.4's (no calls to the gates in ir:rst's Initialize and Shutdown, nor at its exit): still NSA's, to be
-    // written again.
-    uint8_t old[REMAP_IR_IPS_MAX];
-    memcpy(old, irPatch, 5 + 3 * 9);
-    memcpy(old + 5 + 3 * 9, irPatch + 5 + 6 * 9, irSize - (5 + 6 * 9));
-    CHECK(remap_ir_ips_parse(old, irSize - 3 * 9, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, &back, &current));
+    // The Circle Pad Pro's idle period (0x105604) and its packet's choice (0x1056CC) after the calls; without them (NSA 1.1.5
+    // before them), or with the first idle period (12 bytes: the C-Stick centred): NSA's, to be written again.
+    const uint8_t* idle = irPatch + 5 + 7 * 9;
+    CHECK(idle[0] == 0x00 && idle[1] == 0x56 && idle[2] == 0x04 && idle[3] == 0 && idle[4] == REMAP_IR_CPP_IDLE_SIZE);
+    CHECK(idle[5] == 0x02 && idle[8] == 0xE3 && idle[16] == 0xEA && idle[5 + REMAP_IR_CPP_IDLE_SIZE - 1] == 0xEA);
+    const uint8_t* readRec = idle + 5 + REMAP_IR_CPP_IDLE_SIZE;
+    CHECK(readRec[0] == 0x00 && readRec[1] == 0x56 && readRec[2] == 0xCC && readRec[3] == 0 && readRec[4] == REMAP_IR_CPP_READ_SIZE);
+    CHECK(readRec[5] == 0x00 && readRec[8] == 0xE5 && readRec[5 + REMAP_IR_CPP_READ_SIZE - 1] == 0xEB);
+    size_t both = 5 + REMAP_IR_CPP_IDLE_SIZE + 5 + REMAP_IR_CPP_READ_SIZE;
+    uint8_t noIdle[REMAP_IR_IPS_MAX];
+    memcpy(noIdle, irPatch, 5 + 7 * 9);
+    memcpy(noIdle + 5 + 7 * 9, idle + both, irSize - (5 + 7 * 9 + both));
+    CHECK(remap_ir_ips_parse(noIdle, irSize - both, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
     CHECK(!current);
-    // The first build of the gates (2026-12-01, no call at the exit: ir crashed when the console turned off): the same.
-    memcpy(old, irPatch, 5 + 5 * 9);
-    memcpy(old + 5 + 5 * 9, irPatch + 5 + 6 * 9, irSize - (5 + 6 * 9));
-    CHECK(remap_ir_ips_parse(old, irSize - 9, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, &back, &current));
+    static const uint8_t firstIdle[5 + 12] = {0x00, 0x56, 0x04, 0x00, 12, 0x01, 0x00, 0xA0, 0xE3, 0x00, 0x00, 0xC7, 0xE5, 0x1D, 0x00, 0x00, 0xEA};
+    memcpy(noIdle + 5 + 7 * 9, firstIdle, sizeof(firstIdle));
+    memcpy(noIdle + 5 + 7 * 9 + sizeof(firstIdle), idle + both, irSize - (5 + 7 * 9 + both));
+    CHECK(remap_ir_ips_parse(noIdle, irSize - both + sizeof(firstIdle), remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
     CHECK(!current);
-    // The gates are calls (bl) from 0x104208 and 0x103FA0 (at 0x4208 and 0x3FA0 in the code).
-    CHECK(irPatch[5 + 27] == 0x00 && irPatch[5 + 28] == 0x42 && irPatch[5 + 29] == 0x08 && irPatch[5 + 27 + 8] == 0xEB);
-    CHECK(irPatch[5 + 36] == 0x00 && irPatch[5 + 37] == 0x3F && irPatch[5 + 38] == 0xA0 && irPatch[5 + 36 + 8] == 0xEB);
-    // And the exit's, from 0x10097C.
-    CHECK(irPatch[5 + 45] == 0x00 && irPatch[5 + 46] == 0x09 && irPatch[5 + 47] == 0x7C && irPatch[5 + 45 + 8] == 0xEB);
+
+    // NSA 1.1.3's (the two calls only): still NSA's, to be written again.
+    uint8_t old[REMAP_IR_IPS_MAX + 9];
+    memcpy(old, irPatch, 5 + 2 * 9);
+    memcpy(old + 5 + 2 * 9, irPatch + 5 + 7 * 9, irSize - (5 + 7 * 9));
+    CHECK(remap_ir_ips_parse(old, irSize - 5 * 9, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
+    CHECK(!current);
+    // With NSA 1.1.4's start (0x10061C; it kept the hardware on and the Circle Pad Pro's emulation failed): the same.
+    const uint8_t start[9] = {0x00, 0x06, 0x1C, 0x00, 0x04, 0x47, 0x42, 0x00, 0xEB};
+    memcpy(old, irPatch, 5 + 2 * 9);
+    memcpy(old + 5 + 2 * 9, start, 9);
+    memcpy(old + 5 + 3 * 9, irPatch + 5 + 2 * 9, irSize - (5 + 2 * 9));
+    CHECK(remap_ir_ips_parse(old, irSize + 9, remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, &current));
+    CHECK(!current);
+    // The other calls (bl): Initialize's 0x104208, Shutdown's 0x103FA0, the exit's 0x10097C, the Circle Pad Pro's connection
+    // 0x105A24 and packet 0x105724 (file offsets: the address less 0x100000).
+    static const uint8_t at[5][3] = {{0x00, 0x42, 0x08}, {0x00, 0x3F, 0xA0}, {0x00, 0x09, 0x7C}, {0x00, 0x5A, 0x24}, {0x00, 0x57, 0x24}};
+    for(int k = 0; k < 5; k++) {
+        const uint8_t* r = irPatch + 5 + (2 + k) * 9;
+        CHECK(memcmp(r, at[k], 3) == 0 && r[3] == 0 && r[4] == 4 && r[8] == 0xEB);
+    }
 
     // Someone else's patch of the IR module (Rehid writes one): records NSA never writes.
     const uint8_t other[] = {'P', 'A', 'T', 'C', 'H', 0x00, 0x23, 0x40, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04, 'E', 'O', 'F'};
     remap_config_init(&back);
-    CHECK(!remap_ir_ips_parse(other, sizeof(other), remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_START_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, &back, NULL));
+    CHECK(!remap_ir_ips_parse(other, sizeof(other), remap_ir_hook_code, REMAP_IR_HOOK_SIZE, REMAP_IR_KEYS_ENTRY, REMAP_IR_CSTICK_ENTRY, REMAP_IR_INIT_GATE, REMAP_IR_SHUTDOWN_GATE, REMAP_IR_EXIT_ENTRY, REMAP_IR_CPP_CONNECT, REMAP_IR_CPP_ENTRY, &back, NULL));
     CHECK(back.keyCount == 0);
 
     // A game's file: both tables; one of 300 bytes (before ZL and ZR) still reads.

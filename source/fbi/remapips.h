@@ -121,10 +121,16 @@ typedef struct {
 // IR:
 #define REMAP_IR_KEYS_SITE 0x001048ECu     // ldr r0, =0x113340 in ir:rst's sampling thread, before pressed/released
 #define REMAP_IR_CSTICK_SITE 0x00104A88u   // bl 0x10F208 (the C-Stick's direction bits)
-#define REMAP_IR_START_SITE 0x0010061Cu    // ldr r5, =0x11351C, once before the module's main loop (sampling from the start)
+#define REMAP_IR_START_SITE 0x0010061Cu    // ldr r5, =0x11351C: NSA 1.1.4's start (read, never written now)
 #define REMAP_IR_INIT_SITE 0x00104208u     // cmp r0, #2 in ir:rst's Initialize (places sampling): a call to its gate
 #define REMAP_IR_SHUTDOWN_SITE 0x00103FA0u // cmp r0, #1 in ir:rst's Shutdown (places sampling): a call to its gate
 #define REMAP_IR_EXIT_SITE 0x0010097Cu     // bl 0x100D38 (frees the shared memory) after the module's main loop
+#define REMAP_IR_CPP_CONNECT_SITE 0x00105A24u // ldr r4, =0x1132D8 when a game connects to the emulated Circle Pad Pro
+#define REMAP_IR_CPP_KEYS_SITE 0x00105724u // ldrb r0, [sp, #0x61] after a Circle Pad Pro packet is read
+#define REMAP_IR_CPP_IDLE_SITE 0x00105604u // the emulated Circle Pad Pro's period with no new packet
+#define REMAP_IR_CPP_IDLE_SIZE 68
+#define REMAP_IR_CPP_READ_SITE 0x001056CCu // its packet: the module's neutral one, the period's again, or the hardware's
+#define REMAP_IR_CPP_READ_SIZE 88
 #define REMAP_IR_HOOK_ADDR 0x00110900u     // unused end of the IR module's code
 #define REMAP_IR_HOOK_END 0x00111000u
 #define REMAP_IR_HOOK_ROOM (REMAP_IR_HOOK_END - REMAP_IR_HOOK_ADDR)
@@ -132,7 +138,7 @@ typedef struct {
 
 // The largest patches remap_ips_build and remap_ir_ips_build make, and a game's file.
 #define REMAP_IPS_MAX (5 + 2 * (5 + 4) + (5 + REMAP_HOOK_ROOM) + (5 + REMAP_CFG_SIZE) + 3)
-#define REMAP_IR_IPS_MAX (5 + 6 * (5 + 4) + (5 + REMAP_IR_HOOK_ROOM) + (5 + REMAP_CFG_SIZE) + 3)
+#define REMAP_IR_IPS_MAX (5 + 7 * (5 + 4) + (5 + REMAP_IR_CPP_IDLE_SIZE) + (5 + REMAP_IR_CPP_READ_SIZE) + (5 + REMAP_IR_HOOK_ROOM) + (5 + REMAP_CFG_SIZE) + 3)
 #define REMAP_GAME_FILE_SIZE (2 * REMAP_CFG_SIZE)
 
 void remap_config_init(remap_config* config);
@@ -165,11 +171,12 @@ size_t remap_ips_build(const remap_config* config, const uint8_t* hook, size_t h
 bool remap_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t commandEntry, remap_config* out,
                      bool* hookCurrent);
 
-// The same for the IR module: its six calls go to `keysEntry`, `cstickEntry`, `startEntry`, `initGate`, `shutdownGate`
-// and `exitEntry` (addresses in its hook; a patch without any of the last four, of an older NSA, reads as not current). Reading adds the IR's part to `out` (HID's is read
-// first).
+// The same for the IR module: its seven calls go to `keysEntry`, `cstickEntry`, `initGate`, `shutdownGate`, `exitEntry`,
+// `cppConnect` and `cppEntry` (addresses in its hook; a patch of an older NSA, without some of them or with NSA 1.1.4's
+// start, reads as not current). Reading adds the IR's part to `out` (HID's is read first).
 size_t remap_ir_ips_build(const remap_config* config, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                          uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint8_t* out, size_t max);
+                          uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint32_t cppConnect, uint32_t cppEntry, uint8_t* out,
+                          size_t max);
 bool remap_ir_ips_parse(const uint8_t* data, size_t size, const uint8_t* hook, size_t hookSize, uint32_t keysEntry, uint32_t cstickEntry,
-                        uint32_t startEntry, uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, remap_config* out,
+                        uint32_t initGate, uint32_t shutdownGate, uint32_t exitEntry, uint32_t cppConnect, uint32_t cppEntry, remap_config* out,
                         bool* hookCurrent);

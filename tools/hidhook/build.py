@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, "source", "fbi", "remaphook.h")
 HOOKS = [
     # name, source, link script, start, end, entry symbols written to the header
     ("hook", "hook.c", "link.ld", 0x1094C0, 0x10A000, [("REMAP_HID_COMMAND_ENTRY", "hid_command_entry")]),
-    ("irhook", "irhook.c", "link_ir.ld", 0x110900, 0x111000, [("REMAP_IR_KEYS_ENTRY", "ir_keys_entry"), ("REMAP_IR_CSTICK_ENTRY", "ir_cstick"), ("REMAP_IR_START_ENTRY", "ir_start_entry"), ("REMAP_IR_INIT_GATE", "ir_init_gate"), ("REMAP_IR_SHUTDOWN_GATE", "ir_shutdown_gate"), ("REMAP_IR_EXIT_ENTRY", "ir_exit_entry")]),
+    ("irhook", "irhook.c", "link_ir.ld", 0x110900, 0x111000, [("REMAP_IR_KEYS_ENTRY", "ir_keys_entry"), ("REMAP_IR_CSTICK_ENTRY", "ir_cstick"), ("REMAP_IR_INIT_GATE", "ir_init_gate"), ("REMAP_IR_SHUTDOWN_GATE", "ir_shutdown_gate"), ("REMAP_IR_EXIT_ENTRY", "ir_exit_entry"), ("REMAP_IR_CPP_CONNECT", "ir_cpp_connect"), ("REMAP_IR_CPP_ENTRY", "ir_cpp_entry")]),
 ]
 
 
@@ -34,6 +34,7 @@ def build(name, source, script, start, end):
     mode = "-mthumb"   # the rooms are small: Thumb, ARM where it must be
     subprocess.check_call([tool("gcc"), "-march=armv6k", "-mtune=mpcore", mode, "-mthumb-interwork", "-mfloat-abi=soft", "-Os", "-ffreestanding",
                            "-fno-builtin", "-nostdlib", "-Wall", "-Wextra", "-Werror", "-ffunction-sections",
+                           *(["-Wl,--use-blx"] if name == "irhook" else []),
                            "-T", os.path.join(HERE, script), "-o", elf, os.path.join(HERE, source), "-lgcc"])
     subprocess.check_call([tool("objcopy"), "-O", "binary", elf, binary])
     data = open(binary, "rb").read()

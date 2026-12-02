@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.5` | **Beta**, published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
 | tag `v1.1.4` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.4.md`): `feat/ir-touch-stick`, ZL, ZR and the C-Stick touch the screen and hold the Circle Pad, and on a New 3DS they work in every game (NSA's own ir:rst session). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.3` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.3.md`): button remapping with /luma on CTRNAND, another HID patch set aside, a warning at NSA's start. Promotes v1.1.0, v1.1.1 and v1.1.2 with it; published before the owner's console tests (they asked). |
 | tag `v1.1.2` | **Beta** (promoted with v1.1.3), published 2026-11-29 (notes: `docs/release-notes/v1.1.2.md`): Utilities -> Luma3DS updates Luma3DS to its latest release (boot.firm checked whole, `.bak` kept), the report reads the running Luma3DS's options and where it reads /luma, /luma on CTRNAND when Luma3DS starts from there. |
@@ -168,7 +169,7 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
-- [ ] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`; Pillow-B on GBAtemp, New 2DS
+- [x] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`, in v1.1.5; Pillow-B on GBAtemp, New 2DS
   XL with v1.1.4: remapping on with no rules, they work in HOME Menu but not in games; off, they work). v1.1.4's start
   took one of ir:rst's two places with a session of its own; HOME Menu holds the other, so a game got none (its
   Initialize 'succeeds' with nothing, and its Shutdown stops sampling for all until a restart). Now the start's
@@ -214,6 +215,8 @@ What `release` holds, in the order it was built:
   packet instead and a C-Stick held still was centred every period. Owner, same day, build ed90dbb: R -> C-Stick alone,
   the C-Stick held still, ZR -> C-Up and plain ZL/ZR all work in Majora. Hook room: 1780 of 1792 bytes (the hex digit
   table went).
+  Owner, same day: Super Mario 3D Land with ZL, ZR and the C-Stick on screen touches works, HOME Menu works, a restart
+  from NSA works (no ir crash). The 2DS not tried (no ZL, ZR or C-Stick; on an Old 3DS ir:rst works as stock).
 - [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
   on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
   The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the

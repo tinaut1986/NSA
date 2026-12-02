@@ -49,7 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
-| tag `v1.1.5` | **Beta**, published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
+| tag `v1.1.5` | **Stable** (promoted 2026-12-02 after Daggdroppen confirmed it on Reddit: Captain Toad and Hyrule Warriors), published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
 | tag `v1.1.4` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.4.md`): `feat/ir-touch-stick`, ZL, ZR and the C-Stick touch the screen and hold the Circle Pad, and on a New 3DS they work in every game (NSA's own ir:rst session). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.3` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.3.md`): button remapping with /luma on CTRNAND, another HID patch set aside, a warning at NSA's start. Promotes v1.1.0, v1.1.1 and v1.1.2 with it; published before the owner's console tests (they asked). |
 | tag `v1.1.2` | **Beta** (promoted with v1.1.3), published 2026-11-29 (notes: `docs/release-notes/v1.1.2.md`): Utilities -> Luma3DS updates Luma3DS to its latest release (boot.firm checked whole, `.bak` kept), the report reads the running Luma3DS's options and where it reads /luma, /luma on CTRNAND when Luma3DS starts from there. |
@@ -169,6 +169,11 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Chinese and Japanese line breaks in Remote install's FTP and web server cards and in progress dialogs (2026-12-02,
+  `fix/cjk-wrap`, #69: in Simplified Chinese the web server's text ran over its QR code). Both broke lines only at
+  spaces; now they break as `screen_draw_text_wrap` does (`screen_fit_line`). Seen in Azahar in zh, tw and ja (before
+  and after); `ui_snapshots.py` in Spanish shows no change. Not tried on a console: Remote install -> Web server on, in
+  Simplified Chinese, the text stays left of the QR code and a phone reads it; a progress dialog in Japanese.
 - [x] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`, in v1.1.5; Pillow-B on GBAtemp, New 2DS
   XL with v1.1.4: remapping on with no rules, they work in HOME Menu but not in games; off, they work). v1.1.4's start
   took one of ir:rst's two places with a session of its own; HOME Menu holds the other, so a game got none (its

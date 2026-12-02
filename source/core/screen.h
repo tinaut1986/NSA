@@ -70,6 +70,10 @@ float screen_get_char_width(char c, float scale);
 float screen_get_font_height(float scaleY);
 void screen_get_string_size(float* width, float* height, const char* text, float scaleX, float scaleY);
 void screen_get_string_size_wrap(float* width, float* height, const char* text, float scaleX, float scaleY, float wrapWidth);
+// How many bytes of `text` go on its first line when it is wrapped at `maxWidth`, as screen_draw_text_wrap breaks it: at
+// spaces, between Chinese and Japanese characters, and inside a word that has no room. At least one character (with any
+// space after the line's last word); the end of the text or a newline ends the line too (the newline is counted).
+size_t screen_fit_line(const char* text, float maxWidth, float scale);
 void screen_draw_string(const char* text, float x, float y, float scaleX, float scaleY, u32 colorId, bool centerLines);
 void screen_draw_string_wrap(const char* text, float x, float y, float scaleX, float scaleY, u32 colorId, bool centerLines, float wrapX);
 

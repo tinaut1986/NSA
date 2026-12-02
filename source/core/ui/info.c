@@ -48,7 +48,7 @@ static float info_bar_height(const info_data* infoData) {
 }
 
 // The text in a card of `width` at `x`: each line centred, as FBI laid out its progress text, and a line too wide for
-// the card broken at its spaces. Returns its height; draws it only when `draw`.
+// the card broken as screen_draw_text_wrap breaks it. Returns its height; draws it only when `draw`.
 static float info_text(const char* text, float x, float width, float y, bool draw) {
     const float maxWidth = width - 24;
     const float lineHeight = widget_text_height(WIDGET_TEXT_SCALE);
@@ -60,36 +60,18 @@ static float info_text(const char* text, float x, float width, float y, bool dra
         size_t len = end != NULL ? (size_t) (end - line) : strlen(line);
         size_t start = 0;
         do {
-            // The longest run of words from `start` that fits; one word too long stays whole.
-            size_t take = len - start;
-            for(;;) {
-                size_t n = take < sizeof(buf) ? take : sizeof(buf) - 1;
-                memcpy(buf, line + start, n);
-                buf[n] = '\0';
-                if(widget_text_width(buf, WIDGET_TEXT_SCALE) <= maxWidth) {
-                    break;
-                }
-
-                size_t space = n;
-                while(space > 0 && buf[space - 1] != ' ') {
-                    space--;
-                }
-
-                while(space > 0 && buf[space - 1] == ' ') {
-                    space--;
-                }
-
-                if(space == 0) {
-                    break;
-                }
-
-                take = space;
+            // What fits from `start`, broken as screen_draw_text_wrap breaks text: at spaces, between Chinese and
+            // Japanese characters, and inside a word too long for the card.
+            size_t n = len - start < sizeof(buf) ? len - start : sizeof(buf) - 1;
+            memcpy(buf, line + start, n);
+            buf[n] = '\0';
+            size_t take = screen_fit_line(buf, maxWidth, WIDGET_TEXT_SCALE);
+            size_t shown = take;
+            while(shown > 0 && buf[shown - 1] == ' ') {
+                shown--;
             }
 
-            if(take > sizeof(buf) - 1) {
-                take = sizeof(buf) - 1;
-            }
-
+            buf[shown] = '\0';
             if(draw) {
                 widget_text_centered(buf, x, x + width, lineY, WIDGET_TEXT_SCALE, theme()->palette->text);
             }

@@ -9,17 +9,22 @@ import re
 import struct
 import sys
 
-from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_ALL, UC_HOOK_INTR
+from unicorn import Uc, UC_ARCH_ARM, UC_MODE_ARM, UC_PROT_ALL, UC_HOOK_INTR, UC_HOOK_CODE
 from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
                                UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_CPSR, UC_ARM_REG_C13_C0_3)
 
 BASE = 0x100000
 KEYS_SITE = 0x1048EC
 CSTICK_SITE = 0x104A88
-START_SITE = 0x10061C         # ldr r5, =0x11351C, before the module's main loop
-INITIALIZE = 0x1041A8         # ir:rst's Initialize (session, period, raw): a stub here records its arguments
 PLACES = 0x114568             # ir:rst's two places {session, state}
-START_SESSION = 0x115A00 + 0x5F0
+START_SESSION = 0x1FF80030    # NSA's "session": APPMEMTYPE's address, in no place
+CPP_CONNECT_SITE = 0x105A24    # ldr r4, =0x1132D8 in the emulated Circle Pad Pro's connection
+CPP_KEYS_SITE = 0x105724       # ldrb r0, [sp, #0x61] after a Circle Pad Pro packet is read
+INIT_SITE = 0x104208          # cmp r0, #2 in Initialize (places sampling)
+SHUTDOWN_SITE = 0x103FA0      # cmp r0, #1 in Shutdown
+SHUTDOWN = 0x103F5C           # ir:rst's Shutdown (session)
+EXIT_SITE = 0x10097C          # bl 0x100D38 (frees the shared memory) after the main loop
+FREE = 0x100D38
 HOOK = 0x110900
 CFG = 0x112600
 TLS = 0x380000
@@ -54,7 +59,11 @@ def bl(src, dst):
 header = open(sys.argv[3]).read()
 keys_entry = int(re.search(r"REMAP_IR_KEYS_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 cstick_entry = int(re.search(r"REMAP_IR_CSTICK_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
-start_entry = int(re.search(r"REMAP_IR_START_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
+init_gate = int(re.search(r"REMAP_IR_INIT_GATE 0x([0-9A-F]+)u", header).group(1), 16)
+shutdown_gate = int(re.search(r"REMAP_IR_SHUTDOWN_GATE 0x([0-9A-F]+)u", header).group(1), 16)
+exit_entry = int(re.search(r"REMAP_IR_EXIT_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
+cpp_connect = int(re.search(r"REMAP_IR_CPP_CONNECT 0x([0-9A-F]+)u", header).group(1), 16)
+cpp_entry = int(re.search(r"REMAP_IR_CPP_ENTRY 0x([0-9A-F]+)u", header).group(1), 16)
 
 code = bytearray(open(sys.argv[1], "rb").read())
 hook = open(sys.argv[2], "rb").read()
@@ -62,9 +71,18 @@ assert struct.unpack_from("<I", code, KEYS_SITE - BASE)[0] == 0xE59F01E4, "stock
 assert struct.unpack_from("<I", code, CSTICK_SITE - BASE)[0] == 0xEB0029DE, "stock bl 0x10F208"
 assert not any(code[HOOK - BASE:0x111000 - BASE]) and not any(code[CFG - BASE:0x113000 - BASE])
 code[KEYS_SITE - BASE:KEYS_SITE - BASE + 4] = bl(KEYS_SITE, keys_entry)
-code[CSTICK_SITE - BASE:CSTICK_SITE - BASE + 4] = bl(CSTICK_SITE, cstick_entry)
-assert struct.unpack_from("<I", code, START_SITE - BASE)[0] == 0xE59F5418, "stock ldr r5, [pc, #1048]"
-code[START_SITE - BASE:START_SITE - BASE + 4] = bl(START_SITE, start_entry)
+off = cstick_entry - (CSTICK_SITE + 8)   # blx to the Thumb entry, as remapips.c writes it
+code[CSTICK_SITE - BASE:CSTICK_SITE - BASE + 4] = struct.pack("<I", 0xFA000000 | ((off & 2) << 23) | ((off >> 2) & 0xFFFFFF))
+assert struct.unpack_from("<I", code, INIT_SITE - BASE)[0] == 0xE3500002, "stock cmp r0, #2"
+code[INIT_SITE - BASE:INIT_SITE - BASE + 4] = bl(INIT_SITE, init_gate)
+assert struct.unpack_from("<I", code, SHUTDOWN_SITE - BASE)[0] == 0xE3500001, "stock cmp r0, #1"
+code[SHUTDOWN_SITE - BASE:SHUTDOWN_SITE - BASE + 4] = bl(SHUTDOWN_SITE, shutdown_gate)
+assert bytes(code[EXIT_SITE - BASE:EXIT_SITE - BASE + 4]) == bl(EXIT_SITE, FREE), "stock bl 0x100D38"
+code[EXIT_SITE - BASE:EXIT_SITE - BASE + 4] = bl(EXIT_SITE, exit_entry)
+assert struct.unpack_from("<I", code, CPP_CONNECT_SITE - BASE)[0] == 0xE59F41CC, "stock ldr r4, =0x1132D8"
+code[CPP_CONNECT_SITE - BASE:CPP_CONNECT_SITE - BASE + 4] = bl(CPP_CONNECT_SITE, cpp_connect)
+assert struct.unpack_from("<I", code, CPP_KEYS_SITE - BASE)[0] == 0xE5DD0061, "stock ldrb r0, [sp, #0x61]"
+code[CPP_KEYS_SITE - BASE:CPP_KEYS_SITE - BASE + 4] = bl(CPP_KEYS_SITE, cpp_entry)
 code[HOOK - BASE:HOOK - BASE + len(hook)] = hook
 code[CFG - BASE:CFG - BASE + SIZE] = table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40)
 
@@ -157,8 +175,7 @@ def keys_sample(keys, x=0, y=0):
     world["tick"] += 2681118   # 10 ms
     sp = STACK + 0x8000
     mu.mem_write(sp, struct.pack("<IIhhI", 0, 0, x, y, keys))
-    regs = {UC_ARM_REG_R1: 0x11111111, UC_ARM_REG_R2: 0x22222222, UC_ARM_REG_R3: 0x33333333, UC_ARM_REG_R4: 0x44444444,
-            UC_ARM_REG_R12: 0xCCCCCCCC}
+    regs = {UC_ARM_REG_R4: 0x44444444}   # r1-r3 and r12: written again by the loop before it reads them
     for r, v in regs.items():
         mu.reg_write(r, v)
     mu.reg_write(UC_ARM_REG_SP, sp)
@@ -250,33 +267,128 @@ check("turbo: given at once, then every other 50 ms", seen == [True] * 5 + [Fals
 check("turbo: ZL let go", keys_sample(0)[0] == 0)
 check("turbo: pressed again, given at once", keys_sample(ZL)[0] == ZR)
 
-# Before the main loop, once: on a New 3DS the hook takes ir:rst's second place and asks for sampling every 10 ms; on an
-# Old 3DS nothing (there ir:rst would use the infrared port). The replaced instruction's r5 either way.
-SCRATCH = SHARED + 0x800
-mu.mem_write(INITIALIZE, struct.pack("<6I", 0xE59F300C, 0xE8830007, 0xE3A00000, 0xE12FFF1E, 0, SCRATCH))
+# The Circle Pad Pro's packet (ir:USER, old games): at the caller's sp + 0x60, buttons in byte 1 (ZR bit 1, ZL bit 2);
+# the same rules as ir:rst's keys (HOME Menu's table here: ZL -> ZR, ZR -> ZL). r0 is the replaced load's.
+world["title"] = None
+world["tick"] += 3 * 268111856
+
+
+# The hook keeps the raw C-Stick in bytes 6-7 (the ring slot's spare ones), for a period with no new packet (0x105610).
+def cpp_packet(buttons, stick=(0x80, 0x80)):
+    sp = STACK + 0x8000
+    mu.mem_write(sp + 0x60, bytes([0x81, buttons, stick[0], stick[1], 0xFF, 0x55, 0x66, 0x77]))
+    regs = {UC_ARM_REG_R4: 0x44444444}
+    for r, v in regs.items():
+        mu.reg_write(r, v)
+    mu.reg_write(UC_ARM_REG_SP, sp)
+    mu.emu_start(CPP_KEYS_SITE, CPP_KEYS_SITE + 4, count=200000)
+    packet = bytes(mu.mem_read(sp + 0x60, 8))
+    kept = mu.reg_read(UC_ARM_REG_R4) == 0x44444444 and mu.reg_read(UC_ARM_REG_SP) == sp
+    return packet, mu.reg_read(UC_ARM_REG_R0), kept
+
+
+for given, expected in ((0x04, 0x02), (0x02, 0x04), (0x06, 0x06), (0x00, 0x00), (0x05, 0x03), (0x81, 0x81)):
+    packet, r0, kept = cpp_packet(given)
+    check(f"Circle Pad Pro: buttons {given:02X} -> {expected:02X} (r0: as read), the rest kept", packet == bytes([0x81, expected, 0x80, 0x80, 0xFF, 0x55, 0x80, 0x80]) and r0 == given and kept,
+          (packet.hex(), r0, kept))
+# A game with ZL -> C-Stick right: ZL hidden, the C-Stick pushed right. The raw axes are turned 45 degrees (0x10A030:
+# x = (a - b) / sqrt(2), y = (a + b) / sqrt(2)): a = +90, b = -91 give x = 128, y = 0.
+world["title"] = GAME
+world["tick"] += 3 * 268111856
+packet, r0, kept = cpp_packet(0x04, (0x91, 0x72))
+check("Circle Pad Pro, game: ZL -> C-Stick right (the raw one kept)", packet == bytes([0x81, 0x00, 0xDA, 0x25, 0xFF, 0x55, 0x91, 0x72]) and r0 == 4 and kept, (packet.hex(), r0, kept))
+packet, r0, kept = cpp_packet(0x02, (0x91, 0x72))
+check("Circle Pad Pro, game: ZR untouched, C-Stick untouched", packet == bytes([0x81, 0x02, 0x91, 0x72, 0xFF, 0x55, 0x91, 0x72]) and r0 == 2 and kept, (packet.hex(), r0, kept))
+world["title"] = None
+world["tick"] += 3 * 268111856
 mu.mem_map(0x1FF80000, 0x1000, UC_PROT_ALL)
-
-
-def start(memtype):
-    mu.mem_write(0x1FF80030, bytes([memtype]))
-    mu.mem_write(PLACES, bytes(16))
-    mu.mem_write(SCRATCH, bytes(12))
-    mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
-    mu.reg_write(UC_ARM_REG_R4, 0x44444444)
-    mu.emu_start(START_SITE, START_SITE + 4, count=10000)
-    return (mu.reg_read(UC_ARM_REG_R4), struct.unpack("<IIII", mu.mem_read(PLACES, 16)), struct.unpack("<III", mu.mem_read(SCRATCH, 12)),
-            mu.reg_read(UC_ARM_REG_SP) == STACK + 0x8000)
-
-
-r4, places, args, sp = start(7)
 from unicorn.arm_const import UC_ARM_REG_R5
-check("start, New 3DS: r5 as the stock code leaves it", mu.reg_read(UC_ARM_REG_R5) == 0x11351C and r4 == 0x44444444 and sp)
-check("start, New 3DS: second place taken, Initialize(it, 10 ms, calibrated)", places == (0, 0, START_SESSION, 1) and args == (START_SESSION, 10, 0),
-      (places, args))
-r4, places, args, sp = start(2)
-check("start, Old 3DS: nothing", places == (0, 0, 0, 0) and args == (0, 0, 0) and mu.reg_read(UC_ARM_REG_R5) == 0x11351C, (places, args))
 
-check("files asked for", opened == ["/nsa/remap/%016X.bin" % t for t in (GAME, CROSS, GAME, TURBOG)], opened)
+# The gates, in ir:rst's own Initialize and Shutdown: from the replaced compare to where the code goes next.
+INIT_EXITS = {0x104220: "get in", 0x104268: "start sampling", 0x104278: "refused"}
+SHUTDOWN_EXITS = {0x103FAC: "keep sampling", 0x103FE4: "stop sampling"}
+
+
+def run_to(site, exits, memtype, count, session=0x12345678):
+    mu.mem_write(0x1FF80030, bytes([memtype]))
+    mu.reg_write(UC_ARM_REG_R0, count)
+    mu.reg_write(UC_ARM_REG_R5, session)
+    mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+    where = []
+
+    def on_code(uc, address, size, data):
+        if address == SHUTDOWN and site == INIT_SITE:
+            where.append("Shutdown(%X)" % uc.reg_read(UC_ARM_REG_R0))   # called by the gate: returns at once
+            uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+        elif address in exits:
+            where.append(exits[address])
+            uc.emu_stop()
+
+    h = mu.hook_add(UC_HOOK_CODE, on_code)
+    mu.emu_start(site, 0x111000, count=100)
+    mu.hook_del(h)
+    return ", ".join(where) if where else None
+
+
+for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
+    new = memtype >= 6
+    for count, expected in ((0, "Shutdown(1FF80030), start sampling"), (1, "get in"), (2, "refused")):
+        got = run_to(INIT_SITE, INIT_EXITS, memtype, count)
+        check(f"Initialize, {kind}, {count} sampling: {expected}", got == expected, got)
+    for count, expected in ((0, "keep sampling" if new else "stop sampling"), (1, "keep sampling" if new else "stop sampling"), (2, "keep sampling")):
+        got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count)
+        check(f"Shutdown, {kind}, {count} sampling: {expected}", got == expected, got)
+for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
+    for count in (0, 1, 2):
+        got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count, session=START_SESSION)
+        check(f"Shutdown, {kind}, the start's session, {count} sampling: stop sampling", got == "stop sampling", got)
+
+# Leaving the main loop (the console turns off): Shutdown with the start's session, then the module's own free, with the
+# registers the stock call would have (r4-r11 and sp as they were).
+seen = []
+
+
+def on_exit_code(uc, address, size, data):
+    if address == SHUTDOWN:
+        seen.append(("shutdown", uc.reg_read(UC_ARM_REG_R0)))
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))   # returns at once
+    elif address == FREE:
+        seen.append(("free", uc.reg_read(UC_ARM_REG_LR), uc.reg_read(UC_ARM_REG_SP), uc.reg_read(UC_ARM_REG_R4)))
+        uc.emu_stop()
+
+
+mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+mu.reg_write(UC_ARM_REG_R4, 0x44444444)
+h = mu.hook_add(UC_HOOK_CODE, on_exit_code)
+mu.emu_start(EXIT_SITE, 0x111000, count=100)
+mu.hook_del(h)
+check("exit: Shutdown(the start's session), then the free, returning after the call", seen == [("shutdown", START_SESSION), ("free", EXIT_SITE + 4, STACK + 0x8000, 0x44444444)], seen)
+
+# A game connects to the emulated Circle Pad Pro: Shutdown with NSA's session first, then r4 as the replaced load
+# leaves it; r0-r3, r12, sp and the return kept.
+seen = []
+
+
+def on_connect_code(uc, address, size, data):
+    if address == SHUTDOWN:
+        seen.append(("shutdown", uc.reg_read(UC_ARM_REG_R0)))
+        for r in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3, UC_ARM_REG_R12):
+            uc.reg_write(r, 0xBAD)
+        uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
+
+
+regs = {UC_ARM_REG_R0: 0x10, UC_ARM_REG_R1: 0x11, UC_ARM_REG_R2: 0x12, UC_ARM_REG_R3: 0x13}   # r12: written there before read
+for r, v in regs.items():
+    mu.reg_write(r, v)
+mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
+h = mu.hook_add(UC_HOOK_CODE, on_connect_code)
+mu.emu_start(CPP_CONNECT_SITE, CPP_CONNECT_SITE + 4, count=100)
+mu.hook_del(h)
+kept = all(mu.reg_read(r) == v for r, v in regs.items()) and mu.reg_read(UC_ARM_REG_SP) == STACK + 0x8000
+check("Circle Pad Pro connection: NSA's sampling stopped, r4 = 0x1132D8, the rest kept",
+      seen == [("shutdown", START_SESSION)] and mu.reg_read(UC_ARM_REG_R4) == 0x1132D8 and kept, (seen, hex(mu.reg_read(UC_ARM_REG_R4)), kept))
+
+check("files asked for", opened == ["/nsa/remap/%016X.bin" % t for t in (GAME, CROSS, GAME, TURBOG, GAME)], opened)
 check("handles balanced (the hid:QTM session is kept)", handles["open"] == 1, handles["open"])
 print("all OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

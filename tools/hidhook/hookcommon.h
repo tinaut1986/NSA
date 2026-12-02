@@ -247,7 +247,6 @@ static s32 hook_read_file(title_state* t, void* out, u32 size, u32 offset, u32* 
 // the IR's after it).
 static void load_game(title_state* t, u32 offset) {
     static const char prefix[] = "/nsa/remap/";
-    static const char hex[] = "0123456789ABCDEF";
     u32 n = 0;
     for(; prefix[n] != 0; n++) {
         t->path[n] = prefix[n];
@@ -255,7 +254,8 @@ static void load_game(title_state* t, u32 offset) {
 
     for(int i = 15; i >= 0; i--) {
         u32 word = i >= 8 ? t->titleHigh : t->titleLow;
-        t->path[n++] = hex[(word >> ((i & 7) * 4)) & 0xF];
+        u32 digit = (word >> ((i & 7) * 4)) & 0xF;
+        t->path[n++] = (char) (digit + (digit < 10 ? '0' : 'A' - 10));   // no table: the IR hook's room is full
     }
 
     t->path[n++] = '.';

@@ -48,7 +48,7 @@
 <div class="hero">
   <div class="hero-text reveal">
     <h1><img src="assets/icon.png" alt="NSA icon" width="56" height="56" data-i18n-attr="alt:hero.icon">NSA</h1>
-    <p class="lead" data-i18n="hero.lead">An open source title manager for the Nintendo 3DS: install and manage titles, browse and view files, send games to another 3DS, and look after the console's own data. A fork of FBI with a new interface, new tools and its own updater.</p>
+    <p class="lead" data-i18n="hero.lead">An open source title manager for the Nintendo 3DS: install and manage titles, browse the SD card, send games to another 3DS, remap the buttons, update Luma3DS and look after the console's own data. A fork of FBI with a new interface, new tools and its own updater.</p>
     <p class="actions">
       <a class="btn" id="download" href="https://github.com/tinaut1986/NSA/releases/latest"><span data-i18n="hero.download">Download the latest release</span><span class="ver" id="stable-version"></span></a>
       <a class="btn alt" href="https://github.com/tinaut1986/NSA" data-i18n="hero.source">Source on GitHub</a>
@@ -83,38 +83,66 @@
   <h2 id="h-features" class="reveal" data-i18n="features.title">Features</h2>
   <div class="grid">
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5l5-5"/><path d="M12 4v12"/></svg><span data-i18n="install.card.title">Install</span></h3><ul>
-      <li data-i18n="install.card.1">CIAs and tickets from the SD card, from a computer on your network, or over the Internet with a URL or QR code</li>
-      <li data-i18n="install.card.2">Remote install history to install again</li>
-      <li data-i18n="install.card.3">Send a file or installed title to another 3DS running NSA (Wi-Fi or with no router); cut transfers resume</li>
-      <li data-i18n="install.card.4">Export an installed title as a CIA</li></ul></div>
+      <li data-i18n="install.card.1">CIAs, tickets and 3DSX from the SD card, from a computer on your network, or over the Internet with a URL or QR code; zip and 7z archives are unpacked into place</li>
+      <li data-i18n="install.card.2">Remote install keeps a history to install again, and its tiles and buttons can be moved or hidden</li>
+      <li data-i18n="install.card.3">Send files, or several titles at once, to another 3DS running NSA (Wi-Fi or with no router); cut transfers resume</li>
+      <li data-i18n="install.card.4">Export an installed title as a CIA; installing a game again keeps its save</li>
+      <li data-i18n="install.card.5">A download queue that keeps going in the background: pause, resume or reorder it</li>
+      <li data-i18n-html="install.card.6">A <code>.3dsx</code> in the HOME Menu as a real title, and DS games (<code>.nds</code>) with nds-bootstrap</li>
+      <li data-i18n-html="install.card.7">A web store's “Send to 3DS” button, or your phone, sends links to <code>http://3ds.local/</code>; the console asks before it downloads</li></ul></div>
 
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2-4h14l2 4"/><path d="M5 21v-10.15"/><path d="M19 21v-10.15"/><path d="M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/></svg><span data-i18n="store.title">Store</span></h3><ul>
-      <li data-i18n-html="store.1">Browse the homebrew of <a href="https://db.universal-team.net/">Universal-DB</a> with icons, search, filters and sorting</li>
-      <li data-i18n-html="store.2">Install an app's CIA or download its <code>.3dsx</code></li>
-      <li data-i18n="store.3">A mark shows what is already on the console</li></ul></div>
+      <li data-i18n-html="store.1">Browse all the homebrew of <a href="https://db.universal-team.net/">Universal-DB</a> with icons, pictures, search, filters and sorting</li>
+      <li data-i18n-html="store.2">Install an app's CIA or download its <code>.3dsx</code>, following its own steps as Universal-Updater does (zip, 7z, mods, plugins)</li>
+      <li data-i18n="store.3">A mark shows what is already on the console; uninstall it, or remove exactly the files its steps wrote</li>
+      <li data-i18n-html="store.4">Add your own stores (<code>.unistore</code>) by QR code or link</li>
+      <li data-i18n-html="store.5">A red warning first for apps that write to <code>boot.firm</code>, <code>/luma</code> or <code>/gm9</code></li></ul></div>
 
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg><span data-i18n="titles.title">Titles, tickets and data</span></h3><ul>
-      <li data-i18n="titles.1">Titles as rows or an icon grid, with filters, search and sorting; updates and DLC grouped under their game</li>
-      <li data-i18n="titles.2">Launch, delete, extract icon, browse save data</li>
-      <li data-i18n="titles.3">Back up, restore and send save, extra and SpotPass data; finds Checkpoint backups</li>
+      <li data-i18n="titles.1">Titles as rows or an icon grid, with filters, search and sorting; updates and DLC grouped under their game, and the game card in the console too</li>
+      <li data-i18n="titles.2">Launch, delete, extract the icon or ExeFS, browse save data; the console's own software is marked in red</li>
+      <li data-i18n="titles.3">Back up, restore and send save, extra and SpotPass data, also the game card's; finds Checkpoint backups</li>
       <li data-i18n="titles.4">Tickets, Ext Save Data, Pending titles; DS cartridge saves</li>
-      <li data-i18n="titles.5">Optional web page to manage the console from your computer's browser, protected by a PIN</li></ul></div>
+      <li data-i18n="titles.5">Mark several titles to send, export as CIAs or delete them at once; a game's mods (LayeredFS) can go with it</li></ul></div>
 
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-14a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2"/></svg><span data-i18n="files.title">Files</span></h3><ul>
-      <li data-i18n="files.1">Browse the SD card: copy, cut, rename, delete, new folder</li>
+      <li data-i18n="files.1">Browse the SD card: copy, cut, rename, delete, new folder; select several items at once</li>
       <li data-i18n="files.2">Picture viewer (PNG, JPEG, BMP, GIF, TGA, 3D photos), text viewer/editor, audio player (MP3, WAV, FLAC, Ogg Vorbis)</li>
-      <li data-i18n-html="files.3">Run a <code>.3dsx</code> from the list (needs Luma3DS)</li></ul></div>
+      <li data-i18n-html="files.3">Run a <code>.3dsx</code> from the list (needs Luma3DS)</li>
+      <li data-i18n="files.4">Extract .zip and .7z; Calculate size shows what takes the room, biggest first</li></ul></div>
+
+    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M7 10h3v-3l-3.5-3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1-3 3l-6-6a6 6 0 0 1-8-8l3.5 3.5"/></svg><span data-i18n="utils.title">Utilities</span></h3><ul>
+      <li data-i18n="utils.1">What Rosalina or GodMode9 were opened for, in one list</li>
+      <li data-i18n-html="utils.2">Luma3DS: see which version runs and update it to the latest release (the old <code>boot.firm</code> is kept)</li>
+      <li data-i18n="utils.3">DSP firmware for homebrew sound: dump the console's, or put OpenDSP, an open source one</li>
+      <li data-i18n="utils.4">Game patching on or off, what takes the room on the whole SD card, Restart and Power off</li></ul></div>
+
+    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M2 6m0 2a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-16a2 2 0 0 1-2-2z"/><path d="M6 12h4m-2-2v4"/><path d="M15 11v.01"/><path d="M18 13v.01"/></svg><span data-i18n="remap.title">Button remapping</span></h3><ul>
+      <li data-i18n="remap.1">Other buttons in every game and the HOME Menu, or only in the games you choose, without Rehid</li>
+      <li data-i18n="remap.2">Turbo, buttons that touch the screen or hold the Circle Pad, D-Pad and Circle Pad swapped, dead zones</li>
+      <li data-i18n="remap.3">On a New 3DS, ZL, ZR and the C-Stick work in every game, also those made for the original 3DS</li>
+      <li data-i18n="remap.4">Check the remapping tells whether it works, and why not; it needs Luma3DS 13.0 or newer</li></ul></div>
+
+    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M5 5m0 1a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-12a1 1 0 0 1-1-1z"/><path d="M9 9h6v6h-6z"/><path d="M3 10h2"/><path d="M3 14h2"/><path d="M10 3v2"/><path d="M14 3v2"/><path d="M21 10h-2"/><path d="M21 14h-2"/><path d="M14 21v-2"/><path d="M10 21v-2"/></svg><span data-i18n="system.title">System</span></h3><ul>
+      <li data-i18n="system.1">The console's model, versions, network, battery and storage</li>
+      <li data-i18n="system.2">Wi-Fi connections saved, edited or set up from a QR code; date and time from the Internet; custom screen brightness</li>
+      <li data-i18n="system.3">Hardware tests: buttons, touch screen, sticks (with a view to spot drift), sliders and motion sensors</li></ul></div>
+
+    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg><span data-i18n="web.title">Web page and FTP</span></h3><ul>
+      <li data-i18n="web.1">Manage the console from a browser: titles, saves, files, the Store, button remapping, utilities, Wi-Fi, brightness and clock, and its screens live</li>
+      <li data-i18n="web.2">Off until you turn it on, and protected by a PIN: new at each start, fixed, or none</li>
+      <li data-i18n="web.3">FTP server for any file manager, on port 5021, 5000 or 21; both servers can keep working with the lid closed</li></ul></div>
 
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M10.36 3.6l-8.16 14.1a1.88 1.88 0 0 0 1.64 2.82h16.32a1.88 1.88 0 0 0 1.64-2.82l-8.16-14.1a1.88 1.88 0 0 0-3.28 0z"/><path d="M12 16h.01"/></svg><span data-i18n="adv.title">Advanced</span></h3><p data-i18n="adv.text">Behind a warning: browse and modify CTR NAND, TWL NAND, TWL photos and sounds, system save data, and dump the raw NAND to the SD. Only with NSA installed as a CIA, or run as a 3DSX under Luma3DS. A wrong change can stop the console from starting.</p></div>
 
     <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 1 0-18c4.97 0 9 3.58 9 8c0 1.06-.47 2.08-1.32 2.83s-1.99 1.17-3.18 1.17h-2.5a2 2 0 0 0-1 3.75a1.3 1.3 0 0 1-1 2.25"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg><span data-i18n="look.title">Look and feel</span></h3><ul>
-      <li data-i18n="look.1">Customisable main menu; interactive guide</li>
-      <li data-i18n="look.2">Three themes (Cards, Pixel, HOME), day/night colours, accent colours</li>
-      <li data-i18n="look.3">10 languages incl. English, Spanish, Catalan, French, German, Italian, Portuguese, Russian, Japanese, Chinese</li>
-      <li data-i18n="look.4">Stereoscopic 3D, touch and buttons, optional sounds and generated background music</li>
-      <li data-i18n="look.5">Self-updater with Stable and Beta channels</li></ul></div>
+      <li data-i18n="look.1">A main menu you lay out as a grid, each entry big or small; an interactive guide</li>
+      <li data-i18n="look.2">Three themes (Cards, Pixel, HOME) and your own, colour by colour; day/night colours, accent colours</li>
+      <li data-i18n="look.3">11 languages: English, Spanish, Catalan, French, German, Italian, Portuguese, Russian, Japanese, Simplified and Traditional Chinese</li>
+      <li data-i18n="look.4">Stereoscopic 3D, an animated background, touch and buttons, optional sounds; background music generated or from your own songs</li>
+      <li data-i18n="look.5">Self-updater with Stable and Beta channels; the changelog in your language</li></ul></div>
 
-    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg><span data-i18n="dev.title">For developers</span></h3><p data-i18n-html="dev.text">An FTP server (port 5021, on by default in Settings) serves the SD card. See the <a href="https://github.com/tinaut1986/NSA">repository</a>.</p></div>
+    <div class="card reveal"><h3><svg class="icon" viewBox="0 0 24 24"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg><span data-i18n="dev.title">For developers</span></h3><p data-i18n-html="dev.text">NSA is open source (MIT): read the code, build it or send a pull request on <a href="https://github.com/tinaut1986/NSA">GitHub</a>.</p></div>
   </div>
 </section>
 
@@ -125,6 +153,8 @@
     <figure class="reveal"><button type="button" class="shot"><img src="images/titles.png" alt="Titles" loading="lazy" data-i18n-attr="alt:shots.titles"></button><figcaption data-i18n="shots.titles">Titles</figcaption></figure>
     <figure class="reveal"><button type="button" class="shot"><img src="images/store.png" alt="Universal-DB Store" loading="lazy" data-i18n-attr="alt:shots.store"></button><figcaption data-i18n="shots.store">Universal-DB Store</figcaption></figure>
     <figure class="reveal"><button type="button" class="shot"><img src="images/files.png" alt="File browser" loading="lazy" data-i18n-attr="alt:shots.files"></button><figcaption data-i18n="shots.files">File browser</figcaption></figure>
+    <figure class="reveal"><button type="button" class="shot"><img src="images/what-takes-the-room.png" alt="What takes the room" loading="lazy" data-i18n-attr="alt:shots.room"></button><figcaption data-i18n="shots.room">What takes the room</figcaption></figure>
+    <figure class="reveal"><button type="button" class="shot"><img src="images/utilities.png" alt="Utilities" loading="lazy" data-i18n-attr="alt:shots.utils"></button><figcaption data-i18n="shots.utils">Utilities</figcaption></figure>
     <figure class="reveal"><button type="button" class="shot"><img src="images/remote-install.png" alt="Remote install" loading="lazy" data-i18n-attr="alt:shots.remote"></button><figcaption data-i18n="shots.remote">Remote install</figcaption></figure>
     <figure class="reveal"><button type="button" class="shot"><img src="images/web-screen.png" alt="Web interface" loading="lazy" data-i18n-attr="alt:shots.web"></button><figcaption data-i18n="shots.web">Web interface</figcaption></figure>
   </div>
@@ -132,7 +162,7 @@
 
 <section id="install" aria-labelledby="h-install">
   <h2 id="h-install" class="reveal" data-i18n="guide.title">Install guide</h2>
-  <p class="reveal" data-i18n-html="guide.need"><strong>You need:</strong> a Nintendo 3DS family console (Old or New 3DS/2DS) with custom firmware. As with FBI, NSA does not work on a console without custom firmware. Some tools need <a href="https://github.com/LumaTeam/Luma3DS">Luma3DS</a>.</p>
+  <p class="reveal" data-i18n-html="guide.need"><strong>You need:</strong> a Nintendo 3DS family console (Old or New 3DS/2DS) with custom firmware. As with FBI, NSA does not work on a console without custom firmware. Some tools need <a href="https://github.com/LumaTeam/Luma3DS">Luma3DS</a>; button remapping needs Luma3DS 13.0 or newer.</p>
   <div class="steps">
     <div class="card reveal">
       <h3 data-i18n="guide.cia.h">As a CIA (recommended)</h3>
@@ -158,11 +188,12 @@
   <h2 id="h-faq" class="reveal" data-i18n="nav.faq">FAQ</h2>
   <details class="reveal"><summary data-i18n="faq.fbi.q">Do I still need FBI?</summary><p data-i18n-html="faq.fbi.a">No. NSA is a fork of FBI 2.6.1 and keeps FBI's tools: installing CIAs and tickets from the SD card, from your network (<code>servefiles</code>-style), by URL or by QR code; titles, pending titles, tickets, ext save data and system save data; DS cartridge saves; browsing the SD card and NAND; and dumping the NAND. It is installed as a separate app, with its own title ID and its data in <code>sdmc:/nsa/</code>, so it does not overwrite FBI. You can keep both, but NSA alone is enough. You only need a CIA installer (FBI works) once, to install NSA the first time.</p></details>
   <details class="reveal"><summary data-i18n="faq.cfw.q">Does it work without custom firmware?</summary><p data-i18n="faq.cfw.a">No, same as FBI.</p></details>
-  <details class="reveal"><summary data-i18n="faq.consoles.q">Which consoles are supported?</summary><p data-i18n="faq.consoles.a">The 3DS family. The README's screenshots come from a New 3DS XL and a 2DS; some newer features have so far run only in an emulator, so please report anything that fails on your model.</p></details>
+  <details class="reveal"><summary data-i18n="faq.consoles.q">Which consoles are supported?</summary><p data-i18n="faq.consoles.a">The whole 3DS family: Old and New 3DS and 2DS, XL or not. NSA is tested on a New 3DS XL and a 2DS; please report anything that fails on your model.</p></details>
   <details class="reveal"><summary data-i18n="faq.channels.q">What is the difference between Stable and Beta?</summary><p data-i18n-html="faq.channels.a">Stable = <code>master</code>, the newest stable release. Beta = <code>release</code>, newer features that are not yet merged into <code>master</code>. A beta calls itself X.Y.Z-beta in the app.</p></details>
-  <details class="reveal"><summary data-i18n="faq.files.q">Where does NSA keep its files?</summary><p data-i18n-html="faq.files.a">In <code>sdmc:/nsa/</code> on the SD card, including the transfer log <code>transfer-log.txt</code>.</p></details>
+  <details class="reveal"><summary data-i18n="faq.files.q">Where does NSA keep its files?</summary><p data-i18n-html="faq.files.a">In <code>sdmc:/nsa/</code> on the SD card: its settings, your themes (<code>themes/</code>) and songs (<code>music/</code>), files received (<code>received/</code>) and the transfer log <code>transfer-log.txt</code>.</p></details>
   <details class="reveal"><summary data-i18n="faq.games.q">Can you give me games?</summary><p data-i18n="faq.games.a">No. NSA does not provide or support pirated content.</p></details>
-  <details class="reveal"><summary data-i18n="faq.safe.q">Is the web page / FTP safe?</summary><p data-i18n="faq.safe.a">The web page is off until you enable it and is protected by a PIN, but it is plain HTTP: use it only on your own network.</p></details>
+  <details class="reveal"><summary data-i18n="faq.safe.q">Is the web page / FTP safe?</summary><p data-i18n="faq.safe.a">Both are plain HTTP and FTP, with no encryption: use them only on your own network. The web page is off until you turn it on and asks for a PIN (new at each start, fixed or none, in Settings); both servers can be turned off in Settings or from Remote install.</p></details>
+  <details class="reveal"><summary data-i18n="faq.remap.q">Does button remapping need Rehid?</summary><p data-i18n-html="faq.remap.a">No. Since 1.1, NSA patches the console's own button modules through Luma3DS 13.0 or newer, with its option “Enable loading external FIRMs and modules” on (NSA offers to turn it on). If Rehid is installed, NSA moves its remappings over and uninstalls it. If the remapping does not work, Button remapping → Check the remapping writes <code>/nsa/remap-report.txt</code>: attach that file to your report.</p></details>
 </section>
 
 <section id="report" aria-labelledby="h-report">
@@ -170,7 +201,7 @@
   <div class="card reveal">
   <p data-i18n-html="report.intro">Found a bug or have an idea? <a href="https://discord.gg/TsE89qj6PE">Join the Discord</a> or <a href="https://github.com/tinaut1986/NSA/issues/new/choose">open a GitHub issue</a>. Please include:</p>
   <ul>
-    <li data-i18n-html="report.1"><strong>NSA version</strong> (Settings / System page, e.g. v0.8.4 or a beta)</li>
+    <li data-i18n-html="report.1"><strong>NSA version</strong> (Settings / System page, e.g. v1.1.4 or a beta)</li>
     <li data-i18n-html="report.2"><strong>Console model:</strong> Old or New 3DS / 2DS, and size (XL or not)</li>
     <li data-i18n-html="report.3"><strong>Firmware and CFW</strong> (e.g. 11.17 with Luma3DS)</li>
     <li data-i18n-html="report.4"><strong>Steps to reproduce</strong>, what you expected and what happened</li>

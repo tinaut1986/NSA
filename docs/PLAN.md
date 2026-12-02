@@ -169,6 +169,11 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Chinese and Japanese line breaks in Remote install's FTP and web server cards and in progress dialogs (2026-12-02,
+  `fix/cjk-wrap`, #69: in Simplified Chinese the web server's text ran over its QR code). Both broke lines only at
+  spaces; now they break as `screen_draw_text_wrap` does (`screen_fit_line`). Seen in Azahar in zh, tw and ja (before
+  and after); `ui_snapshots.py` in Spanish shows no change. Not tried on a console: Remote install -> Web server on, in
+  Simplified Chinese, the text stays left of the QR code and a phone reads it; a progress dialog in Japanese.
 - [x] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`, in v1.1.5; Pillow-B on GBAtemp, New 2DS
   XL with v1.1.4: remapping on with no rules, they work in HOME Menu but not in games; off, they work). v1.1.4's start
   took one of ir:rst's two places with a session of its own; HOME Menu holds the other, so a game got none (its

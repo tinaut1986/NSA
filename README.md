@@ -127,10 +127,18 @@ What Luma3DS's Rosalina menu or GodMode9 were opened for, in one list:
 
 - **DSP firmware** (`/3ds/dspfirm.cdc`, the sound of homebrew): dump the console's, or put
   [OpenDSP](https://github.com/Cellenseres/OpenDSP), an open source one, from GitHub or from the copy NSA carries.
+- **Luma3DS**: which version the console runs, and an update to its latest release (NSA checks the whole download
+  before it touches `boot.firm`, and keeps the old one as `boot.firm.bak`).
 - **Game patching**: Luma3DS's option, on or off.
 - **What takes the room** on the whole SD card.
-- **Button remapping** with [Rehid](https://github.com/hax0kartik/rehid): other buttons in every game, or in one
-  (turbo, buttons that touch the screen, the Circle Pad as D-Pad...). NSA installs Rehid from its GitHub release.
+- **Button remapping**: other buttons in every game and the HOME Menu, plus a remapping of their own for the games you
+  choose (it works the next time the game starts). Any buttons, ZL, ZR and the C-Stick too, and combinations of them:
+  turbo, buttons that touch the screen or hold the Circle Pad, the D-Pad and the Circle Pad swapped, zones of the touch
+  screen and dead zones. On a New 3DS, ZL, ZR and the C-Stick work in every game, also in those made for the original
+  3DS. No Rehid: NSA patches the console's own button modules through Luma3DS 13.0 or newer (its option "Enable loading
+  external FIRMs and modules" on; NSA offers to turn it on). With Rehid installed, its remappings move to NSA and Rehid
+  is uninstalled. **Check the remapping** says whether it works, and why not, and writes `/nsa/remap-report.txt` to
+  send with a report.
 - **Restart** and **Power off**.
 
 <p align="center">
@@ -232,8 +240,8 @@ version comes from the git tags (`tools/version.sh`).
   [quirc](https://github.com/dlbeer/quirc).
 - Open source DSP firmware: [OpenDSP](https://github.com/Cellenseres/OpenDSP) by Cellenseres (BSD 2-Clause, the
   licence in `romfs/opendsp/LICENSE.txt`). NSA carries a copy of its `opendsp.cdc` for consoles without internet.
-- Button remapping: [Rehid](https://github.com/hax0kartik/rehid) by hax0kartik, downloaded from its GitHub release (not
-  carried by NSA).
+- Button remapping: NSA's own patches of the console's button modules. Versions before 1.1 used
+  [Rehid](https://github.com/hax0kartik/rehid) by hax0kartik, whose remappings NSA can still take over.
 - DS games in the HOME Menu: [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap) and its
   [forwarder pack](https://github.com/RocketRobz/NTR_Forwarder) by the DS-Homebrew team and RocketRobz, and Olmectron's
   forwarder template, all downloaded when needed.

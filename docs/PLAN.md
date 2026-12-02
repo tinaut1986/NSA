@@ -49,6 +49,8 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.5` | **Beta**, published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
+| tag `v1.1.4` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.4.md`): `feat/ir-touch-stick`, ZL, ZR and the C-Stick touch the screen and hold the Circle Pad, and on a New 3DS they work in every game (NSA's own ir:rst session). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.3` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.3.md`): button remapping with /luma on CTRNAND, another HID patch set aside, a warning at NSA's start. Promotes v1.1.0, v1.1.1 and v1.1.2 with it; published before the owner's console tests (they asked). |
 | tag `v1.1.2` | **Beta** (promoted with v1.1.3), published 2026-11-29 (notes: `docs/release-notes/v1.1.2.md`): Utilities -> Luma3DS updates Luma3DS to its latest release (boot.firm checked whole, `.bak` kept), the report reads the running Luma3DS's options and where it reads /luma, /luma on CTRNAND when Luma3DS starts from there. |
 | tag `v1.1.1` | **Beta** (promoted with v1.1.3), published 2026-11-29 (notes: `docs/release-notes/v1.1.1.md`): the remapping's diagnostics (Check the remapping, `/nsa/remap-report.txt`, the hooks' own report), warnings when a game's remapping cannot be used, Luma3DS 13.0 required. |
@@ -167,6 +169,54 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [x] ZL, ZR and the C-Stick in games with the remapping on (2026-12-01, `fix/ir-places`, in v1.1.5; Pillow-B on GBAtemp, New 2DS
+  XL with v1.1.4: remapping on with no rules, they work in HOME Menu but not in games; off, they work). v1.1.4's start
+  took one of ir:rst's two places with a session of its own; HOME Menu holds the other, so a game got none (its
+  Initialize 'succeeds' with nothing, and its Shutdown stops sampling for all until a restart). Now the start's
+  Initialize uses a session in no place, and on a New 3DS two calls in ir:rst (Initialize's `cmp r0, #2` at 0x104208,
+  Shutdown's `cmp r0, #1` at 0x103FA0) count that sampling: programs only get in, and none stops it. A v1.1.4 patch
+  reads as not current (written again). Emulator test (`test_emu_ir.py`) and host test pass; not tried on a console:
+  turn the remapping on with no rules, restart, try ZL/ZR/C-Stick in a game, leave it and open another; then an Old
+  3DS game; the 2DS (Old) must work as before.
+  First try on the New 3DS XL (owner, 2026-12-01): ZL/ZR not working in Majora's Mask 3D (not understood yet), and ir
+  crashed at 0x104920 on NSA's restart (dump `crash_dump_00000004`, far 0x10): the module frees its shared memory
+  after its main loop (0x100D38, called at 0x10097C) while sampling, which nothing stopped any more, still runs. Now a
+  call there runs Shutdown with the start's session first, which the gate lets stop sampling; `ir_cstick` became Thumb
+  behind an ARM stub for the room (1736 of 1792 bytes). A patch of the first build reads as not current.
+  Majora: HOME Menu has ZL/ZR and Majora without the remapping too; with it, not. Majora joined the start's sampling
+  (10 ms) instead of starting its own, as it does in the stock module once HOME Menu lets go; v1.1.4 did the same.
+  Now the init gate, when no place samples, stops the start's sampling (Shutdown with its session) and lets the
+  program start it as stock; a second program gets in, as stock (1768 of 1792 bytes).
+  Still no ZL/ZR in Majora. Split on the console (owner, 2026-12-02): HID's patch alone: they work; the IR patch with
+  its two old calls only (v1.1.3's): they work; any build that keeps ir:rst sampling: they do not. Majora reads them
+  through the Circle Pad Pro (ir:USER), emulated by the module from the same hardware (object 0x114134, state at +8: 2
+  on, 1 standby; 0x109150 turns it on and fails when it is already on). Its emulation's power-on (0x1063B4) failed with
+  ir:rst holding the hardware. Now: no start at boot (HOME Menu starts ir:rst; the Shutdown gate keeps it), a call at
+  0x1063B4 stops NSA's sampling when the hardware is on, and a call at 0x105724 gives each Circle Pad Pro packet's ZL
+  and ZR the rules (its C-Stick not yet: room; 1784 of 1792 bytes, with --use-blx). To try: Majora with no rules (ZL/ZR
+  work), with a rule on ZL (it must win), an Old 3DS game without Circle Pad Pro with a ZL rule, HOME Menu, a restart.
+  Still none in Majora (owner). With Rosalina's debugger (gdb on port 4000, `attach` to ir, pid 26): the hardware
+  object's byte +0xC is a mode, bit 0 the emulated Circle Pad Pro, bit 1 ir:rst. Majora reads through the emulation
+  (0x105708 hit with the v1.1.3 patch). With NSA's sampling on, Majora connects (mode 3) and then disconnects again
+  (0x105910, ir:USER's Disconnect): connecting while ir:rst samples skips the interrupt (0x1087C8). The power-on call
+  (0x1063B4) was never reached; replaced by a call at 0x105A24 in the connection (0x105A04, mutex held) that stops
+  NSA's sampling first (1780 of 1792 bytes). Breakpoints in a running game drop its Circle Pad Pro: reopen the game.
+  Owner, 2026-12-02, New 3DS XL: Majora with the remapping on and no rules: ZL/ZR work; with ZL -> A: ZL gives A.
+  Still to try: an Old 3DS game without Circle Pad Pro with a ZL rule, HOME Menu, a restart from NSA (no ir crash),
+  the 2DS as before. A rule's C-Stick move is now given to Circle Pad Pro games too (raw 0x80 + 126 for CPAD_MAX;
+  room made: one stop routine for the gates, the two ARM entries jump to their Thumb code, the C-Stick hook is reached
+  with a `blx` the patch writes; 1784 of 1792 bytes).
+  Owner, 2026-12-02, Majora: all four C-Stick directions from a ZR rule, once the raw axes are turned back 45 degrees
+  (0x10A030 gives x = (a - b) / sqrt(2), y = (a + b) / sqrt(2); the hook writes a = (x + y) * 37 >> 6, b = (y - x) * 37
+  >> 6). A rule from one of HID's buttons (R -> C-Stick) only acted while ZL, ZR or the C-Stick were in use: the
+  hardware interrupts only on a change, and a period with no new packet (Receive with r1 = 2, 0x105604) resent the last
+  one without the hook. Now that period goes through the hook with the last packet as read (buttons kept at 0x1140AB,
+  the raw C-Stick in the ring slot's spare bytes 0x1140B2, written by the hook); a first try sent the module's neutral
+  packet instead and a C-Stick held still was centred every period. Owner, same day, build ed90dbb: R -> C-Stick alone,
+  the C-Stick held still, ZR -> C-Up and plain ZL/ZR all work in Majora. Hook room: 1780 of 1792 bytes (the hex digit
+  table went).
+  Owner, same day: Super Mario 3D Land with ZL, ZR and the C-Stick on screen touches works, HOME Menu works, a restart
+  from NSA works (no ir crash). The 2DS not tried (no ZL, ZR or C-Stick; on an Old 3DS ir:rst works as stock).
 - [ ] Button remapping with /luma on CTRNAND, and a warning at NSA's start (2026-11-30, `fix/remap-verdict`; Daggdroppen
   on Reddit, Luma3DS 13.5 started from CTRNAND: the remapping ran, yet the report's verdict said Luma3DS "never sees" it).
   The verdict no longer stops at "/luma read from CTRNAND" (since v1.1.2 the patches go there, `luma_path`). Turning the

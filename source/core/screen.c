@@ -1139,6 +1139,22 @@ void screen_get_string_size_wrap(float* width, float* height, const char* text, 
     screen_wrap_string(NULL, NULL, NULL, NULL, width, height, text, 0, wrapWidth, scaleX, scaleY, true);
 }
 
+size_t screen_fit_line(const char* text, float maxWidth, float scale) {
+    u32 chars = 0;
+    u32 numLines = 0;
+    screen_wrap_string(&chars, NULL, NULL, &numLines, NULL, NULL, text, 1, maxWidth, scale, scale, true);
+
+    // The line's characters as bytes; at least one, so that a caller always moves on.
+    const uint8_t* p = (const uint8_t*) text;
+    u32 code = 0;
+    ssize_t units = 0;
+    for(u32 i = 0; *p && (i < chars || i == 0) && (units = decode_utf8(&code, p)) > 0; i++) {
+        p += units;
+    }
+
+    return (size_t) ((const char*) p - text);
+}
+
 static void screen_draw_string_internal(const char* text, float x, float y, float scaleX, float scaleY, u32 color, bool centerLines, bool wrap, float wrapX) {
     if(text == NULL) {
         return;

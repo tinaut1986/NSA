@@ -1855,39 +1855,37 @@ static void remoteinstall_draw_cell(float x, float y, float w, const char* label
 
 // `text` wrapped up to `right`: the lines above `belowY` start at `x` (beside the icon), the rest at `leftX` (under it).
 static void remoteinstall_draw_flow(const char* text, float x, float y, float scale, u32 color, float right, float belowY, float leftX) {
+    // Broken as screen_draw_text_wrap breaks it (between Chinese and Japanese characters too), each line as wide as
+    // its place allows.
     float lineHeight = widget_text_height(scale) + 2;
-    char line[192] = "";
     const char* p = text;
+    while(*p == ' ') {
+        p++;
+    }
+
     while(*p != '\0') {
-        const char* end = p;
-        while(*end != '\0' && *end != ' ') {
-            end++;
-        }
-
-        char word[64];
-        size_t n = (size_t) (end - p) < sizeof(word) - 1 ? (size_t) (end - p) : sizeof(word) - 1;
-        memcpy(word, p, n);
-        word[n] = '\0';
-
-        char joined[192];
-        snprintf(joined, sizeof(joined), "%s%s%s", line, line[0] != '\0' ? " " : "", word);
         float lineX = y < belowY ? x : leftX;
-        if(line[0] != '\0' && widget_text_width(joined, scale) > right - lineX) {
-            screen_draw_text(line, lineX, y, scale, color);
-            y += lineHeight;
-            snprintf(line, sizeof(line), "%s", word);
-        } else {
-            snprintf(line, sizeof(line), "%s", joined);
+        size_t n = screen_fit_line(p, right - lineX, scale);
+
+        char line[192];
+        size_t shown = n;
+        while(shown > 0 && (p[shown - 1] == ' ' || p[shown - 1] == '\n')) {
+            shown--;
         }
 
-        p = end;
+        if(shown > sizeof(line) - 1) {
+            shown = sizeof(line) - 1;
+        }
+
+        memcpy(line, p, shown);
+        line[shown] = '\0';
+        screen_draw_text(line, lineX, y, scale, color);
+        y += lineHeight;
+
+        p += n;
         while(*p == ' ') {
             p++;
         }
-    }
-
-    if(line[0] != '\0') {
-        screen_draw_text(line, y < belowY ? x : leftX, y, scale, color);
     }
 }
 

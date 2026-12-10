@@ -928,6 +928,22 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- [ ] FTP sessions on Linux and the Old 3DS (2026-12-11, `fix/ftp-more-sessions`; issue #36, Phibonacci: on Linux
+  Dolphin's actions took a few seconds half the time). Seen through a logging proxy with Dolphin on Linux (KIO 6.6): KIO
+  opens five connections per host in each process, Dolphin's own (which stat every file for the previews) and the
+  thumbnail worker's, so up to ten; NSA's sixth got "421 Too many connections" (the job failed, at times the kioworker
+  crashed) and the server's thread waited up to 2 s for an eviction, accepting no one. The SOC service gives the app
+  some 16 sockets whatever its buffer (4 MB changed nothing; a listen queue of 16 took three of them): five sessions
+  can all open data connections, six cannot (425, resets), so five stay. Now: (1) a client that finds the five taken
+  waits in the listen queue (6) while the idlest session that has waited 1 s (was 3) is sent away with "421 Idle
+  connection closed" (KIO reconnects); one that had a command unread stays and the next is asked. (2) A session waits
+  for its next command itself for 50 ms, then parks; the server's thread watches every parked one in one poll() (as
+  ftpd), so idle sessions no longer cost a SOC request each. (3) The 64 KB transfer buffer comes with the first
+  transfer. Claude, 2026-12-11, New 3DS XL and 2DS, DEBUG: Dolphin through twelve folders and five uploads of a
+  1.5 MB .3dsx plus log downloads: no 421 at connect (dozens before), no KIO error; folders in 0.15-0.8 s (two at
+  1.2-1.6 s on the 2DS); speed with four or nine idle sessions as with none (N3DS 1.1/1.5 MB/s, 2DS 0.5/0.6); ten
+  clients listing at once: 0-1 failures (4-8 before). Left: the owner's own Dolphin use, FileZilla and WinSCP as
+  before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
 - [ ] FTP from Dolphin (2026-11-10, `fix/ftp-list-file`; issue #36): browsing hung or loaded for a long time. Seen
   through a logging proxy on the 2DS with Dolphin for Windows (KIO's ftp worker, which opens up to 5 connections per
   server): (1) `LIST <file>` answered 550, and KIO stats every file that way: now one line for the file (`NLST`, `MLSD`

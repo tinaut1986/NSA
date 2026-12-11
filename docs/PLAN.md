@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.6` | **Stable** (straight away on the owner's word, 2026-12-02), published 2026-12-02 (notes: `docs/release-notes/v1.1.6.md`): `fix/cjk-wrap`, #69: Remote install's cards and progress text break Chinese and Japanese lines (the web server's text ran over its QR code). Seen in Azahar only (see "Pending tests"). |
 | tag `v1.1.5` | **Stable** (promoted 2026-12-02 after Daggdroppen confirmed it on Reddit: Captain Toad and Hyrule Warriors), published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
 | tag `v1.1.4` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.4.md`): `feat/ir-touch-stick`, ZL, ZR and the C-Stick touch the screen and hold the Circle Pad, and on a New 3DS they work in every game (NSA's own ir:rst session). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.3` | **Stable**, published 2026-12-01 (notes: `docs/release-notes/v1.1.3.md`): button remapping with /luma on CTRNAND, another HID patch set aside, a warning at NSA's start. Promotes v1.1.0, v1.1.1 and v1.1.2 with it; published before the owner's console tests (they asked). |
@@ -927,6 +928,22 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- [ ] FTP sessions on Linux and the Old 3DS (2026-12-11, `fix/ftp-more-sessions`; issue #36, Phibonacci: on Linux
+  Dolphin's actions took a few seconds half the time). Seen through a logging proxy with Dolphin on Linux (KIO 6.6): KIO
+  opens five connections per host in each process, Dolphin's own (which stat every file for the previews) and the
+  thumbnail worker's, so up to ten; NSA's sixth got "421 Too many connections" (the job failed, at times the kioworker
+  crashed) and the server's thread waited up to 2 s for an eviction, accepting no one. The SOC service gives the app
+  some 16 sockets whatever its buffer (4 MB changed nothing; a listen queue of 16 took three of them): five sessions
+  can all open data connections, six cannot (425, resets), so five stay. Now: (1) a client that finds the five taken
+  waits in the listen queue (6) while the idlest session that has waited 1 s (was 3) is sent away with "421 Idle
+  connection closed" (KIO reconnects); one that had a command unread stays and the next is asked. (2) A session waits
+  for its next command itself for 50 ms, then parks; the server's thread watches every parked one in one poll() (as
+  ftpd), so idle sessions no longer cost a SOC request each. (3) The 64 KB transfer buffer comes with the first
+  transfer. Claude, 2026-12-11, New 3DS XL and 2DS, DEBUG: Dolphin through twelve folders and five uploads of a
+  1.5 MB .3dsx plus log downloads: no 421 at connect (dozens before), no KIO error; folders in 0.15-0.8 s (two at
+  1.2-1.6 s on the 2DS); speed with four or nine idle sessions as with none (N3DS 1.1/1.5 MB/s, 2DS 0.5/0.6); ten
+  clients listing at once: 0-1 failures (4-8 before). Left: the owner's own Dolphin use, FileZilla and WinSCP as
+  before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
 - [ ] FTP from Dolphin (2026-11-10, `fix/ftp-list-file`; issue #36): browsing hung or loaded for a long time. Seen
   through a logging proxy on the 2DS with Dolphin for Windows (KIO's ftp worker, which opens up to 5 connections per
   server): (1) `LIST <file>` answered 550, and KIO stats every file that way: now one line for the file (`NLST`, `MLSD`

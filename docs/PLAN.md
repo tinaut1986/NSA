@@ -943,8 +943,8 @@ What `release` holds, in the order it was built:
   transfer. Claude, 2026-12-11, New 3DS XL and 2DS, DEBUG: Dolphin through twelve folders and five uploads of a
   1.5 MB .3dsx plus log downloads: no 421 at connect (dozens before), no KIO error; folders in 0.15-0.8 s (two at
   1.2-1.6 s on the 2DS); speed with four or nine idle sessions as with none (N3DS 1.1/1.5 MB/s, 2DS 0.5/0.6); ten
-  clients listing at once: 0-1 failures (4-8 before). Left: the owner's own Dolphin use, FileZilla and WinSCP as
-  before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
+  clients listing at once: 0-1 failures (4-8 before). The owner, 2026-12-11: Dolphin works (published as v1.1.7).
+  Left: FileZilla and WinSCP as before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
 - [ ] FTP from Dolphin (2026-11-10, `fix/ftp-list-file`; issue #36): browsing hung or loaded for a long time. Seen
   through a logging proxy on the 2DS with Dolphin for Windows (KIO's ftp worker, which opens up to 5 connections per
   server): (1) `LIST <file>` answered 550, and KIO stats every file that way: now one line for the file (`NLST`, `MLSD`

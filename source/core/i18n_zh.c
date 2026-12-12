@@ -2201,6 +2201,7 @@ const i18n_entry i18n_zh[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu 条超出 NSA 限制（或含未知按键）的按键规则"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", " 选择    视图    筛选    搜索    返回"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "「滑动摇杆范围」和「C 摇杆范围」会把摇杆放大显示：从哪里开始移动（死区，适合会自己漂移的摇杆）、到哪里视为推到底（最大行程，适合推不到边缘的摇杆）、每个方向能推到多远，以及游戏看到的输入。在那里按 \uE002 进行校准：先让摇杆保持不动，再把它转一整圈。"},
         {"What a game sees", "游戏看到的输入"},
         {"This console has no C-Stick.", "这台主机没有 C 摇杆。"},
         {"Calibrating 1 of 2", "校准中 1/2"},

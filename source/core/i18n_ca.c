@@ -2209,6 +2209,7 @@ const i18n_entry i18n_ca[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu regles de botons més enllà del límit de NSA (o amb botons desconeguts)"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 triar   \uE003 vista   \uE004 filtre   \uE005 cercar   \uE001 tornar"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "Rang del Circle Pad i Rang del C-Stick mostren l'estic dibuixat en gran: on comença a moure's (la zona morta, per a un que es mou sol), on compta com a empès del tot (l'abast màxim, per a un que no arriba a la vora), fins on arriba en cada direcció i el que veu un joc. \uE002 allà el calibra: deixa l'estic quiet i després fes-li fer una volta sencera."},
         {"What a game sees", "El que veu un joc"},
         {"This console has no C-Stick.", "Aquesta consola no té C-Stick."},
         {"Calibrating 1 of 2", "Calibrant 1 de 2"},

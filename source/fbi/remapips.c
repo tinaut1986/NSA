@@ -47,11 +47,45 @@ void remap_config_init(remap_config* config) {
 
 bool remap_config_empty(const remap_config* config) {
     return config->keyCount == 0 && config->touchCount == 0 && config->boxCount == 0 && config->stickCount == 0 && config->deadzone == 0
-           && config->stick == REMAP_STICK_NONE && config->cdeadzone == 0;
+           && config->stick == REMAP_STICK_NONE && config->cdeadzone == 0 && config->outer == 0 && config->couter == 0;
+}
+
+static uint32_t stick_isqrt(uint32_t n) {
+    uint32_t res = 0, bit = 1u << 30;
+    while(bit > n) bit >>= 2;
+    while(bit) {
+        if(n >= res + bit) {
+            n -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return res;
+}
+
+void remap_stick_apply(int16_t* px, int16_t* py, uint8_t inner, uint8_t outer) {
+    uint32_t out = outer == 0 ? REMAP_STICK_RANGE : outer;
+    if(inner == 0 && outer == 0) {
+        return;
+    }
+
+    int32_t x = *px, y = *py;
+    uint32_t r = stick_isqrt((uint32_t) (x * x + y * y));
+    if(r <= inner) {
+        *px = *py = 0;
+        return;
+    }
+
+    int32_t num = (int32_t) ((r < out ? r : out) - inner) * REMAP_STICK_RANGE;
+    int32_t den = (int32_t) r * (int32_t) (out - inner);
+    *px = (int16_t) (x * num / den);
+    *py = (int16_t) (y * num / den);
 }
 
 bool remap_config_uses_ir(const remap_config* config) {
-    if(config->cdeadzone != 0) {
+    if(config->cdeadzone != 0 || config->couter != 0) {
         return true;
     }
 
@@ -100,6 +134,9 @@ bool remap_config_valid(const remap_config* c, const char** why) {
         reason = "Too many entries.";
     } else if(c->deadzone > REMAP_DEADZONE_MAX || c->cdeadzone > REMAP_DEADZONE_MAX) {
         reason = "The dead zone is too large.";
+    } else if((c->outer != 0 && (c->outer <= c->deadzone || c->outer >= REMAP_STICK_RANGE))
+              || (c->couter != 0 && (c->couter <= c->cdeadzone || c->couter >= REMAP_STICK_RANGE))) {
+        reason = "A stick's full reach must be past its dead zone.";
     } else if(c->stick > REMAP_STICK_SWAP) {
         reason = "Unknown Circle Pad mode.";
     }
@@ -152,7 +189,12 @@ static bool table_build(const remap_config* c, uint32_t module, uint8_t* table) 
     memset(table, 0, REMAP_CFG_SIZE);
     put32(table, CFG_MAGIC);
     put16(table + 4, CFG_VERSION);
-    put16(table + 6, hid ? c->deadzone : c->cdeadzone);
+    // The zones' halfword: the dead zone in the low byte, in the high one how far in from the edge the full reach is
+    // (0: at the edge, what older tables have). Older hooks took the halfword whole, but they never meet a table of
+    // this NSA: both are written together.
+    uint8_t inner = hid ? c->deadzone : c->cdeadzone;
+    uint8_t outer = hid ? c->outer : c->couter;
+    put16(table + 6, (uint16_t) (inner | ((outer != 0 ? REMAP_STICK_RANGE - outer : 0) << 8)));
     table[9] = hid ? (uint8_t) c->boxCount : 0;
     table[10] = (uint8_t) c->touchCount;
     table[11] = hid ? c->stick : 0;
@@ -222,12 +264,15 @@ static bool table_parse(const uint8_t* table, size_t size, uint32_t module, rema
     bool v2 = version == CFG_VERSION;
 
     bool hid = module == REMAP_KEYS_HID;
-    uint16_t deadzone = get16(table + 6) > REMAP_DEADZONE_MAX ? 0 : get16(table + 6);
+    uint8_t deadzone = table[6] > REMAP_DEADZONE_MAX ? 0 : table[6];
+    uint8_t outer = table[7] == 0 || table[7] >= REMAP_STICK_RANGE - deadzone ? 0 : (uint8_t) (REMAP_STICK_RANGE - table[7]);
     if(hid) {
-        out->deadzone = (uint8_t) deadzone;
+        out->deadzone = deadzone;
+        out->outer = outer;
         out->stick = table[11] > REMAP_STICK_SWAP ? REMAP_STICK_NONE : table[11];
     } else {
-        out->cdeadzone = (uint8_t) deadzone;
+        out->cdeadzone = deadzone;
+        out->couter = outer;
     }
 
     uint32_t rules = table[8] > REMAP_KEYS_MAX ? REMAP_KEYS_MAX : table[8];

@@ -406,12 +406,60 @@ static void test_turbo_sticks(void) {
     CHECK(!current && back.keyCount == 1 && back.keys[0].get == REMAP_KEY_B);
 }
 
+// A stick's full reach (outer): its byte in the tables, the checks, and NSA's copy of the hooks' arithmetic (the same
+// cases as tools/hidhook/test_host.c).
+static void test_zones(void) {
+    remap_config c;
+    remap_config_init(&c);
+    c.deadzone = 20;
+    c.outer = 120;
+    c.cdeadzone = 10;
+    c.couter = 100;
+    CHECK(remap_config_valid(&c, NULL) && !remap_config_empty(&c));
+    uint8_t hid[REMAP_CFG_SIZE];
+    uint8_t ir[REMAP_CFG_SIZE];
+    CHECK(remap_table_build(&c, hid) && remap_ir_table_build(&c, ir));
+    CHECK(hid[6] == 20 && hid[7] == 36 && ir[6] == 10 && ir[7] == 56);
+    remap_config back;
+    remap_config_init(&back);
+    CHECK(remap_table_parse(hid, sizeof(hid), &back) && remap_ir_table_parse(ir, sizeof(ir), &back));
+    CHECK(back.deadzone == 20 && back.outer == 120 && back.cdeadzone == 10 && back.couter == 100);
+    CHECK(remap_config_uses_ir(&back));
+
+    // A full reach inside the dead zone, or at the edge, is refused; read from a table, it is dropped.
+    c.outer = 20;
+    CHECK(!remap_config_valid(&c, NULL));
+    c.outer = REMAP_STICK_RANGE;
+    CHECK(!remap_config_valid(&c, NULL));
+    c.outer = 0;
+    CHECK(remap_config_valid(&c, NULL));
+    hid[7] = REMAP_STICK_RANGE - 20;   // outer 20 = the dead zone
+    CHECK(remap_table_parse(hid, sizeof(hid), &back) && back.deadzone == 20 && back.outer == 0);
+
+    // Only the full reach of the C-Stick still needs the IR module.
+    remap_config_init(&c);
+    c.couter = 120;
+    CHECK(remap_config_uses_ir(&c) && !remap_config_empty(&c));
+
+    static const struct { uint8_t inner, outer; int16_t x, y, ex, ey; } cases[] = {
+        {0, 0, 100, 0, 100, 0}, {20, 0, 10, 0, 0, 0}, {20, 0, 88, 0, 78, 0}, {0, 120, 120, 0, 156, 0}, {0, 120, 140, 0, 156, 0},
+        {0, 120, 60, 0, 78, 0}, {20, 120, 70, 0, 78, 0}, {0, 120, 100, 100, 110, 110},
+    };
+    for(size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        int16_t x = cases[i].x;
+        int16_t y = cases[i].y;
+        remap_stick_apply(&x, &y, cases[i].inner, cases[i].outer);
+        CHECK(x == cases[i].ex && y == cases[i].ey);
+    }
+}
+
 int main(void) {
     test_console_patch();
     test_limits();
     test_not_ours();
     test_ir();
     test_turbo_sticks();
+    test_zones();
     if(failures == 0) {
         printf("remapips_test: all passed\n");
     }

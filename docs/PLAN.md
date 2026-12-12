@@ -171,6 +171,17 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Stick range screen (2026-12-12, `feat/stick-outer-zone`, asked on GBAtemp by Diego Liberal: an "outer dead zone" like
+  AnalogsEnhancerKai's). Utilities -> Button remapping -> a remapping -> "Circle Pad range" / "C-Stick range" opens a screen
+  with the stick drawn large: its dead zone, a "full reach" ring (from that radius out a game sees the edge), how far it
+  reached in 48 directions, what a game sees, and a calibration (X: 1.5 s still, then a full turn). The hooks map radius
+  inner..outer onto 0..156 (the table's halfword at offset 6: low byte the inner, high byte 156 minus the outer, so old
+  tables read the same); the IR hook's room is now full (1792/1792). NSA gives itself a neutral remapping of its own
+  (`/nsa/remap/000400000FB1A000.bin`) so it reads the sticks as they are; until NSA restarts once after a save, the
+  screen says it still reads them through the remapping. Seen in Azahar (layout, live view, calibration steps, leave
+  prompt); host tests pass. Not tried on a console: calibrate both sticks (the New 3DS XL), Save, restart the console,
+  check in a game that the outer zone reaches the edge and the dead zone holds; NSA's own neutral profile after a
+  restart of NSA (the screen's warning goes away); HOME Menu with NSA suspended.
 - [ ] Chinese and Japanese line breaks in Remote install's FTP and web server cards and in progress dialogs (2026-12-02,
   `fix/cjk-wrap`, #69: in Simplified Chinese the web server's text ran over its QR code). Both broke lines only at
   spaces; now they break as `screen_draw_text_wrap` does (`screen_fit_line`). Seen in Azahar in zh, tw and ja (before

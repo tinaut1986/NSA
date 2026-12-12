@@ -59,6 +59,16 @@ void remap_cleanup_unused();
 // off...), once a console start; NULL when it runs, waits for a restart or is not on.
 const char* remap_startup_problem();
 
+// ---- NSA's own title ----
+
+// NSA's screens want the sticks as they are (the stick screen measures them): NSA's title has its own remapping, the
+// global one without the sticks' zones and the Circle Pad's mode, rewritten at every save and here (at NSA's start,
+// when it changed). The hooks read it when NSA starts, so a new one is used from NSA's next start. Not listed as a game.
+void remap_self_sync();
+// Whether NSA reads the Circle Pad (or the C-Stick) as the console does, untouched by the remapping: no hook there, or
+// it follows NSA's own table. False when the global zones may be applied to what NSA reads.
+bool remap_self_sticks_raw(bool cstick);
+
 // ---- diagnostics ----
 
 // Luma3DS's major version, -1 when it does not say.

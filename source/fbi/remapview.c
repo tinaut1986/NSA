@@ -11,6 +11,7 @@
 #include "remap.h"
 #include "resources.h"
 #include "section.h"
+#include "stickview.h"
 #include "task/uitask.h"
 #include "../core/core.h"
 #include "../core/xferturn.h"
@@ -444,7 +445,6 @@ typedef struct {
 } ed_data;
 
 static const char* rm_stick_names[4] = {"Normal", "Circle Pad as D-Pad", "D-Pad as Circle Pad", "Swapped"};
-static const u8 rm_deadzone_percent[] = {0, 5, 10, 15, 20, 25, 30, 40, 50};
 static const u8 rm_turbo_rates[] = {0, 5, 8, 10, 12, 15, 20, 30};   // presses a second
 
 // The Circle Pad positions a button can hold: a direction (x, y in thousandths), then how far.
@@ -478,16 +478,12 @@ static u32 rm_direction_of(s16 x, s16 y, u32* percent) {
     return best;
 }
 
-static u32 rm_deadzone_of(u32 percent) {
-    return (percent * 156 + 50) / 100;
-}
-
 static u32 rm_percent_of(u32 deadzone) {
     return (deadzone * 100 + 78) / 156;
 }
 
 static u32 rm_changes(const remap_config* c) {
-    return c->keyCount + c->touchCount + c->boxCount + c->stickCount + (c->stick != REMAP_STICK_NONE ? 1 : 0) + (c->deadzone != 0 ? 1 : 0) + (c->cdeadzone != 0 ? 1 : 0);
+    return c->keyCount + c->touchCount + c->boxCount + c->stickCount + (c->stick != REMAP_STICK_NONE ? 1 : 0) + (c->deadzone != 0 || c->outer != 0 ? 1 : 0) + (c->cdeadzone != 0 || c->couter != 0 ? 1 : 0);
 }
 
 // Reads the remapping being edited again from the SD card (after a failure: what is really there).
@@ -551,8 +547,8 @@ static void ed_row_text(ed_data* ed, ed_kind kind, u32 index, char* out, size_t 
         case ED_ADD_TOUCH: string_copy(out, _("Add a button that touches the screen"), size); break;
         case ED_ADD_BOX: string_copy(out, _("Add a touch zone that presses a button"), size); break;
         case ED_STICK: string_copy(out, _("Circle Pad and D-Pad"), size); break;
-        case ED_DEADZONE: string_copy(out, _("Circle Pad dead zone"), size); break;
-        case ED_CDEADZONE: string_copy(out, _("C-Stick dead zone"), size); break;
+        case ED_DEADZONE: string_copy(out, _("Circle Pad range"), size); break;
+        case ED_CDEADZONE: string_copy(out, _("C-Stick range"), size); break;
         default: string_copy(out, _("More"), size); break;
     }
 }
@@ -642,11 +638,14 @@ static void ed_draw_row(void* data, list_item* item, float x, float y, float wid
     } else if(row->kind == ED_STICK) {
         value = i18n_translate_text(rm_stick_names[ed->config.stick <= REMAP_STICK_SWAP ? ed->config.stick : 0]);
     } else if(row->kind == ED_DEADZONE || row->kind == ED_CDEADZONE) {
-        u8 deadzone = row->kind == ED_DEADZONE ? ed->config.deadzone : ed->config.cdeadzone;
-        if(deadzone == 0) {
+        bool cstick = row->kind == ED_CDEADZONE;
+        u8 inner = cstick ? ed->config.cdeadzone : ed->config.deadzone;
+        u8 outer = cstick ? ed->config.couter : ed->config.outer;
+        if(inner == 0 && outer == 0) {
             value = _("Off");
         } else {
-            snprintf(percent, sizeof(percent), "%lu %%", rm_percent_of(deadzone));
+            // "10 % - 85 %": where it starts to move, and where it counts as the edge.
+            snprintf(percent, sizeof(percent), "%lu %% - %lu %%", rm_percent_of(inner), outer == 0 ? 100 : rm_percent_of(outer));
             value = percent;
         }
     }
@@ -675,8 +674,8 @@ static const char* ed_help(ed_kind kind) {
         case ED_STICKPOS:
         case ED_ADD_STICKPOS: return "A button that holds the Circle Pad in one direction, as far as you choose: to walk slowly, for one.";
         case ED_STICK: return "The Circle Pad as the D-Pad, the D-Pad as the Circle Pad (pushed all the way), or both swapped.";
-        case ED_DEADZONE: return "Small movements of the Circle Pad near its centre count as none: for a Circle Pad that drifts. The rest of its range still reaches the edge.";
-        case ED_CDEADZONE: return "The same for the C-Stick of the New 3DS.";
+        case ED_DEADZONE: return "Where the Circle Pad starts to move (a dead zone, for drift) and where it counts as pushed all the way (for one that does not reach its edge). It can be calibrated.";
+        case ED_CDEADZONE: return "The same for the C-Stick of the New 3DS, small and hard to push to its edge.";
         default: return "Copy the global remapping here, or delete this game's.";
     }
 }
@@ -1042,56 +1041,23 @@ static void ed_stick_open(ed_data* ed) {
     sheet_set_selected(ed->config.stick <= REMAP_STICK_SWAP ? ed->config.stick : 0);
 }
 
-static bool ed_sheet_cstick = false;   // The dead zone sheet is the C-Stick's.
-
-static void ed_set_deadzone(u32 index) {
-    if(ed_sheet_target != NULL && index < COUNT_OF(rm_deadzone_percent)) {
-        u8 value = (u8) rm_deadzone_of(rm_deadzone_percent[index]);
-        if(ed_sheet_cstick) {
-            ed_sheet_target->config.cdeadzone = value;
-        } else {
-            ed_sheet_target->config.deadzone = value;
-        }
-
-        ed_save(ed_sheet_target);
+// The stick's own screen (stickview.c); kept when it is saved there.
+static void ed_stick_zones_done(void* data, u8 inner, u8 outer) {
+    ed_data* ed = (ed_data*) data;
+    if(ed->actionKind == ED_CDEADZONE) {
+        ed->config.cdeadzone = inner;
+        ed->config.couter = outer;
+    } else {
+        ed->config.deadzone = inner;
+        ed->config.outer = outer;
     }
+
+    ed_save(ed);
 }
 
-static void ed_dz_0(void* data) { ed_set_deadzone(0); }
-static void ed_dz_1(void* data) { ed_set_deadzone(1); }
-static void ed_dz_2(void* data) { ed_set_deadzone(2); }
-static void ed_dz_3(void* data) { ed_set_deadzone(3); }
-static void ed_dz_4(void* data) { ed_set_deadzone(4); }
-static void ed_dz_5(void* data) { ed_set_deadzone(5); }
-static void ed_dz_6(void* data) { ed_set_deadzone(6); }
-static void ed_dz_7(void* data) { ed_set_deadzone(7); }
-static void ed_dz_8(void* data) { ed_set_deadzone(8); }
-
 static void ed_deadzone_open(ed_data* ed, bool cstick) {
-    void (*runs[])(void*) = {ed_dz_0, ed_dz_1, ed_dz_2, ed_dz_3, ed_dz_4, ed_dz_5, ed_dz_6, ed_dz_7, ed_dz_8};
-    _Static_assert(COUNT_OF(runs) == COUNT_OF(rm_deadzone_percent), "one action per dead zone");
-    static char labels[COUNT_OF(rm_deadzone_percent)][24];
-    sheet_action actions[COUNT_OF(rm_deadzone_percent)];
-    u32 current = 0;
-    for(u32 i = 0; i < COUNT_OF(rm_deadzone_percent); i++) {
-        if(rm_deadzone_percent[i] == 0) {
-            string_copy(labels[i], _("Off"), sizeof(labels[i]));
-        } else {
-            snprintf(labels[i], sizeof(labels[i]), "%u %%", rm_deadzone_percent[i]);
-        }
-
-        if(rm_deadzone_of(rm_deadzone_percent[i]) == (cstick ? ed->config.cdeadzone : ed->config.deadzone)) {
-            current = i;
-        }
-
-        actions[i] = (sheet_action) {ICON_ARROWS_DIAGONAL_MINIMIZE_2, labels[i], false, runs[i], false,
-                                     i == 0 ? _("The Circle Pad as the console reads it") : i <= 2 ? _("For a slight drift") : i <= 5 ? _("For a clear drift") : _("For a strong drift")};
-    }
-
-    ed_sheet_target = ed;
-    ed_sheet_cstick = cstick;
-    sheet_display_list(cstick ? _("C-Stick dead zone") : _("Circle Pad dead zone"), 0, actions, COUNT_OF(actions), ed);
-    sheet_set_selected(current);
+    stickview_open(cstick ? _("C-Stick") : _("Circle Pad"), cstick, cstick ? ed->config.cdeadzone : ed->config.deadzone,
+                   cstick ? ed->config.couter : ed->config.outer, ed, ed_stick_zones_done);
 }
 
 // -- More (a game's) --

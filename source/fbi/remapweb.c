@@ -15,7 +15,7 @@
 
 // A remapping as JSON, the page's way (buttons as libctru's KEY_* bits, as remapips.h):
 //   {keys:[{press, get, turbo}], touch:[{press, x, y}], boxes:[{get, x, y, w, h}], sticks:[{press, x, y}],
-//    deadzone, cdeadzone, stick}
+//    deadzone, cdeadzone, outer, couter, stick}   (outer, couter: the sticks' full reach, 0 = off)
 // Reading it back takes the same; what is missing is 0. remap_config_valid decides the rest, as on the console.
 
 static json_t* rw_config_json(const remap_config* c) {
@@ -40,8 +40,8 @@ static json_t* rw_config_json(const remap_config* c) {
         json_array_append_new(sticks, json_pack("{s:I,s:i,s:i}", "press", (json_int_t) c->sticks[i].press, "x", c->sticks[i].x, "y", c->sticks[i].y));
     }
 
-    return json_pack("{s:o,s:o,s:o,s:o,s:i,s:i,s:i}", "keys", keys, "touch", touch, "boxes", boxes, "sticks", sticks, "deadzone", c->deadzone, "cdeadzone",
-                     c->cdeadzone, "stick", c->stick);
+    return json_pack("{s:o,s:o,s:o,s:o,s:i,s:i,s:i,s:i,s:i}", "keys", keys, "touch", touch, "boxes", boxes, "sticks", sticks, "deadzone", c->deadzone,
+                     "cdeadzone", c->cdeadzone, "outer", c->outer, "couter", c->couter, "stick", c->stick);
 }
 
 static json_int_t rw_int(json_t* o, const char* key) {
@@ -66,7 +66,7 @@ static bool rw_config_parse(const char* text, remap_config* c, const char** why)
     }
 
     bool ok = true;
-    json_int_t a = 0, b = 0, x = 0, y = 0, w = 0, h = 0;
+    json_int_t a = 0, b = 0, x = 0, y = 0, w = 0, h = 0, f = 0;
     size_t i = 0;
     json_t* e = NULL;
 
@@ -113,10 +113,13 @@ static bool rw_config_parse(const char* text, remap_config* c, const char** why)
     }
 
     if(ok && rw_field(root, "deadzone", 0, REMAP_DEADZONE_MAX, &a) && rw_field(root, "cdeadzone", 0, REMAP_DEADZONE_MAX, &b)
-       && rw_field(root, "stick", REMAP_STICK_NONE, REMAP_STICK_SWAP, &x)) {
+       && rw_field(root, "stick", REMAP_STICK_NONE, REMAP_STICK_SWAP, &x) && rw_field(root, "outer", 0, REMAP_STICK_RANGE - 1, &y)
+       && rw_field(root, "couter", 0, REMAP_STICK_RANGE - 1, &f)) {
         c->deadzone = (u8) a;
         c->cdeadzone = (u8) b;
         c->stick = (u8) x;
+        c->outer = (u8) y;
+        c->couter = (u8) f;
     } else {
         ok = false;
     }

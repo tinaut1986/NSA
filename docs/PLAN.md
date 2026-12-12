@@ -171,6 +171,20 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [x] Stick range screen (2026-12-12, `feat/stick-outer-zone`, asked on GBAtemp by Diego Liberal: an "outer dead zone" like
+  AnalogsEnhancerKai's). Utilities -> Button remapping -> a remapping -> "Circle Pad range" / "C-Stick range" opens a screen
+  with the stick drawn large: its dead zone, a "full reach" ring (from that radius out a game sees the edge), how far it
+  reached in 48 directions, what a game sees, and a calibration (X: 1.5 s still, then a full turn). The hooks map radius
+  inner..outer onto 0..156 (the table's halfword at offset 6: low byte the inner, high byte 156 minus the outer, so old
+  tables read the same); the IR hook's room is now full (1792/1792). NSA gives itself a neutral remapping of its own
+  (`/nsa/remap/000400000FB1A000.bin`) so it reads the sticks as they are; until NSA restarts once after a save, the
+  screen says it still reads them through the remapping. Seen in Azahar (layout, live view, calibration steps, leave
+  prompt); host tests pass. Not tried on a console: calibrate both sticks (the New 3DS XL), Save, restart the console,
+  check in a game that the outer zone reaches the edge and the dead zone holds; NSA's own neutral profile after a
+  restart of NSA (the screen's warning goes away); HOME Menu with NSA suspended.
+  The owner tried it on the New 3DS XL on 2026-12-12: it works. Guide: a new step in Button remapping (guide 0.20).
+- [ ] Stick range, the rest (2026-12-12): a whole session with a saved outer zone in a game after a console restart, the
+  C-Stick's on the New 3DS XL, HOME Menu with NSA suspended (it gets NSA's own neutral remapping then), and the 2DS.
 - [ ] Chinese and Japanese line breaks in Remote install's FTP and web server cards and in progress dialogs (2026-12-02,
   `fix/cjk-wrap`, #69: in Simplified Chinese the web server's text ran over its QR code). Both broke lines only at
   spaces; now they break as `screen_draw_text_wrap` does (`screen_fit_line`). Seen in Azahar in zh, tw and ja (before
@@ -943,8 +957,8 @@ What `release` holds, in the order it was built:
   transfer. Claude, 2026-12-11, New 3DS XL and 2DS, DEBUG: Dolphin through twelve folders and five uploads of a
   1.5 MB .3dsx plus log downloads: no 421 at connect (dozens before), no KIO error; folders in 0.15-0.8 s (two at
   1.2-1.6 s on the 2DS); speed with four or nine idle sessions as with none (N3DS 1.1/1.5 MB/s, 2DS 0.5/0.6); ten
-  clients listing at once: 0-1 failures (4-8 before). Left: the owner's own Dolphin use, FileZilla and WinSCP as
-  before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
+  clients listing at once: 0-1 failures (4-8 before). The owner, 2026-12-11: Dolphin works (published as v1.1.7).
+  Left: FileZilla and WinSCP as before, the web server and a URL download while FTP sessions are open (they take sockets from the same few).
 - [ ] FTP from Dolphin (2026-11-10, `fix/ftp-list-file`; issue #36): browsing hung or loaded for a long time. Seen
   through a logging proxy on the 2DS with Dolphin for Windows (KIO's ftp worker, which opens up to 5 connections per
   server): (1) `LIST <file>` answered 550, and KIO stats every file that way: now one line for the file (`NLST`, `MLSD`

@@ -2232,6 +2232,7 @@ const i18n_entry i18n_ja[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "NSAの上限を超えるボタンのルール %lu 個（または不明なボタンを含むもの）"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 選ぶ   \uE003 表示   \uE004 絞り込み   \uE005 検索   \uE001 戻る"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "「スライドパッドの範囲」と「Cスティックの範囲」では、スティックを大きく表示します。動き始める位置（デッドゾーン、勝手に動くスティック向け）、倒しきったとみなす位置（最大入力、縁まで届かないスティック向け）、各方向でどこまで届くか、ゲームから見た入力が分かります。そこで\uE002を押すとキャリブレーションします。スティックから指を離して待ち、そのあと一周させてください。"},
         {"What a game sees", "ゲームから見た入力"},
         {"This console has no C-Stick.", "この本体にはCスティックがありません。"},
         {"Calibrating 1 of 2", "キャリブレーション 1/2"},

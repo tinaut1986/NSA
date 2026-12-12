@@ -2202,6 +2202,7 @@ const i18n_entry i18n_tw[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu 條超出 NSA 上限（或含未知按鈕）的按鈕規則"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 選擇   \uE003 檢視   \uE004 篩選   \uE005 搜尋   \uE001 返回"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "「類比滑桿範圍」和「C 搖桿範圍」會把搖桿放大顯示：從哪裡開始移動（死區，適合會自己漂移的搖桿）、到哪裡視為推到底（最大行程，適合推不到邊緣的搖桿）、每個方向能推到多遠，以及遊戲看到的輸入。在那裡按 \uE002 進行校正：先讓搖桿保持不動，再把它轉一整圈。"},
         {"What a game sees", "遊戲看到的輸入"},
         {"This console has no C-Stick.", "這台主機沒有 C 搖桿。"},
         {"Calibrating 1 of 2", "校正中 1/2"},

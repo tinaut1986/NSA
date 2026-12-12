@@ -2210,6 +2210,7 @@ const i18n_entry i18n_ru[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "Правил кнопок сверх лимита NSA (или с неизвестными кнопками): %lu"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 выбрать   \uE003 вид   \uE004 фильтр   \uE005 поиск   \uE001 назад"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "«Диапазон Circle Pad» и «Диапазон C-Stick» показывают стик крупно: где он начинает двигаться (мёртвая зона, для стика с дрифтом), где он считается отклонённым до упора (полный ход, для стика, что не достаёт до края), докуда он достаёт в каждом направлении и что видит игра. \uE002 там калибрует его: оставьте стик в покое, затем проведите им полный круг."},
         {"What a game sees", "Что видит игра"},
         {"This console has no C-Stick.", "У этой консоли нет C-Stick."},
         {"Calibrating 1 of 2", "Калибровка 1 из 2"},

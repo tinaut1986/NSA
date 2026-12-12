@@ -2232,6 +2232,7 @@ const i18n_entry i18n_de[] = {
         {"%lu button rules past NSA's limit (or with unknown buttons)", "%lu Tastenregeln über dem Limit von NSA (oder mit unbekannten Tasten)"},
         {"\uE000 choose   \uE003 view   \uE004 filter   \uE005 search   \uE001 back", "\uE000 wählen   \uE003 Ansicht   \uE004 Filter   \uE005 Suche   \uE001 zurück"},
         // The stick screen (dead zone and full reach)
+        {"Circle Pad range and C-Stick range show the stick drawn large: where it starts to move (the dead zone, for one that drifts), where it counts as pushed all the way (the full reach, for one that does not get to its edge), how far it gets in every direction and what a game sees. \uE002 there calibrates it: leave the stick still, then turn it all the way round.", "Bereich des Schiebepads und Bereich des C-Sticks zeigen den Stick groß: wo er sich zu bewegen beginnt (die Totzone, für einen, der driftet), wo er als ganz gedrückt gilt (der volle Ausschlag, für einen, der den Rand nicht erreicht), wie weit er in jede Richtung kommt und was ein Spiel sieht. \uE002 kalibriert ihn dort: lass den Stick ruhen und dreh ihn dann einmal ganz herum."},
         {"What a game sees", "Was ein Spiel sieht"},
         {"This console has no C-Stick.", "Diese Konsole hat keinen C-Stick."},
         {"Calibrating 1 of 2", "Kalibrierung 1 von 2"},

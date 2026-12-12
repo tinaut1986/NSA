@@ -196,7 +196,7 @@ void hook_pad_read(u32* cur, u32* pressed, u32* released, s16* circlepad) {
     diag_write(diag, DIAG_MAGIC_HID, 1, &st->title);
     const config* c = st->title.haveGame ? &st->title.game : global;
 
-    if(c->deadzone != 0 && c->deadzone < CPAD_MAX) {
+    if(c->deadzone != 0) {
         apply_deadzone(circlepad, c->deadzone);
     }
 

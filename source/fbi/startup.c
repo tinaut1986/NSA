@@ -174,6 +174,7 @@ static void startup_remap_onresponse(ui_view* view, void* data, u32 response) {
 // NSA's button remapping is on but does not run (a new Luma3DS, an option turned off...): said once a console start,
 // with what remap_verdict found, before the update check.
 static void startup_check_updates() {
+    remap_self_sync();   // NSA's own title's remapping (remap.h), for its next start
     const char* problem = remap_startup_problem();
     if(problem != NULL) {
         char text[700];

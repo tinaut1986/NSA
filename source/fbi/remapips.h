@@ -104,7 +104,13 @@ typedef struct {
     uint8_t deadzone;     // Circle Pad, 0 (off) to REMAP_DEADZONE_MAX; full range is 156.
     uint8_t stick;        // remap_stick.
     uint8_t cdeadzone;    // C-Stick, the same.
+    uint8_t outer;        // Circle Pad: from this far out it counts as the edge. 0 (off) or deadzone < outer < 156.
+    uint8_t couter;       // C-Stick, the same.
 } remap_config;
+
+// What a game sees of a stick at (x, y) with these zones (the hooks' own arithmetic, hookcommon.h's apply_deadzone):
+// radius inner..outer is spread over 0..REMAP_STICK_RANGE, inside inner is the centre, past outer the edge.
+void remap_stick_apply(int16_t* x, int16_t* y, uint8_t inner, uint8_t outer);
 
 // Where the patches go (addresses of the console's modules, the same on every model).
 #define REMAP_TEXT_BASE 0x00100000u

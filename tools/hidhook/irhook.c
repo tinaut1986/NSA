@@ -134,7 +134,7 @@ static const config* active(state* st) {
 // bits from the new position.
 __attribute__((used, noinline)) u32 ir_cstick(s16* position, u32 flags) {
     const config* c = active((state*) (STATE_ADDR));
-    if(c != 0 && c->deadzone != 0 && c->deadzone < CPAD_MAX) {
+    if(c != 0) {   // zones 0 give the same position back (no test: the room is full)
         apply_deadzone(position, c->deadzone);
     }
 

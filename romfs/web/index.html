@@ -506,7 +506,7 @@ en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wr
   r_point:'%k  →  touch at %x, %y',r_zone:'Zone %x, %y (%w × %h)  →  %k',r_addpoint:'Add a button that touches',r_addzone:'Add a touch zone',r_pointkey:'The button that touches the screen',r_zonekey:'The button the zone presses',
   r_clickpoint:'Click the point the button will touch.',r_dragzone:'Drag from one corner of the zone to the other.',
   r_cpadcard:'Circle Pad and C-Stick',r_mode:'Circle Pad and D-Pad',r_modesub:'One as the other, or both swapped.',r_m0:'Normal',r_m1:'Circle Pad as D-Pad',r_m2:'D-Pad as Circle Pad',r_m3:'Swapped',
-  r_dz:'Circle Pad dead zone',r_dzsub:'Small movements near the centre count as none: for one that drifts.',r_cdz:'C-Stick dead zone',r_cdzsub:'The same for the C-Stick of the New 3DS.',
+  r_dz:'Circle Pad dead zone',r_dzsub:'Small movements near the centre count as none: for one that drifts.',r_cdz:'C-Stick dead zone',r_cdzsub:'The same for the C-Stick of the New 3DS.',r_out:'Circle Pad full reach',r_outsub:'From this far out it counts as pushed all the way: for one hard to push to its edge. The console can also calibrate it (Utilities, Button remapping, Circle Pad range).',r_cout:'C-Stick full reach',r_coutsub:'The same for the C-Stick of the New 3DS, small and hard to push to its edge.',
   r_stickssub:'Buttons that hold the Circle Pad at a position (to walk slowly, for one).',r_stickpos:'%k  →  Circle Pad at %x, %y (%p %)',r_addstick:'Add a button that moves the Circle Pad',r_stickkey:'The button that moves the Circle Pad',r_clickstick:'Click where the button will hold the Circle Pad.',
   r_copyglobal:'Copy the global one here',r_delgame:'Delete this game\'s remapping',r_confirmdel:'Delete this game\'s remapping? It uses the global one again.',
   r_globalwhen:'Every game without a remapping of its own, HOME Menu too. It changes when the console restarts.',r_gamewhen:'This game\'s own remapping, used instead of the global one. It changes the next time the game starts.',
@@ -570,7 +570,7 @@ es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wron
   r_point:'%k  →  toque en %x, %y',r_zone:'Zona %x, %y (%w × %h)  →  %k',r_addpoint:'Añadir un botón que toque',r_addzone:'Añadir una zona táctil',r_pointkey:'El botón que toca la pantalla',r_zonekey:'El botón que pulsa la zona',
   r_clickpoint:'Haz clic en el punto que tocará el botón.',r_dragzone:'Arrastra de una esquina de la zona a la otra.',
   r_cpadcard:'Botón deslizante y palanca C',r_mode:'Deslizante y cruz',r_modesub:'Uno como el otro, o los dos intercambiados.',r_m0:'Normal',r_m1:'Deslizante como cruz',r_m2:'Cruz como deslizante',r_m3:'Intercambiados',
-  r_dz:'Zona muerta del Botón deslizante',r_dzsub:'Los movimientos pequeños cerca del centro no cuentan: para uno que se mueve solo.',r_cdz:'Zona muerta de la palanca C',r_cdzsub:'Lo mismo para la palanca C de la New 3DS.',
+  r_dz:'Zona muerta del Botón deslizante',r_dzsub:'Los movimientos pequeños cerca del centro no cuentan: para uno que se mueve solo.',r_cdz:'Zona muerta de la palanca C',r_cdzsub:'Lo mismo para la palanca C de la New 3DS.',r_out:'Alcance máximo del Botón deslizante',r_outsub:'Desde aquí hacia fuera cuenta como empujado del todo: para uno al que le cuesta llegar al borde. La consola también puede calibrarlo (Utilidades, Reasignar botones, Rango del Botón deslizante).',r_cout:'Alcance máximo de la palanca C',r_coutsub:'Lo mismo para la palanca C de la New 3DS, pequeña y difícil de llevar al borde.',
   r_stickssub:'Botones que mantienen el Botón deslizante en una posición (para andar despacio, por ejemplo).',r_stickpos:'%k  →  Deslizante en %x, %y (%p %)',r_addstick:'Añadir un botón que mueva el Botón deslizante',r_stickkey:'El botón que mueve el Botón deslizante',r_clickstick:'Haz clic donde el botón mantendrá el Botón deslizante.',
   r_copyglobal:'Copiar aquí la global',r_delgame:'Borrar la reasignación de este juego',r_confirmdel:'¿Borrar la reasignación de este juego? Vuelve a usar la global.',
   r_globalwhen:'Todos los juegos sin reasignación propia, también el menú HOME. Cambia cuando la consola se reinicia.',r_gamewhen:'La reasignación propia de este juego, en lugar de la global. Cambia la próxima vez que se abre el juego.',
@@ -2261,7 +2261,7 @@ function rkLabel(mask){
   for(const [group, keys] of RK()) for(const [n, bit] of keys) if((mask>>>0) & bit) out.push(group===T.r_dpad || group===T.r_cpad || group===T.r_cstick ? group+' '+n : n);
   return out.join(' + ');
 }
-const RM_DZ = [0, 5, 10, 15, 20, 25, 30, 40, 50], RM_TURBO = [0, 5, 8, 10, 12, 15, 20, 30];
+const RM_DZ = [0, 5, 10, 15, 20, 25, 30, 40, 50], RM_OUT = [100, 95, 90, 85, 80, 75, 70, 65, 60], RM_TURBO = [0, 5, 8, 10, 12, 15, 20, 30];
 const dzOf = p => Math.floor((p*156+50)/100), pctOf = dz => Math.floor((dz*100+78)/156);
 let rmData = null, rmEdit = null;   // what the console has; the remapping being edited {id, config, dirty}
 
@@ -2289,9 +2289,9 @@ async function rmGameName(id){
   if(!d) try { d = await api('GET', 'title', {id:t.id, media:t.media, data:0}); tcSet(t, d); } catch(e){ d = {}; }
   return {name:d.name || id, t};
 }
-const rmCount = c => c.keys.length + c.touch.length + c.boxes.length + c.sticks.length + (c.stick ? 1 : 0) + (c.deadzone ? 1 : 0) + (c.cdeadzone ? 1 : 0);
+const rmCount = c => c.keys.length + c.touch.length + c.boxes.length + c.sticks.length + (c.stick ? 1 : 0) + (c.deadzone || c.outer ? 1 : 0) + (c.cdeadzone || c.couter ? 1 : 0);
 const rmCountText = c => !rmCount(c) ? T.r_change0 : rmCount(c)===1 ? T.r_change1 : tr('r_changes', {n:rmCount(c)});
-const rmEmpty = () => ({keys:[], touch:[], boxes:[], sticks:[], deadzone:0, cdeadzone:0, stick:0});
+const rmEmpty = () => ({keys:[], touch:[], boxes:[], sticks:[], deadzone:0, cdeadzone:0, outer:0, couter:0, stick:0});
 
 screens.remap = {
   render(hash){ const box = h('div', {class:'scroll', id:'rmscroll'}, emptyEl('device-gamepad-2', T.loading));
@@ -2383,10 +2383,16 @@ function rmDraw(){
 
   const pctSel = (value, set) => { const s = h('select', {}, RM_DZ.map(p => h('option', {value:p, text:p ? p+' %' : T.off, selected:dzOf(p)===value || (!RM_DZ.some(q => dzOf(q)===value) && p===0)})));
     s.onchange = () => { set(dzOf(+s.value)); rmChanged(); }; return s; };
+  // A stick's full reach: 100 % is off (0); one inside the dead zone (+10 %) is refused by the console.
+  const outSel = (value, set) => { const cur = value ? pctOf(value) : 100;
+    const s = h('select', {}, RM_OUT.map(p => h('option', {value:p, text:p===100 ? T.off : p+' %', selected:p===cur || (!RM_OUT.includes(cur) && p===100)})));
+    s.onchange = () => { set(+s.value===100 ? 0 : dzOf(+s.value)); rmChanged(); }; return s; };
   const stickCard = h('div', {class:'card'}, h('h3', {}, ic('device-gamepad-2', 16), T.r_cpadcard),
     opt('arrows-maximize', T.r_mode, T.r_modesub, choice([[0,T.r_m0],[1,T.r_m1],[2,T.r_m2],[3,T.r_m3]], c.stick, v => { c.stick = v; rmEdit.dirty = true; })),
     opt('arrows-diagonal-minimize-2', T.r_dz, T.r_dzsub, pctSel(c.deadzone, v => { c.deadzone = v; })),
     opt('arrows-diagonal-minimize-2', T.r_cdz, T.r_cdzsub, pctSel(c.cdeadzone, v => { c.cdeadzone = v; })),
+    opt('arrows-diagonal', T.r_out, T.r_outsub, outSel(c.outer, v => { c.outer = v; })),
+    opt('arrows-diagonal', T.r_cout, T.r_coutsub, outSel(c.couter, v => { c.couter = v; })),
     h('p', {class:'note', text:T.r_stickssub}), rmStickCanvas(),
     ...c.sticks.map((s, i) => entry('device-gamepad-2', tr('r_stickpos', {k:rkLabel(s.press), x:s.x, y:s.y, p:Math.round(Math.hypot(s.x, s.y)*100/L.range)}), del(c.sticks, i))),
     h('div', {class:'rmacts'}, addBtn(T.r_addstick, c.sticks.length>=L.sticks, async () => { const press = await pickKeys(T.r_stickkey, RK_ALL); if(press!=null){ e.placing = {kind:'stick', press}; rmDraw(); } })));
@@ -2443,6 +2449,7 @@ function rmStickCanvas(){
   const k = (S-10)/R;
   ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S, S, R*k, 0, 7); ctx.stroke();
   ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(S-R*k, S); ctx.lineTo(S+R*k, S); ctx.moveTo(S, S-R*k); ctx.lineTo(S, S+R*k); ctx.stroke();
+  if(c.outer){ ctx.globalAlpha = .18; ctx.fillStyle = '#22a55a'; ctx.beginPath(); ctx.arc(S, S, R*k, 0, 7); ctx.arc(S, S, c.outer*k, 0, 7, true); ctx.fill(); ctx.globalAlpha = 1; }
   if(c.deadzone){ ctx.globalAlpha = .15; ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(S, S, c.deadzone*k, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   ctx.font = '12px sans-serif';
   for(const s of c.sticks){ const x = S+s.x*k, y = S-s.y*k; ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.fillStyle = ink; ctx.fillText(rkLabel(s.press), x+10, y+4); }

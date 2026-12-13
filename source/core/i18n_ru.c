@@ -21,6 +21,7 @@ const i18n_entry i18n_ru[] = {
         {"Main menu", "Главное меню"},
         {" open   START exit", " открыть   START выход"},
         {"based on", "на основе"},
+        {"by", "автор:"},
         {"SD card", "SD-карта"},
         {"Browse the SD card: install CIAs and tickets, copy, rename and delete files.", "Обзор SD-карты: установка CIA и тикетов, копирование, переименование и удаление файлов."},
         {"Titles", "Приложения"},

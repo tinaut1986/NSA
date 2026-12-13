@@ -6,6 +6,9 @@
 #define APP_DATA_DIR "/nsa/"
 #define APP_LEGACY_DATA_DIR "/fbi/"
 
+// Who made NSA: shown under the main menu's card (and the SMDH's publisher, the Makefile's AUTHOR).
+#define APP_AUTHOR "Tinaut1986"
+
 #define APP_REPOSITORY "tinaut1986/NSA"
 // The GitHub Pages site (branch feat/website, folder /docs): the web page and the changelog's pages.
 #define APP_PAGES_URL "https://tinaut1986.github.io/NSA/"

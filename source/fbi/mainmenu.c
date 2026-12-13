@@ -1626,13 +1626,13 @@ static void mainmenu_draw_top(ui_view* view, void* data, float x1, float y1, flo
 
     mainmenu_draw_storage(entry, x1, y2, x2);
 
-    // Under it, what the app is (System fills the screen).
+    // Under it, what the app is and who made it (System fills the screen).
     if(entry->drawTop != NULL) {
         return;
     }
 
     char about[128];
-    snprintf(about, sizeof(about), "%s, %s %s", APP_NAME, _("based on"), APP_UPSTREAM_VERSION);
+    snprintf(about, sizeof(about), "%s %s %s, %s %s", APP_NAME, _("by"), APP_AUTHOR, _("based on"), APP_UPSTREAM_VERSION);
     widget_text_centered(about, x1, x2, y2 - 22, WIDGET_SMALL_SCALE, t->palette->textMuted);
 }
 

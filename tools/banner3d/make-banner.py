@@ -41,7 +41,9 @@ GUTTER = 2
 SCALE = 1
 W, H = int(256 * SCALE), int(128 * SCALE)
 # SPIN: the HOME Menu turns every banner round (one turn in about 10 seconds); the banner turns with it, as a card with
-# the windows standing out of its front and a plain back. Without SPIN every piece is a billboard and
+# the windows standing out of its front and a plain back. Every plane is drawn on both sides: as the card turns edge on
+# and past it, the windows stay where they are, seen from behind, until the plate (depth tested) covers them; drawn on
+# one side only they vanished the moment they went edge on. Without SPIN every piece is a billboard and
 # the banner always faces the viewer.
 SPIN = True
 # Depth of each layer in banner units, towards the viewer. Still: the HOME Menu's screen plane is not at 0 but near 11
@@ -157,7 +159,7 @@ class Scene:
             img.save(buf, "PNG")
             self.g["images"].append({"name": f"atlas{page}", "uri": "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()})
             self.g["textures"].append({"source": len(self.g["images"]) - 1, "sampler": 0})
-            self.g["materials"][page] = {"name": f"atlas{page}", "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": not SPIN,
+            self.g["materials"][page] = {"name": f"atlas{page}", "alphaMode": "MASK", "alphaCutoff": 0.5, "doubleSided": True,
                                          "pbrMetallicRoughness": {"baseColorTexture": {"index": len(self.g["textures"]) - 1},
                                                                   "metallicFactor": 0, "roughnessFactor": 1}}
         return page
@@ -196,7 +198,7 @@ class Scene:
 def build(out, gltf_only=False):
     s_, atlases, pending = Scene(), Atlases(), []
     preview = Image.new("RGBA", (W, H))
-    # The back is only the plate's: a plain card, opaque, that hides the front's pieces as it turns.
+    # The back is only the plate's: a plain card, opaque, that hides the front's pieces (both-sided) as it turns.
     back_z = {"plate": DEPTH["plate"] - BACK_GAP}
     for name, img in layers():
         preview.alpha_composite(img)

@@ -57,7 +57,7 @@ VERSION_MICRO := $(word 3, $(VERSION_PARTS))
 override VERSION_MICRO := $(shell m='$(VERSION_MICRO)'; case "$$m" in ('') echo 0 ;; (*[!0-9]*) echo "$$m" ;; (*) if [ "$$m" -gt 15 ]; then echo 15; else echo "$$m"; fi ;; esac)
 
 DESCRIPTION := Open source title manager.
-AUTHOR := Steveice10
+AUTHOR := Tinaut1986 (based on FBI by Steveice10)
 
 # Separate title from upstream FBI (CTR-P-CFBI / 0xF8001) so both can be installed.
 PRODUCT_CODE := CTR-P-CNSA

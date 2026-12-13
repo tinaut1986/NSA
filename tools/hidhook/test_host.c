@@ -224,6 +224,26 @@ int main(void) {
     }
     CHECK(offs >= 10 && ons >= 10 && offs + ons == 60);
 
+    // The stick's zones, the halfword NSA writes: the dead zone low, high how far in the full reach is (remapips_test.c
+    // checks NSA's own copy of the arithmetic against the same cases).
+    static const struct { u16 zones; s16 x, y, ex, ey; } zones[] = {
+        {0, 100, 0, 100, 0},                     // none: the same position
+        {20, 10, 0, 0, 0},                       // inside the dead zone
+        {20, 88, 0, 78, 0},                      // past it, rescaled
+        {36 << 8, 120, 0, 156, 0},               // full reach at 120: the edge there
+        {36 << 8, 140, 0, 156, 0},               // and past it
+        {36 << 8, 60, 0, 78, 0},                 // half way
+        {20 | 36 << 8, 70, 0, 78, 0},            // both
+        {36 << 8, 100, 100, 110, 110},           // a diagonal
+        {100 | 80 << 8, 120, 0, 120, 0},         // damaged (full reach inside the dead zone): left alone
+    };
+    for(unsigned i = 0; i < sizeof(zones) / sizeof(zones[0]); i++) {
+        s16 p[2] = {zones[i].x, zones[i].y};
+        apply_deadzone(p, zones[i].zones);
+        CHECK(p[0] == zones[i].ex && p[1] == zones[i].ey);
+        if(p[0] != zones[i].ex || p[1] != zones[i].ey) printf("  zones case %u: %d, %d\n", i, p[0], p[1]);
+    }
+
     printf(fails ? "%d FAILED\n" : "all OK\n", fails);
     return fails != 0;
 }

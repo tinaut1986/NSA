@@ -326,6 +326,61 @@ static void remap_games_upgrade() {
     }
 }
 
+// NSA's own title gets the global remapping without the sticks' zones and the Circle Pad's mode (remap.h,
+// remap_self_sync): written only when it changes.
+static void remap_self_write(const remap_config* global) {
+    remap_config self = *global;
+    self.deadzone = 0;
+    self.outer = 0;
+    self.cdeadzone = 0;
+    self.couter = 0;
+    self.stick = REMAP_STICK_NONE;
+    u8 table[REMAP_GAME_FILE_SIZE];
+    if(!remap_game_file_build(&self, table)) {
+        return;
+    }
+
+    char path[64];
+    remap_game_path(REHID_NSA_TITLE_ID, path, sizeof(path));
+    size_t size = 0;
+    u8* old = remap_read_file(path, REMAP_FILE_MAX, &size);
+    bool same = old != NULL && size == sizeof(table) && memcmp(old, table, sizeof(table)) == 0;
+    free(old);
+    if(!same) {
+        mkdir("sdmc:" APP_DATA_DIR, 0777);
+        mkdir(REMAP_DIR, 0777);
+        remap_replace(path, table, sizeof(table));
+    }
+}
+
+void remap_self_sync() {
+    if(remap_get_mode() != REMAP_MODE_NSA) {
+        return;
+    }
+
+    remap_config global;
+    if(R_SUCCEEDED(remap_load(&global, NULL))) {
+        remap_self_write(&global);
+    }
+}
+
+// The hooks' report block (DIAG_*, below): whether the module is NSA's, and the application it follows has its table.
+static bool remap_self_block(vu32* block) {
+    if(block == NULL || (block[0] != 0x31444D52u && block[0] != 0x31494D52u)) {
+        return true;   // no hook there: the console's own values
+    }
+
+    return block[4] == (u32) REHID_NSA_TITLE_ID && block[5] == (u32) (REHID_NSA_TITLE_ID >> 32) && block[6] != 0;
+}
+
+extern vu32* hidSharedMem;
+extern vu32* irrstSharedMem;
+
+bool remap_self_sticks_raw(bool cstick) {
+    return cstick ? remap_self_block(irrstSharedMem != NULL ? irrstSharedMem + 0x110 / 4 : NULL)
+                  : remap_self_block(hidSharedMem != NULL ? hidSharedMem + 0x300 / 4 : NULL);
+}
+
 Result remap_save(const remap_config* config, const char** why) {
     *why = NULL;
     if(remap_exists(REHID_MODULE_PATH)) {
@@ -414,6 +469,7 @@ Result remap_save(const remap_config* config, const char** why) {
 
     remap_mark(REMAP_SAVED_PATH);
     remap_games_upgrade();
+    remap_self_write(config);
     return 0;
 }
 
@@ -583,7 +639,7 @@ u32 remap_game_list(u64* out, u32 max) {
         memcpy(digits, name, 16);
         digits[16] = '\0';
         u64 titleId = strtoull(digits, &end, 16);
-        if(end == digits + 16 && titleId != 0) {
+        if(end == digits + 16 && titleId != 0 && titleId != REHID_NSA_TITLE_ID) {   // NSA's own: not a game's
             out[count++] = titleId;
         }
     }

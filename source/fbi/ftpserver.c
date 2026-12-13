@@ -48,16 +48,22 @@
 static u32 ftp_send_chunk = FTP_SEND_CHUNK;
 // Clients at once, each on a thread of its own (FileZilla keeps one connection to browse and opens another for each
 // transfer). Data still moves for one transfer at a time (xferturn.h); listings and SITE commands answer meanwhile.
-// Five, as KIO (Dolphin) opens up to five per server (maxInstancesPerHost) and fails the job of each one refused: with
-// three, browsing a folder got some hundred 421s and left the view loading.
+// Five, as KIO (Dolphin) opens up to five per server (maxInstancesPerHost) in each process. More do not fit: the SOC
+// service gives the app some 16 sockets, whatever its buffer (4 MB changed nothing), and each session holds one, two
+// while it opens a data connection. Measured on both consoles (2026-12-10): with five sessions all five list at once;
+// with six, one gets "425 Cannot open a data port" and the others' data connections are reset; with ten, two of ten.
+// A client that finds them all taken waits in the listening socket's queue for one to free (ftp_reserve_session).
 #define FTP_MAX_SESSIONS 5
-#define FTP_STR2(x) #x
-#define FTP_STR(x) FTP_STR2(x)
 #define FTP_SESSION_STACK 0x10000
 #define FTP_DATA_ACCEPT_MS 15000
 #define FTP_IDLE_MS (10 * 60 * 1000)
 // A session that has waited this long for a command may be sent away when a new client finds every place taken.
-#define FTP_EVICT_MIN_IDLE_MS 3000
+// A file manager reconnects at once (KIO does on a 421 or a closed connection), which costs less than a refused client.
+#define FTP_EVICT_MIN_IDLE_MS 1000
+// How long the server's thread waits for an evicted session to leave.
+#define FTP_EVICT_WAIT_MS 1000
+// How long a session looks for its client's next command itself before it parks (ftp_wait_command_poll).
+#define FTP_SPIN_MS 50
 #define FTP_PASV_FIRST 5022   // Whatever the control port: none of the choices falls in 5022-5085.
 #define FTP_PASV_COUNT 64
 
@@ -130,14 +136,19 @@ typedef struct {
     u32 turn;  // The transfer turn (xferturn.h) its RETR or STOR holds, 0 when none.
     u64 allo;  // ALLO: the size of the next STOR.
     u64 rest;  // REST: where the next RETR or STOR starts (a download or upload picked up where it stopped).
-    char* io;  // Its transfers' buffer (FTP_IO_SIZE).
+    char* io;  // Its transfers' buffer (FTP_IO_SIZE), from its first transfer on (ftp_session_io).
     char cwd[FTP_PATH_MAX];
     char rnfr[FTP_PATH_MAX];
     char in[FTP_LINE_MAX * 2];
     unsigned inUsed;
-    volatile bool waiting;  // Parked waiting for the client's next command (nothing under way): it may be sent away.
+    volatile bool waiting;  // Waiting for the client's next command (nothing under way): it may be sent away.
     volatile bool evict;    // Asked to leave to make room for a new client (see ftp_evict_idlest).
     volatile u64 idleSince; // osGetTime() when it began waiting.
+    // Parked: its thread sleeps on `wake` and the server's thread watches its control socket (ftp_watch). `woken`
+    // (set with ftp_lock held) says the client sent something.
+    volatile bool parked;
+    volatile bool woken;
+    LightEvent wake;
 } ftp_session;
 
 static ftp_session* ftp_sessions[FTP_MAX_SESSIONS];
@@ -257,29 +268,75 @@ static bool ftp_reply(ftp_session* s, const char* fmt, ...) {
     return ftp_send_all(s->ctrl, line, (size_t) n);
 }
 
+// The session's transfer buffer, allocated the first time one needs it; false (and 451 sent) when there is no memory.
+static bool ftp_session_io(ftp_session* s) {
+    if(s->io == NULL) {
+        s->io = (char*) malloc(FTP_IO_SIZE);
+    }
+
+    if(s->io == NULL) {
+        ftp_reply(s, "451 Out of memory.");
+        return false;
+    }
+
+    return true;
+}
+
+static volatile bool ftp_watch_kick = false;   // A session just parked: the server's thread looks often again.
+
+static void ftp_park(ftp_session* s, bool parked) {
+    LightLock_Lock(&ftp_lock);
+    s->parked = parked;
+    if(parked) {
+        ftp_watch_kick = true;
+    }
+
+    LightLock_Unlock(&ftp_lock);
+}
+
 // Waits for the client's next command. Each session has its thread, so a silent one keeps no one else out; one
 // silent for FTP_IDLE_MS (a client that vanished with the Wi-Fi) is closed, which frees its place.
+//
+// A command mostly comes a few ms after the last answer (a file manager browsing), so the session first looks for it
+// itself, for FTP_SPIN_MS. Then it parks: its thread sleeps and the server's thread watches the control sockets of
+// all the parked sessions in one poll() (ftp_watch), as ftpd watches all of its sessions. Every socket call goes to
+// the one SOC service, which on an Old 3DS runs on the system core with the network: one poll() per nap however many
+// sessions are open, instead of one per session (ten idle ones asked some 200 times a second).
 static bool ftp_wait_command_poll(ftp_session* s) {
+    u64 start = osGetTime();
     u32 waited = 0;
     while(ftp_run) {
         // Asked to leave: look once more first. A command may already be waiting unread (Dolphin sent CWD to a
         // session idle for 9 s, a new client came 0.1 s later and took its place: the command was lost, the client's
-        // reconnection got 421 and its job hung). With one waiting, the session stays and the new client gets 421.
+        // reconnection got 421 and its job hung). With one waiting, the session stays and the next idlest is asked.
         bool leaving = s->evict;
-        struct pollfd p = {.fd = s->ctrl, .events = POLLIN, .revents = 0};
-        int r = poll(&p, 1, 0);
-        if(r < 0 || (p.revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
-            s->evict = false;
-            return r >= 0;
+        bool spinning = waited < FTP_SPIN_MS;
+        if(spinning || leaving || s->woken) {
+            s->woken = false;
+            struct pollfd p = {.fd = s->ctrl, .events = POLLIN, .revents = 0};
+            int r = poll(&p, 1, 0);
+            if(r < 0 || (p.revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
+                s->evict = false;
+                return r >= 0;
+            }
+
+            if(leaving) {
+                return false;
+            }
         }
 
-        if(leaving) {
-            return false;
+        if(spinning) {
+            u32 nap = net_nap_ms(waited);
+            svcSleepThread((s64) nap * 1000000);
+            waited += nap;
+            continue;
         }
 
-        u32 nap = net_nap_ms(waited);
-        svcSleepThread((s64) nap * 1000000);
-        waited += nap;
+        // Woken by ftp_watch, ftp_evict_idlest or ftp_shutdown; the timeout only counts the idle time.
+        ftp_park(s, true);
+        LightEvent_WaitTimeout(&s->wake, 1000 * 1000000LL);
+        ftp_park(s, false);
+        waited = (u32) (osGetTime() - start);
         if(waited >= FTP_IDLE_MS) {
             return false;
         }
@@ -763,6 +820,11 @@ static void ftp_release_turn(ftp_session* s) {
 #define FTP_DEV_NULL "/dev/null"
 
 static void ftp_cmd_retr(ftp_session* s, const char* arg) {
+    if(!ftp_session_io(s)) {
+        ftp_close_pasv(s);
+        return;
+    }
+
     char vpath[FTP_PATH_MAX];
     char rpath[FTP_PATH_MAX + 8];
     ftp_resolve_path(s, arg, vpath, sizeof(vpath));
@@ -865,6 +927,11 @@ static void ftp_cmd_retr(ftp_session* s, const char* arg) {
 }
 
 static void ftp_cmd_stor(ftp_session* s, const char* arg, bool append) {
+    if(!ftp_session_io(s)) {
+        ftp_close_pasv(s);
+        return;
+    }
+
     char vpath[FTP_PATH_MAX];
     char rpath[FTP_PATH_MAX + 8];
     ftp_resolve_path(s, arg, vpath, sizeof(vpath));
@@ -1948,6 +2015,10 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
             return;
         }
 
+        if(!ftp_session_io(s)) {
+            return;
+        }
+
         char reply[200];
         ftp_sdbench(s->io, mb, bufferKb, strcasecmp(flag, "PRE") == 0, reply, sizeof(reply));
         ftp_reply(s, "%s", reply);
@@ -2224,7 +2295,10 @@ static void ftp_session_thread(void* arg) {
     ftp_handle_session(s);
     if(s->evict) {
         // Idle, nothing unsent: closing gently would wait (up to 2 s) for a client that has left its side open,
-        // and the new client is waiting for this place.
+        // and the new client is waiting for this place. The 421 tells the client why (RFC 959: the service closes the
+        // connection); KIO and FileZilla reconnect.
+        static const char bye[] = "421 Idle connection closed to make room for another client.\r\n";
+        send(s->ctrl, bye, sizeof(bye) - 1, 0);
         ftp_close_socket(&s->ctrl);
     } else {
         net_close_gently(s->ctrl);
@@ -2256,27 +2330,89 @@ static bool ftp_start_session_thread(ftp_session* s) {
     return thread != NULL;
 }
 
+// One poll() over the control sockets of the parked sessions (and the listening socket, when `listen` is not NULL: it
+// says whether a client is coming); the sessions that have something to read are woken. True when anything happened,
+// a session parking since the last call included: the caller then looks again soon.
+static bool ftp_watch(bool* listen) {
+    struct pollfd fds[FTP_MAX_SESSIONS + 1];
+    ftp_session* who[FTP_MAX_SESSIONS + 1];
+    nfds_t n = 0;
+    if(listen != NULL) {
+        *listen = false;
+        fds[n] = (struct pollfd) {.fd = ftp_listen, .events = POLLIN, .revents = 0};
+        who[n++] = NULL;
+    }
+
+    LightLock_Lock(&ftp_lock);
+    bool active = ftp_watch_kick;
+    ftp_watch_kick = false;
+    for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+        ftp_session* s = ftp_sessions[i];
+        if(s != NULL && s->parked && !s->woken) {
+            fds[n] = (struct pollfd) {.fd = s->ctrl, .events = POLLIN, .revents = 0};
+            who[n++] = s;
+        }
+    }
+
+    LightLock_Unlock(&ftp_lock);
+    // A session may have left between the list and the poll() (its socket closed): the next call goes without it.
+    if(n == 0 || poll(fds, n, 0) <= 0) {
+        return active;
+    }
+
+    LightLock_Lock(&ftp_lock);
+    for(nfds_t k = 0; k < n; k++) {
+        if((fds[k].revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) == 0) {
+            continue;
+        }
+
+        active = true;
+        if(who[k] == NULL) {
+            *listen = true;
+            continue;
+        }
+
+        // Still on the list (a session is freed only after it leaves it) and still parked.
+        for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+            if(ftp_sessions[i] == who[k] && who[k]->parked) {
+                who[k]->woken = true;
+                LightEvent_Signal(&who[k]->wake);
+            }
+        }
+    }
+
+    LightLock_Unlock(&ftp_lock);
+    return active;
+}
+
 // A client that connects and then idles (a file manager keeps several connections open) does not release its place
 // until it closes or FTP_IDLE_MS passes, and the console may not notice it left. When every place is taken, the one
 // that has waited longest for a command (and for at least FTP_EVICT_MIN_IDLE_MS) is sent away. One under way, or
 // that spoke a moment ago, is never touched.
+//
+// True while one is on its way out (asked now or before); false when none can go.
 static bool ftp_evict_idlest() {
     u64 now = osGetTime();
     ftp_session* best = NULL;
+    bool leaving = false;
     LightLock_Lock(&ftp_lock);
     for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
         ftp_session* s = ftp_sessions[i];
-        if(s != NULL && s->waiting && !s->evict && now - s->idleSince >= FTP_EVICT_MIN_IDLE_MS && (best == NULL || s->idleSince < best->idleSince)) {
+        if(s != NULL && s->evict) {
+            leaving = true;
+        } else if(s != NULL && s->waiting && now - s->idleSince >= FTP_EVICT_MIN_IDLE_MS && (best == NULL || s->idleSince < best->idleSince)) {
             best = s;
         }
     }
 
-    if(best != NULL) {
+    if(!leaving && best != NULL) {
         best->evict = true;
+        LightEvent_Signal(&best->wake);
+        leaving = true;
     }
 
     LightLock_Unlock(&ftp_lock);
-    return best != NULL;
+    return leaving;
 }
 
 static int ftp_take_slot(ftp_session* s) {
@@ -2293,63 +2429,84 @@ static int ftp_take_slot(ftp_session* s) {
     return slot;
 }
 
-// A new client: a session and its thread, or "421" when all places are taken (never left waiting for the greeting).
-static void ftp_accept_session(int fd) {
-    ftp_session* s = (ftp_session*) calloc(1, sizeof(ftp_session));
-    if(s != NULL) {
-        s->ctrl = fd;
-        s->pasv = -1;
-        s->data = -1;
-        snprintf(s->cwd, sizeof(s->cwd), "/");
-        s->io = (char*) malloc(FTP_IO_SIZE);
-    }
-
-    int slot = -1;
-    if(s != NULL && s->io != NULL) {
-        slot = ftp_take_slot(s);
-        if(slot < 0 && ftp_evict_idlest()) {
-            // The idle one notices within a nap or two, closes and frees its place.
-            for(int tries = 0; tries < 40 && slot < 0; tries++) {
-                svcSleepThread(50 * 1000000LL);
-                slot = ftp_take_slot(s);
-            }
-        }
-    }
-
-    if(slot >= 0 && ftp_start_session_thread(s)) {
-        return;
-    }
-
-    if(slot >= 0) {
-        LightLock_Lock(&ftp_lock);
-        ftp_sessions[slot] = NULL;
-        LightLock_Unlock(&ftp_lock);
-    }
-
-    const char* busy = slot < 0 && s != NULL && s->io != NULL ? "421 Too many connections: " APP_NAME " serves " FTP_STR(FTP_MAX_SESSIONS) " at a time.\r\n"
-                                                                : "421 Out of memory.\r\n";
-    send(fd, busy, strlen(busy), 0);
-    net_close_gently(fd);
-    if(s != NULL) {
-        ftp_session_free(s);
-    }
+static void ftp_release_slot(int slot) {
+    LightLock_Lock(&ftp_lock);
+    ftp_sessions[slot] = NULL;
+    LightLock_Unlock(&ftp_lock);
 }
 
+// A place for a client still in the listening socket's queue: a free one, or the one an idle session leaves. NULL when
+// every session is busy: the client then stays in the queue, connected but not yet greeted, until a session ends or
+// idles. A 421 instead failed KIO's job, at times crashed its worker; accepting it would take a socket there is none
+// for. `slot` gets its index.
+static ftp_session* ftp_reserve_session(int* slot) {
+    ftp_session* s = (ftp_session*) calloc(1, sizeof(ftp_session));
+    if(s == NULL) {
+        return NULL;
+    }
+
+    s->ctrl = -1;
+    s->pasv = -1;
+    s->data = -1;
+    snprintf(s->cwd, sizeof(s->cwd), "/");
+    LightEvent_Init(&s->wake, RESET_ONESHOT);
+
+    *slot = ftp_take_slot(s);
+    // The idle one notices at once (its event), closes and frees its place. One that found a command waiting stays
+    // (ftp_wait_command_poll): then the next idlest is asked. This is the server's thread: the parked sessions are
+    // still watched meanwhile.
+    for(u32 waited = 0; *slot < 0 && waited < FTP_EVICT_WAIT_MS && ftp_evict_idlest(); waited += 20) {
+        svcSleepThread(20 * 1000000LL);
+        ftp_watch(NULL);
+        *slot = ftp_take_slot(s);
+    }
+
+    if(*slot < 0) {
+        ftp_session_free(s);
+        return NULL;
+    }
+
+    return s;
+}
+
+// Watches for new clients and for the parked sessions' commands (ftp_watch), napping as long as nothing happens.
 static void ftp_main(void* arg) {
+    u32 waited = 0;
     while(ftp_run) {
-        if(!ftp_wait_fd(ftp_listen, POLLIN, 0)) {
+        bool incoming = false;
+        if(ftp_watch(&incoming)) {
+            waited = 0;
+        }
+
+        int slot = -1;
+        ftp_session* s = incoming ? ftp_reserve_session(&slot) : NULL;
+        if(s == NULL) {
+            // A client left waiting in the queue: look for a free place often, but not in a loop.
+            u32 nap = net_nap_ms(waited);
+            svcSleepThread((s64) (incoming && nap > 20 ? 20 : nap) * 1000000);
+            waited += nap;
             continue;
         }
 
+        waited = 0;
         struct sockaddr_in peer;
         socklen_t len = sizeof(peer);
         int fd = accept(ftp_listen, (struct sockaddr*) &peer, &len);
         if(fd < 0) {
+            ftp_release_slot(slot);
+            ftp_session_free(s);
             continue;
         }
 
         net_set_nonblocking(fd);
-        ftp_accept_session(fd);
+        s->ctrl = fd;
+        if(!ftp_start_session_thread(s)) {
+            ftp_release_slot(slot);
+            ftp_session_free(s);
+            static const char busy[] = "421 Out of memory.\r\n";
+            send(fd, busy, sizeof(busy) - 1, 0);
+            net_close_gently(fd);
+        }
     }
 }
 
@@ -2382,6 +2539,8 @@ bool ftpserver_start() {
     ftp_port = ftpserver_port_valid(settings_get()->ftpPort) ? (u16) settings_get()->ftpPort : FTP_SERVER_PORT;
     addr.sin_port = htons(ftp_port);
     addr.sin_addr.s_addr = INADDR_ANY;
+    // The queue holds the clients that wait for a session (ftp_reserve_session). A longer one takes sockets from the
+    // same few (16: five sessions got three data connections, not five).
     if(ftp_listen < 0 || bind(ftp_listen, (struct sockaddr*) &addr, sizeof(addr)) != 0 || listen(ftp_listen, FTP_MAX_SESSIONS + 1) != 0) {
         snprintf(ftp_status, sizeof(ftp_status), _("Port %d busy"), ftp_port);
         ftp_close_socket(&ftp_listen);
@@ -2415,7 +2574,11 @@ static void ftp_shutdown() {
                     shutdown(fd, SHUT_RDWR);
                 }
 
-                shutdown(s->ctrl, SHUT_RDWR);
+                if(s->ctrl >= 0) {
+                    shutdown(s->ctrl, SHUT_RDWR);
+                }
+
+                LightEvent_Signal(&s->wake);
             }
         }
 

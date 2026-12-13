@@ -344,16 +344,19 @@ static u32 isqrt(u32 n) {
     return res;
 }
 
-// Radial dead zone, rescaled so the full range is still reached: radius dz..CPAD_MAX maps onto 0..CPAD_MAX.
-static void apply_deadzone(s16* p, u32 dz) {
+// Radial dead zones, rescaled: radius inner..outer maps onto 0..CPAD_MAX, past outer counts as the edge. `zones` is the
+// table's halfword: low byte the inner (0 = none), high byte how far in from the edge the outer is (0 = at the edge).
+static void apply_deadzone(s16* p, u32 zones) {
+    u32 dz = zones & 0xFF, out = CPAD_MAX - (zones >> 8);
+    if((s32) out <= (s32) dz) return;   // a damaged table: never divide by zero (it would stop HID)
     s32 x = p[0], y = p[1];
     u32 r = isqrt((u32) (x * x + y * y));
     if(r <= dz) {
         p[0] = p[1] = 0;
         return;
     }
-    s32 num = (s32) (r - dz) * CPAD_MAX;
-    s32 den = (s32) r * (s32) (CPAD_MAX - dz);
+    s32 num = (s32) ((r < out ? r : out) - dz) * CPAD_MAX;
+    s32 den = (s32) r * (s32) (out - dz);
     p[0] = (s16) HOOK_DIV(x * num, den);
     p[1] = (s16) HOOK_DIV(y * num, den);
 }

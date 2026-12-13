@@ -67,7 +67,8 @@ BUILD_FLAGS += -DAPP_UNIQUE_ID=$(UNIQUE_ID)
 ICON_FLAGS := --flags visible,ratingrequired,recordusage --cero 153 --esrb 153 --usk 153 --pegigen 153 --pegiptr 153 --pegibbfc 153 --cob 153 --grb 153 --cgsrr 153
 
 BANNER_AUDIO := meta/audio_3ds.wav
-BANNER_IMAGE := meta/banner_3ds.png
+# The 3D banner (tools/banner3d/make-banner.py, layers of make_branding.py's picture); meta/banner_3ds.png is the flat one.
+BANNER_IMAGE := meta/banner_3ds.cgfx
 ICON := meta/icon_3ds.png
 LOGO := meta/logo_3ds.bcma.lz
 

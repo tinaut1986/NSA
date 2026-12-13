@@ -20,6 +20,7 @@ const i18n_entry i18n_de[] = {
         {"Main menu", "Hauptmenü"},
         {" open   START exit", " öffnen   START beenden"},
         {"based on", "basiert auf"},
+        {"by", "von"},
         {"SD card", "SD-Karte"},
         {"Browse the SD card: install CIAs and tickets, copy, rename and delete files.", "SD-Karte durchsuchen: CIAs und Tickets installieren, Dateien kopieren, umbenennen und löschen."},
         {"Titles", "Titel"},

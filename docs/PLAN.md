@@ -171,7 +171,7 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
-- [ ] 3D banner on the New 3DS XL with the 3D slider up (2026-12-13, `fix/banner-spin`): past edge on, the windows stay
+- [x] 3D banner on the New 3DS XL with the 3D slider up (2026-12-13, `fix/banner-spin`; the owner: all OK): past edge on, the windows stay
   where they are, seen from behind, until the plate covers them (seen on the 2DS, no 3D there). Author: the SMDH's
   publisher is "Tinaut1986 (based on FBI by Steveice10)" and the main menu's line "NSA by Tinaut1986, based on FBI 2.6.1".
 - [x] Stick range screen (2026-12-12, `feat/stick-outer-zone`, asked on GBAtemp by Diego Liberal: an "outer dead zone" like

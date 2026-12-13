@@ -57,7 +57,7 @@ VERSION_MICRO := $(word 3, $(VERSION_PARTS))
 override VERSION_MICRO := $(shell m='$(VERSION_MICRO)'; case "$$m" in ('') echo 0 ;; (*[!0-9]*) echo "$$m" ;; (*) if [ "$$m" -gt 15 ]; then echo 15; else echo "$$m"; fi ;; esac)
 
 DESCRIPTION := Open source title manager.
-AUTHOR := Steveice10
+AUTHOR := Tinaut1986 (based on FBI by Steveice10)
 
 # Separate title from upstream FBI (CTR-P-CFBI / 0xF8001) so both can be installed.
 PRODUCT_CODE := CTR-P-CNSA
@@ -67,7 +67,8 @@ BUILD_FLAGS += -DAPP_UNIQUE_ID=$(UNIQUE_ID)
 ICON_FLAGS := --flags visible,ratingrequired,recordusage --cero 153 --esrb 153 --usk 153 --pegigen 153 --pegiptr 153 --pegibbfc 153 --cob 153 --grb 153 --cgsrr 153
 
 BANNER_AUDIO := meta/audio_3ds.wav
-BANNER_IMAGE := meta/banner_3ds.png
+# The 3D banner (tools/banner3d/make-banner.py, layers of make_branding.py's picture); meta/banner_3ds.png is the flat one.
+BANNER_IMAGE := meta/banner_3ds.cgfx
 ICON := meta/icon_3ds.png
 LOGO := meta/logo_3ds.bcma.lz
 

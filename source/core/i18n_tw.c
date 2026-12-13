@@ -20,6 +20,7 @@ const i18n_entry i18n_tw[] = {
         {"Main menu", "主選單"},
         {" open   START exit", " 開啓   START 離開"},
         {"based on", "基於"},
+        {"by", "作者:"},
         {"SD card", "SD"},
         {"Browse the SD card: install CIAs and tickets, copy, rename and delete files.", "瀏覽SD：安裝 CIA 和 Ticket，複製、重新命名及刪除文件。"},
         {"Titles", "軟體"},

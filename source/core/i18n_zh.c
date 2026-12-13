@@ -19,6 +19,7 @@ const i18n_entry i18n_zh[] = {
         {"Main menu", "主菜单"},
         {" open   START exit", " 打开   START 退出"},
         {"based on", "基于"},
+        {"by", "作者:"},
         {"SD card", "SD卡"},
         {"Browse the SD card: install CIAs and tickets, copy, rename and delete files.", "浏览SD卡：安装 CIA 和 Ticket，复制、重命名和删除文件。"},
         {"Titles", "软件"},

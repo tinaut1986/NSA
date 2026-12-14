@@ -171,6 +171,10 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Exported CIAs carry the save data size (2026-12-14, `fix/cia-save-size`, #73, Beautiful-Eye-9030 on Reddit): the TMD
+  said 0, so the CIA installed and then HOME Menu stopped with FS error C8804464 when the game was opened. Tried on the
+  New 3DS XL by Claude: Kirby's Adventure 3D exported, uninstalled, installed from that CIA and started (it crashed HOME
+  before). Not tried: Send to another 3DS (same code), and a seeded eShop title on a console without its seed.
 - [x] 3D banner on the New 3DS XL with the 3D slider up (2026-12-13, `fix/banner-spin`; the owner: all OK): past edge on, the windows stay
   where they are, seen from behind, until the plate covers them (seen on the 2DS, no 3D there). Author: the SMDH's
   publisher is "Tinaut1986 (based on FBI by Steveice10)" and the main menu's line "NSA by Tinaut1986, based on FBI 2.6.1".
@@ -1874,6 +1878,11 @@ contents marked not encrypted, hashes computed while copying; the SMDH is the me
 **Installing such a CIA needs signature patches** (Luma3DS has them); on a console that
 has the title's real ticket it replaces that ticket with the made one. Azahar cannot run
 the export: it has no Luma SVCs.
+
+The TMD's **save data size** comes from the exheader (HOME Menu makes the save from it; 0 breaks the title, #73).
+Process9 refuses the exheader through `0x2345678A` (high-level NCCH, header access: `E0E046BE`, as for `.code`), so it
+is asked as the loader asks: the loader's `PxiPM` session (shared the same way) registers the title, `GetProgramInfo`
+gives the exheader, then it is unregistered. An application or demo whose size can not be read is not exported.
 
 ## Console to console
 

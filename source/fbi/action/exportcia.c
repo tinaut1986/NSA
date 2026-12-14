@@ -174,29 +174,66 @@ static void action_export_cia_make_ticket(export_cia_data* data, u8* tik) {
     memset(body + 0x164 + sizeof(contentIndex), 0xFF, 0x80);
 }
 
-static u32 action_export_cia_save_size(export_cia_data* data) {
-    // The exheader's save data size (system info, 0x1C0); a DLC has none.
-    u32 archivePath[4] = {(u32) data->title->titleId, (u32) (data->title->titleId >> 32), data->title->mediaType, 0};
-    u32 filePath[5] = {0, 0, 3, 0, 0};
+// The save data size in the title's exheader (system info), which the TMD carries: HOME Menu makes the save from it
+// the first time the title starts, so a CIA that says 0 installs and then fails to start (issue #73: HOME Menu stops
+// with FS error C8804464). Process9 refuses exheader reads through FSPXI's title access (E0E046BE), so it is asked
+// the way the loader asks it: PxiPM registers the title and hands its exheader out. The session is the loader's, shared
+// through Luma3DS (svcControlService) like PxiFS0. A DLC has no exheader: 0.
+static Result action_export_cia_exheader_save_size(u64 titleId, u32 mediaType, u32* out) {
+    *out = 0;
 
-    FSPXI_Archive archive = 0;
-    if(R_FAILED(FSPXI_OpenArchive(data->pxiHandle, &archive, ARCHIVE_TITLE_ACCESS, fs_make_path_binary(archivePath, sizeof(archivePath))))) {
-        return 0;
+    Handle pm = 0;
+    Result res = action_export_cia_control_service(0, &pm, "PxiPM");
+    if(R_FAILED(res)) {
+        return res;
     }
 
-    u64 saveSize = 0;
-    FSPXI_File file = 0;
-    if(R_SUCCEEDED(FSPXI_OpenFile(data->pxiHandle, &file, archive, fs_make_path_binary(filePath, sizeof(filePath)), FS_OPEN_READ, 0))) {
-        u32 bytesRead = 0;
-        if(R_FAILED(FSPXI_ReadFile(data->pxiHandle, file, &bytesRead, 0x1C0, &saveSize, sizeof(saveSize))) || bytesRead != sizeof(saveSize)) {
-            saveSize = 0;
+    ExHeader_Info* exheader = (ExHeader_Info*) memalign(0x10, sizeof(ExHeader_Info));
+    if(exheader == NULL) {
+        svcCloseHandle(pm);
+        return R_APP_OUT_OF_MEMORY;
+    }
+
+    Handle* session = pxiPmGetSessionHandle();
+    Handle saved = *session;
+    *session = pm;
+
+    FS_ProgramInfo info;
+    memset(&info, 0, sizeof(info));
+    info.programId = titleId;
+    info.mediaType = (FS_MediaType) mediaType;
+
+    u64 programHandle = 0;
+    if(R_SUCCEEDED(res = PXIPM_RegisterProgram(&programHandle, &info, &info))) {
+        if(R_SUCCEEDED(res = PXIPM_GetProgramInfo(exheader, programHandle))) {
+            u64 size = exheader->sci.system_info.savedata_size;
+            *out = size <= 0xFFFFFFFF ? (u32) size : 0;
         }
 
-        FSPXI_CloseFile(data->pxiHandle, file);
+        PXIPM_UnregisterProgram(programHandle);
     }
 
-    FSPXI_CloseArchive(data->pxiHandle, archive);
-    return saveSize <= 0xFFFFFFFF ? (u32) saveSize : 0;
+    *session = saved;
+    svcCloseHandle(pm);
+    free(exheader);
+    return res;
+}
+
+// Into data->saveSize. Only an application (or a demo) must have it: its CIA would not start without it, so the export
+// stops instead. Updates, DLC and system titles go on with 0 when it can not be read.
+static Result action_export_cia_save_size(export_cia_data* data) {
+    u32 saveSize = 0;
+    Result res = action_export_cia_exheader_save_size(data->title->titleId, data->title->mediaType, &saveSize);
+    udslink_log("cia: %016llX save size %lu (%08lX)\n", data->title->titleId, saveSize, res);
+
+    u32 high = (u32) (data->title->titleId >> 32);
+    if(R_FAILED(res) && (high == 0x00040000 || high == 0x00040002)) {
+        return res;
+    }
+
+    data->saveSize = saveSize;
+    data->saveSizeKnown = true;
+    return 0;
 }
 
 // The padding between sections: SetSize leaves whatever the SD card held there,
@@ -217,7 +254,7 @@ static void action_export_cia_build_tmd(export_cia_data* data, u8* tmd) {
     action_export_cia_put64(header + 0x4C, data->title->titleId);
     action_export_cia_put32(header + 0x54, 0x40);
 
-    u32 saveSize = data->saveSizeKnown ? data->saveSize : action_export_cia_save_size(data);
+    u32 saveSize = data->saveSize;
     memcpy(header + 0x5A, &saveSize, sizeof(saveSize)); // little endian
 
     action_export_cia_put16(header + 0x9C, data->title->version);
@@ -423,7 +460,7 @@ static Result action_export_cia_prepare(export_cia_data* data) {
         return res;
     }
 
-    if(R_FAILED(res = action_export_cia_list_contents(data))) {
+    if(R_FAILED(res = action_export_cia_list_contents(data)) || R_FAILED(res = action_export_cia_save_size(data))) {
         return res;
     }
 
@@ -968,12 +1005,8 @@ Result action_export_cia_stream_open(title_info* title, export_cia_data** out, u
         if(R_SUCCEEDED(res = FSPXI_OpenArchive(data->pxiHandle, &data->pxiArchive, ARCHIVE_TITLE_ACCESS, fs_make_path_binary(archivePath, sizeof(archivePath))))) {
             data->pxiArchiveOpen = true;
 
-            data->saveSize = action_export_cia_save_size(data);
-            data->saveSizeKnown = true;
-
             data->streamHeaderSize = PACKAGE_HEAD_SIZE + data->contentCount * PACKAGE_ENTRY_SIZE + (title->hasMeta ? CIA_META_SIZE : 0);
-            data->streamHeader = (u8*) calloc(1, data->streamHeaderSize);
-            if(data->streamHeader == NULL) {
+            if(R_SUCCEEDED(res = action_export_cia_save_size(data)) && (data->streamHeader = (u8*) calloc(1, data->streamHeaderSize)) == NULL) {
                 res = R_APP_OUT_OF_MEMORY;
             }
         }

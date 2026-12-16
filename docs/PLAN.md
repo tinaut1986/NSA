@@ -171,6 +171,15 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] C-Stick dead zone and full reach in Circle Pad Pro games (2026-12-16, `fix/cpp-cstick-zones`, Diego Liberal on
+  GBAtemp: the full reach did nothing in games). Old games read the C-Stick through the emulated Circle Pad Pro (ir:USER),
+  where the module turns the raw position into the report's at 0x10A030 with no step NSA hooked: the zones only applied
+  in ir:rst. `ir_cpp_keys` now turns the raw axes into Circle Pad units, applies the zones and writes the raw position
+  back (only with zones set; a rule's move still wins). Room: 1792 of 1792 bytes, made by shorter shared code
+  (`follow_title` on the tick's low word, the path written as words, its size fixed): HID's hook is 100 bytes smaller.
+  Emulator tests pass (5 new). To try on the New 3DS XL: Majora's Mask 3D (or another Circle Pad Pro game) with a C-Stick
+  dead zone and a full reach set, after re-saving the remapping and restarting; and that game profiles still load
+  (HID and IR) after the shared changes.
 - [ ] Exported CIAs carry the save data size (2026-12-14, `fix/cia-save-size`, #73, Beautiful-Eye-9030 on Reddit): the TMD
   said 0, so the CIA installed and then HOME Menu stopped with FS error C8804464 when the game was opened. Tried on the
   New 3DS XL by Claude: Kirby's Adventure 3D exported, uninstalled, installed from that CIA and started (it crashed HOME

@@ -291,6 +291,20 @@ for given, expected in ((0x04, 0x02), (0x02, 0x04), (0x06, 0x06), (0x00, 0x00), 
     packet, r0, kept = cpp_packet(given)
     check(f"Circle Pad Pro: buttons {given:02X} -> {expected:02X} (r0: as read), the rest kept", packet == bytes([0x81, expected, 0x80, 0x80, 0xFF, 0x55, 0x80, 0x80]) and r0 == given and kept,
           (packet.hex(), r0, kept))
+# The C-Stick's zones on the Circle Pad Pro's C-Stick, when no rule moves it (HOME Menu's table: dead zone 40): the raw
+# axes turned into Circle Pad units ((a - b) * 55 / 64, (a + b) * 55 / 64), the zones, and back.
+packet, r0, kept = cpp_packet(0x00, (0x94, 0x6C))   # a = +20, b = -20: x = 34, inside the dead zone
+check("Circle Pad Pro: C-Stick inside the dead zone, centred (the raw one kept)", packet == bytes([0x81, 0x00, 0x80, 0x80, 0xFF, 0x55, 0x94, 0x6C]) and kept, (packet.hex(), kept))
+packet, r0, kept = cpp_packet(0x00, (0xDA, 0x26))   # a = +90, b = -90: x = 154, (154-40)*156/116 -> 153
+check("Circle Pad Pro: C-Stick past the dead zone, scaled", packet == bytes([0x81, 0x00, 0xD8, 0x27, 0xFF, 0x55, 0xDA, 0x26]) and kept, (packet.hex(), kept))
+packet, r0, kept = cpp_packet(0x00, (0xB0, 0xB0))   # a = b = +48: x = 0, y = 82 -> (82-40)*156/116 = 56
+check("Circle Pad Pro: C-Stick up, scaled", packet == bytes([0x81, 0x00, 0xA0, 0xA0, 0xFF, 0x55, 0xB0, 0xB0]) and kept, (packet.hex(), kept))
+mu.mem_write(CFG, table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40 | (56 << 8)))   # full reach at 100
+packet, r0, kept = cpp_packet(0x00, (0xB0, 0xB0))   # y = 82 -> (82-40)*156/60 = 109, raw 63
+check("Circle Pad Pro: C-Stick with a full reach at 100, scaled", packet == bytes([0x81, 0x00, 0xBF, 0xBF, 0xFF, 0x55, 0xB0, 0xB0]) and kept, (packet.hex(), kept))
+packet, r0, kept = cpp_packet(0x00, (0xC8, 0xC8))   # a = b = +72: y = 123, past the full reach: 156, pushed all the way
+check("Circle Pad Pro: C-Stick past its full reach, pushed all the way", packet == bytes([0x81, 0x00, 0xDA, 0xDA, 0xFF, 0x55, 0xC8, 0xC8]) and kept, (packet.hex(), kept))
+mu.mem_write(CFG, table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40))
 # A game with ZL -> C-Stick right: ZL hidden, the C-Stick pushed right. The raw axes are turned 45 degrees (0x10A030:
 # x = (a - b) / sqrt(2), y = (a + b) / sqrt(2)): a = +90, b = -91 give x = 128, y = 0.
 world["title"] = GAME

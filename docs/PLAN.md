@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.11` | **Stable** (straight away on the owner's word, 2026-12-17), published 2026-12-17 (notes: `docs/release-notes/v1.1.11.md`): `fix/cpp-cstick-zones`, the C-Stick's dead zone and full reach in Circle Pad Pro games (asked on GBAtemp by Diego Liberal). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.7` | **Stable** (straight away on the owner's word, 2026-12-11), published 2026-12-11 (notes: `docs/release-notes/v1.1.7.md`): `fix/ftp-more-sessions`, #36: FTP clients over the 5 sessions wait in the listen queue (an idle session is closed with 421 to make room) instead of a 421 at connect; idle sessions are watched by one poll. Tested with Dolphin on both consoles (see "Pending tests" for the rest). |
 | tag `v1.1.6` | **Stable** (straight away on the owner's word, 2026-12-02), published 2026-12-02 (notes: `docs/release-notes/v1.1.6.md`): `fix/cjk-wrap`, #69: Remote install's cards and progress text break Chinese and Japanese lines (the web server's text ran over its QR code). Seen in Azahar only (see "Pending tests"). |
 | tag `v1.1.5` | **Stable** (promoted 2026-12-02 after Daggdroppen confirmed it on Reddit: Captain Toad and Hyrule Warriors), published 2026-12-02 (notes: `docs/release-notes/v1.1.5.md`): `fix/ir-places`, ZL, ZR and the C-Stick in games again with the remapping on (v1.1.4 took one of ir:rst's two places), and in Circle Pad Pro games (Majora's Mask 3D) with their rules, C-Stick moves included. Tested by the owner on the New 3DS XL. |
@@ -171,6 +172,15 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [x] C-Stick dead zone and full reach in Circle Pad Pro games (2026-12-16, `fix/cpp-cstick-zones`; the owner, 2026-12-17: it works; v1.1.11; Diego Liberal on
+  GBAtemp: the full reach did nothing in games). Old games read the C-Stick through the emulated Circle Pad Pro (ir:USER),
+  where the module turns the raw position into the report's at 0x10A030 with no step NSA hooked: the zones only applied
+  in ir:rst. `ir_cpp_keys` now turns the raw axes into Circle Pad units, applies the zones and writes the raw position
+  back (only with zones set; a rule's move still wins). Room: 1792 of 1792 bytes, made by shorter shared code
+  (`follow_title` on the tick's low word, the path written as words, its size fixed): HID's hook is 100 bytes smaller.
+  Emulator tests pass (5 new). To try on the New 3DS XL: Majora's Mask 3D (or another Circle Pad Pro game) with a C-Stick
+  dead zone and a full reach set, after re-saving the remapping and restarting; and that game profiles still load
+  (HID and IR) after the shared changes.
 - [ ] Exported CIAs carry the save data size (2026-12-14, `fix/cia-save-size`, #73, Beautiful-Eye-9030 on Reddit): the TMD
   said 0, so the CIA installed and then HOME Menu stopped with FS error C8804464 when the game was opened. Tried on the
   New 3DS XL by Claude: Kirby's Adventure 3D exported, uninstalled, installed from that CIA and started (it crashed HOME

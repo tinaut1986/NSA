@@ -14,7 +14,9 @@
 // ir:rst's two sessions are the games': the hooks never take one.
 //
 // Old games read them through the Circle Pad Pro instead (ir:USER), which this module emulates from the same hardware:
-// ir_cpp_entry, in place of `ldrb r0, [sp, #0x61]` at 0x105724, gives each packet's ZL and ZR the same rules (ir_cpp_keys).
+// ir_cpp_entry, in place of `ldrb r0, [sp, #0x61]` at 0x105724, gives each packet's ZL and ZR the same rules (ir_cpp_keys),
+// and its C-Stick the same dead zone and full reach (the module turns the raw position into the report's at 0x10A030,
+// called from 0x105858, with no other step: ir_cstick's place in ir:rst has no counterpart there).
 //
 // The module samples for ir:rst only while a program asks it to (Initialize): games that use neither ir:rst nor the
 // Circle Pad Pro would never reach the remapping. So on a New 3DS, once a program has started sampling, it never stops
@@ -199,7 +201,8 @@ u32 ir_keys(u8* frame) {
 
 // The Circle Pad Pro that old games use (ir:USER) is emulated by this module from the same hardware: each packet read
 // (5 bytes: 0x81, buttons with ZR in bit 1 and ZL in bit 2, the C-Stick's x and y, raw around 0x80) goes through the
-// rules too, as ir:rst's keys do; a C-Stick move a rule hides or gives is written back as a raw position.
+// rules too, as ir:rst's keys do; a C-Stick move a rule hides or gives is written back as a raw position, and so is
+// the C-Stick through its zones when no rule moves it (with no zones it stays as read).
 #define CPP_UNTOUCHED 1   // ir_keys writes 0, CPAD_DIAG or CPAD_MAX (either sign), never 1
 // Returns the buttons byte as read, what the replaced `ldrb r0, [sp, #0x61]` loaded: the module keeps it (0x10572C) for the
 // packet of a period with nothing new (the patch at 0x105604 sends that through here too), so the rules see the buttons
@@ -216,6 +219,19 @@ __attribute__((used, noinline)) u32 ir_cpp_keys(u8* packet) {
     frame.keys = ((read & 6) * 0x5000) & 0xC000;   // bit 1 -> ZR 0x8000, bit 2 -> ZL 0x4000
     ir_keys((u8*) &frame);
     packet[1] = (u8) ((read & ~6u) | ((((frame.keys >> 14) & 3) * 5) & 6));   // and back
+    if(frame.stick[0] == CPP_UNTOUCHED) {   // no rule moved it: the C-Stick's dead zone and full reach, as ir_cstick's
+        const config* c = active((state*) (STATE_ADDR));
+        if(c != 0 && c->deadzone != 0) {
+            // The inverse of the conversion below: x = (a - b) / sqrt(2), y = (a + b) / sqrt(2) in raw units, 55 / 64 ~
+            // 16/13 / sqrt(2) in Circle Pad units. With no zones the packet stays as read, to the raw unit.
+            s32 a = (s32) packet[2] - 0x80;
+            s32 b = (s32) packet[3] - 0x80;
+            frame.stick[0] = (s16) (((a - b) * 55) >> 6);
+            frame.stick[1] = (s16) (((a + b) * 55) >> 6);
+            apply_deadzone(frame.stick, c->deadzone);
+        }
+    }
+
     if(frame.stick[0] != CPP_UNTOUCHED) {   // ir_keys wrote both: centred, or pushed (CPAD_MAX 156 -> 126 raw units)
         // The raw axes a, b are the C-Stick's turned by 45 degrees: the module gives x = (a - b) / sqrt(2) and
         // y = (a + b) / sqrt(2) (0x10A030), so a = (x + y) / sqrt(2), b = (y - x) / sqrt(2). 37 / 64 ~ 13/16 / sqrt(2)

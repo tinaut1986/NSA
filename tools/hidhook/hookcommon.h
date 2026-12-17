@@ -93,8 +93,8 @@ typedef struct {
 
 // Which application the remapping was chosen for, and its own table.
 typedef struct {
-    u32 lastLow;        // system tick of the last time pm:dbg was asked (0: never)
-    u32 lastHigh;
+    u32 lastLow;        // system tick's low word (with bit 0 set) of the last time pm:dbg was asked (0: never)
+    u32 lastHigh;       // unused
     // From here to `hist`: copied to the diagnostics (DIAG_TITLE_WORDS), in this order.
     u32 titleLow;       // the application (0: none, HOME Menu)
     u32 titleHigh;
@@ -186,12 +186,7 @@ static s32 hook_read_file(title_state* t, void* out, u32 size, u32 offset, u32* 
         res = (s32) cmd[1];
     }
 
-    u32 pathSize = 0;
-    while(t->path[pathSize] != 0) {
-        pathSize++;
-    }
-
-    pathSize++;   // with its NUL
+    const u32 pathSize = sizeof(t->path);   // load_game's path fills it, its NUL included
     u32 file = 0;
     if(res >= 0) {
         t->empty[0] = 0;
@@ -246,11 +241,11 @@ static s32 hook_read_file(title_state* t, void* out, u32 size, u32 offset, u32* 
 // The game's own table, when the SD card has one: /nsa/remap/<title ID in upper hex>.bin, at `offset` (the HID's at 0,
 // the IR's after it).
 static void load_game(title_state* t, u32 offset) {
-    static const char prefix[] = "/nsa/remap/";
-    u32 n = 0;
-    for(; prefix[n] != 0; n++) {
-        t->path[n] = prefix[n];
-    }
+    u32* w = (u32*) t->path;   // "/nsa/remap/", as words (no string: the rooms are small); path is word aligned
+    w[0] = '/' | ('n' << 8) | ('s' << 16) | ((u32) 'a' << 24);
+    w[1] = '/' | ('r' << 8) | ('e' << 16) | ((u32) 'm' << 24);
+    w[2] = 'a' | ('p' << 8) | ('/' << 16);
+    u32 n = 11;
 
     for(int i = 15; i >= 0; i--) {
         u32 word = i >= 8 ? t->titleHigh : t->titleLow;
@@ -258,11 +253,8 @@ static void load_game(title_state* t, u32 offset) {
         t->path[n++] = (char) (digit + (digit < 10 ? '0' : 'A' - 10));   // no table: the IR hook's room is full
     }
 
-    t->path[n++] = '.';
-    t->path[n++] = 'b';
-    t->path[n++] = 'i';
-    t->path[n++] = 'n';
-    t->path[n] = 0;
+    t->path[n] = '.';   // n = 27: then "bin" and the NUL, one word (path is word aligned)
+    *(u32*) (t->path + 28) = 'b' | ('i' << 8) | ('n' << 16);
 
     u32 read = 0;
     s32 res = hook_read_file(t, &t->game, sizeof(config), offset, &read);
@@ -294,17 +286,13 @@ static void follow_title(title_state* t, u32 offset) {
     u32 low = 0;
     u32 high = 0;
     hook_ticks(&low, &high);
-    unsigned long long now = ((unsigned long long) high << 32) | low;
-    unsigned long long last = ((unsigned long long) t->lastHigh << 32) | t->lastLow;
-    if(last != 0 && now - last < TITLE_TICKS) {
+    // The low word alone (the room is small): the difference wraps with it. After a pause of a multiple of its 16 s
+    // cycle the next check may wait up to TITLE_TICKS more.
+    if(t->lastLow != 0 && low - t->lastLow < TITLE_TICKS) {
         return;
     }
 
-    t->lastLow = low;
-    t->lastHigh = high;
-    if(t->lastLow == 0 && t->lastHigh == 0) {
-        t->lastLow = 1;   // 0 means "never"
-    }
+    t->lastLow = low | 1;   // 0 means "never"
 
     u32 titleLow = 0;
     u32 titleHigh = 0;

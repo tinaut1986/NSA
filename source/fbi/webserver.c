@@ -2611,10 +2611,26 @@ static struct {
     settings_data values;
 } web_settings;
 
+// What the page asks the main thread for (the download queue, the System details, web_main_call's jobs) goes through
+// these states, handed over with compare-and-swap: when the page stops waiting while the main loop is at it (issue #76),
+// the main loop must see it and drop the answer, not leave a "ready" one that nobody takes (every later request then got
+// 409 until NSA restarted).
+enum {
+    WEB_MAIN_IDLE = 0,     // Nothing asked.
+    WEB_MAIN_ASKED = 1,    // Asked, the main loop has not started it.
+    WEB_MAIN_READY = 2,    // Answered, for the web thread to take.
+    WEB_MAIN_LATE = 3,     // The web thread stopped waiting: the main loop runs it (if not yet) and drops the answer.
+    WEB_MAIN_RUNNING = 4,  // The main loop is in `fn`.
+};
+
+static bool web_main_swap(volatile int* state, int from, int to) {
+    return __atomic_compare_exchange_n(state, &from, to, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
+
 // The download queue (dlqueue.c) lives on the main thread: the page asks, the main loop does it and answers, as for the
 // System details below.
 static struct {
-    volatile int state;    // 0 nothing, 1 asked, 2 ready.
+    volatile int state;    // WEB_MAIN_* (never late: one the main loop has not started is taken back).
     char command[16];
     char arg[16];
     u32 id;
@@ -2625,7 +2641,7 @@ static struct {
 } web_queue;
 
 static void web_queue_call(web_request* r, const char* command, char* body) {
-    if(web_queue.state != 0) {
+    if(web_queue.state != WEB_MAIN_IDLE) {
         free(body);
         web_send_error(r, 409, "the console is still answering the last one");
         return;
@@ -2643,8 +2659,8 @@ static void web_queue_call(web_request* r, const char* command, char* body) {
     web_queue.body = body;
     web_queue.json = NULL;
     web_queue.error[0] = '\0';
-    web_queue.state = 1;
-    for(int waited = 0; web_queue.state == 1 && web_run; waited += WEB_NAP_MS) {
+    web_queue.state = WEB_MAIN_ASKED;
+    for(int waited = 0; web_queue.state != WEB_MAIN_READY && web_run; waited += WEB_NAP_MS) {
         if(waited > 2000) {
             break;
         }
@@ -2652,9 +2668,15 @@ static void web_queue_call(web_request* r, const char* command, char* body) {
         svcSleepThread((s64) WEB_NAP_MS * 1000000);
     }
 
-    if(web_queue.state != 2) {
-        // The main loop frees the body once it gets to it.
-        web_queue.state = 0;
+    // Not started: taken back (nothing done, the page may ask again). Being done: the main loop drops the answer.
+    if(web_main_swap(&web_queue.state, WEB_MAIN_ASKED, WEB_MAIN_IDLE)) {
+        free(web_queue.body);
+        web_queue.body = NULL;
+        web_send_error(r, 503, "the console did not answer in time");
+        return;
+    }
+
+    if(web_main_swap(&web_queue.state, WEB_MAIN_RUNNING, WEB_MAIN_LATE)) {
         web_send_error(r, 503, "the console did not answer in time");
         return;
     }
@@ -2664,7 +2686,7 @@ static void web_queue_call(web_request* r, const char* command, char* body) {
     int status = web_queue.status;
     char error[96];
     string_copy(error, web_queue.error, sizeof(error));
-    web_queue.state = 0;
+    web_queue.state = WEB_MAIN_IDLE;
     if(json == NULL) {
         web_send_error(r, status, error);
         return;
@@ -2745,9 +2767,9 @@ bool webserver_query(const char* query, const char* key, char* out, size_t cap) 
 }
 
 // Anything else that lives on the main thread (remapweb.c...): the page asks, the main loop runs `fn` with the request's
-// query and body and answers, as for the queue above. One at a time.
+// query and body and answers, as for the queue above. One at a time, handed over as the WEB_MAIN_* states say.
 static struct {
-    volatile int state;    // 0 nothing, 1 asked, 2 ready.
+    volatile int state;    // WEB_MAIN_*.
     web_main_fn fn;
     char command[24];
     char query[1024];
@@ -2758,7 +2780,17 @@ static struct {
 } web_main_job;
 
 static void web_main_call(web_request* r, web_main_fn fn, const char* command, char* body, int waitMs) {
-    if(web_main_job.state != 0) {
+    if(web_main_job.state == WEB_MAIN_READY) {
+        // An answer nobody took (only this thread takes them): drop it rather than refuse every request from now on.
+        if(web_main_job.json != NULL) {
+            json_decref(web_main_job.json);
+            web_main_job.json = NULL;
+        }
+
+        web_main_job.state = WEB_MAIN_IDLE;
+    }
+
+    if(web_main_job.state != WEB_MAIN_IDLE) {
         free(body);
         web_send_error(r, 409, "the console is still answering the last one");
         return;
@@ -2771,8 +2803,8 @@ static void web_main_call(web_request* r, web_main_fn fn, const char* command, c
     web_main_job.json = NULL;
     web_main_job.status = 200;
     web_main_job.error[0] = '\0';
-    web_main_job.state = 1;
-    for(int waited = 0; web_main_job.state == 1 && web_run; waited += WEB_NAP_MS) {
+    web_main_job.state = WEB_MAIN_ASKED;
+    for(int waited = 0; web_main_job.state != WEB_MAIN_READY && web_run; waited += WEB_NAP_MS) {
         if(waited > waitMs) {
             break;
         }
@@ -2780,9 +2812,9 @@ static void web_main_call(web_request* r, web_main_fn fn, const char* command, c
         svcSleepThread((s64) WEB_NAP_MS * 1000000);
     }
 
-    if(web_main_job.state != 2) {
-        // The main loop frees the body once it gets to it, and drops what it answers.
-        web_main_job.state = 3;
+    // Not answered: hand it over as late, whether the main loop has not started it or is in it. It frees the body once
+    // it gets to it, and drops what it answers. If it answered in the meantime, the swaps fail and the answer is taken.
+    if(web_main_swap(&web_main_job.state, WEB_MAIN_ASKED, WEB_MAIN_LATE) || web_main_swap(&web_main_job.state, WEB_MAIN_RUNNING, WEB_MAIN_LATE)) {
         web_send_error(r, 503, "the console did not answer in time");
         return;
     }
@@ -2792,7 +2824,7 @@ static void web_main_call(web_request* r, web_main_fn fn, const char* command, c
     int status = web_main_job.status;
     char error[160];
     string_copy(error, web_main_job.error, sizeof(error));
-    web_main_job.state = 0;
+    web_main_job.state = WEB_MAIN_IDLE;
     if(json == NULL) {
         web_send_error(r, status, error[0] != '\0' ? error : "failed");
         return;
@@ -2803,27 +2835,25 @@ static void web_main_call(web_request* r, web_main_fn fn, const char* command, c
 }
 
 static void web_main_poll() {
-    if(web_main_job.state != 1 && web_main_job.state != 3) {
+    // Asked (it becomes running) or late (stays late): the web thread may turn running into late while `fn` runs.
+    if(!web_main_swap(&web_main_job.state, WEB_MAIN_ASKED, WEB_MAIN_RUNNING) && web_main_job.state != WEB_MAIN_LATE) {
         return;
     }
 
-    bool late = web_main_job.state == 3;
     json_t* json = web_main_job.fn(web_main_job.command, web_main_job.query, web_main_job.body != NULL ? web_main_job.body : "", web_main_job.error,
                                    sizeof(web_main_job.error), &web_main_job.status);
     free(web_main_job.body);
     web_main_job.body = NULL;
-    if(late) {
-        // The page stopped waiting: what was asked is done, the answer goes nowhere.
+    web_main_job.json = json;
+    if(!web_main_swap(&web_main_job.state, WEB_MAIN_RUNNING, WEB_MAIN_READY)) {
+        // The page stopped waiting (before or while `fn` ran): what was asked is done, the answer goes nowhere.
+        web_main_job.json = NULL;
         if(json != NULL) {
             json_decref(json);
         }
 
-        web_main_job.state = 0;
-        return;
+        web_main_job.state = WEB_MAIN_IDLE;
     }
-
-    web_main_job.json = json;
-    web_main_job.state = 2;
 }
 
 static void web_api_queue_add(web_request* r) {
@@ -2835,18 +2865,18 @@ static void web_api_queue_add(web_request* r) {
 
 // The System details are read on the main thread, like the screens do: the page asks, the main loop answers.
 static struct {
-    volatile int state;    // 0 nothing, 1 asked, 2 ready.
+    volatile int state;    // WEB_MAIN_*, as the download queue's.
     json_t* json;
 } web_system;
 
 static void web_api_system(web_request* r) {
-    if(web_system.state != 0) {
+    if(web_system.state != WEB_MAIN_IDLE) {
         web_send_error(r, 409, "the console is still answering the last one");
         return;
     }
 
-    web_system.state = 1;
-    for(int waited = 0; web_system.state == 1 && web_run; waited += WEB_NAP_MS) {
+    web_system.state = WEB_MAIN_ASKED;
+    for(int waited = 0; web_system.state != WEB_MAIN_READY && web_run; waited += WEB_NAP_MS) {
         if(waited > 2000) {
             break;
         }
@@ -2854,15 +2884,14 @@ static void web_api_system(web_request* r) {
         svcSleepThread((s64) WEB_NAP_MS * 1000000);
     }
 
-    if(web_system.state != 2) {
-        web_system.state = 0;
+    if(web_main_swap(&web_system.state, WEB_MAIN_ASKED, WEB_MAIN_IDLE) || web_main_swap(&web_system.state, WEB_MAIN_RUNNING, WEB_MAIN_LATE)) {
         web_send_error(r, 503, "the console did not answer in time");
         return;
     }
 
     json_t* json = web_system.json;
     web_system.json = NULL;
-    web_system.state = 0;
+    web_system.state = WEB_MAIN_IDLE;
     json_object_set_new(json, "ok", json_true());
     web_send_json(r, 200, json);
 }
@@ -3675,18 +3704,36 @@ void webserver_poll_main() {
         web_job_run();
     }
 
-    if(web_system.state == 1) {
-        web_system.json = systeminfo_json();
-        web_system.state = 2;
+    if(web_main_swap(&web_system.state, WEB_MAIN_ASKED, WEB_MAIN_RUNNING)) {
+        json_t* json = systeminfo_json();
+        web_system.json = json;
+        if(!web_main_swap(&web_system.state, WEB_MAIN_RUNNING, WEB_MAIN_READY)) {
+            // The page stopped waiting: the answer goes nowhere.
+            web_system.json = NULL;
+            if(json != NULL) {
+                json_decref(json);
+            }
+
+            web_system.state = WEB_MAIN_IDLE;
+        }
     }
 
     // The download queue, asked from the page.
-    if(web_queue.state == 1) {
-        web_queue.json = dlqueue_web(web_queue.command, web_queue.arg, web_queue.id, web_queue.body != NULL ? web_queue.body : "", web_queue.error,
-                                     sizeof(web_queue.error), &web_queue.status);
+    if(web_main_swap(&web_queue.state, WEB_MAIN_ASKED, WEB_MAIN_RUNNING)) {
+        json_t* json = dlqueue_web(web_queue.command, web_queue.arg, web_queue.id, web_queue.body != NULL ? web_queue.body : "", web_queue.error,
+                                   sizeof(web_queue.error), &web_queue.status);
         free(web_queue.body);
         web_queue.body = NULL;
-        web_queue.state = 2;
+        web_queue.json = json;
+        if(!web_main_swap(&web_queue.state, WEB_MAIN_RUNNING, WEB_MAIN_READY)) {
+            // The page stopped waiting: what was asked is done, the answer goes nowhere.
+            web_queue.json = NULL;
+            if(json != NULL) {
+                json_decref(json);
+            }
+
+            web_queue.state = WEB_MAIN_IDLE;
+        }
     }
 
     web_main_poll();

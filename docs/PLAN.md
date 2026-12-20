@@ -172,6 +172,14 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Web page: requests the main thread answers never stay at 409 after a timeout (2026-12-20, `fix/web-bulk-delete`,
+  #76: deleting several titles always failed with "the console is still answering the last one"). When the page stopped
+  waiting while the main loop was running its job, the main loop then wrote "ready" over "late" and nobody took the
+  answer: every later request on that path (several titles, brightness, date, Wi-Fi, Utilities, remapping, Store install;
+  /api/system and the download queue had their own copy of the race) answered 409 until NSA restarted. The handover is
+  now compare-and-swap with a "running" state. Tried in Azahar with a slowed job: 503, then everything answers again;
+  web_tests.py passes. To try on a console: Titles -> Mark several -> two titles -> Delete (the console asks, Yes deletes
+  both), and leave the page on System for a few minutes before it.
 - [x] C-Stick dead zone and full reach in Circle Pad Pro games (2026-12-16, `fix/cpp-cstick-zones`; the owner, 2026-12-17: it works; v1.1.11; Diego Liberal on
   GBAtemp: the full reach did nothing in games). Old games read the C-Stick through the emulated Circle Pad Pro (ir:USER),
   where the module turns the raw position into the report's at 0x10A030 with no step NSA hooked: the zones only applied

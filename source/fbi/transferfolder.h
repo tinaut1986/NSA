@@ -15,7 +15,9 @@ typedef struct transfer_folder_send transfer_folder_send;
 
 // Lists `path` (a folder of `archive`) with everything in it. Fails with R_APP_OUT_OF_RANGE
 // when there are too many files or names for one list.
-Result transfer_folder_send_scan(transfer_folder_send** out, FS_Archive archive, const char* path);
+// With a `filter`, only the entries of the folder itself that it accepts (what a kept folder holds goes whole).
+Result transfer_folder_send_scan(transfer_folder_send** out, FS_Archive archive, const char* path,
+                                 bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
 void transfer_folder_send_free(transfer_folder_send* folder);
 
 u64 transfer_folder_send_total(const transfer_folder_send* folder);

@@ -1790,8 +1790,13 @@ void transfer_send_file(FS_Archive archive, const char* path, const char* name, 
 }
 
 void transfer_send_folder(FS_Archive archive, const char* path, const char* name, const char* origin) {
+    transfer_send_selection(archive, path, name, origin, NULL, NULL);
+}
+
+void transfer_send_selection(FS_Archive archive, const char* path, const char* name, const char* origin,
+                             bool (*filter)(void* data, const char* name, u32 attributes), void* filterData) {
     transfer_folder_send* folder = NULL;
-    Result res = transfer_folder_send_scan(&folder, archive, path);
+    Result res = transfer_folder_send_scan(&folder, archive, path, filter, filterData);
     if(R_FAILED(res)) {
         if(res == R_APP_OUT_OF_RANGE) {
             prompt_display_notify("Failure", "The folder has too many files or folders inside it to send.", COLOR_TEXT, NULL, NULL, NULL);

@@ -172,6 +172,17 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] An action sheet's close cross closes it, and the ticked files can be sent (2026-12-23, `feat/send-selection`; reported
+  by a user). The cross was drawn but a touch on it did nothing: now letting go on it puts the sheet away as B does, and
+  sliding off it does nothing. Files, selection mode: X has *Send to another 3DS*. One ticked item goes as itself (a CIA
+  can be installed on arrival); several go as one folder transfer with only them in it (`transfer_send_selection`, a filter
+  on the folder's own entries), called as the folder they are in ("Files" from the root): no protocol change, so the
+  receiver needs no update. It offers *Original path* too (not from the root), where they join what is there. Several CIAs
+  sent this way are saved, not installed. To try: the cross on a file's, a folder's and a title's sheet, with the stylus;
+  send 2 files and a folder with folders in it, from a folder and from the SD card's root, over Wi-Fi and nearby; Save and
+  Original path on the other console; back out of the list of consoles (the ticks stay).
+  Tried in Azahar (2026-12-23): the cross on both kinds of sheet; one file, a file and a folder, and two folders from the
+  root reached `fake_peer.py receive` byte for byte (it now reads a folder's manifest after the hello).
 - [ ] Web page: requests the main thread answers never stay at 409 after a timeout (2026-12-20, `fix/web-bulk-delete`,
   #76: deleting several titles always failed with "the console is still answering the last one"). When the page stopped
   waiting while the main loop was running its job, the main loop then wrote "ready" over "late" and nobody took the

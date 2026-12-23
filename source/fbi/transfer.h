@@ -29,6 +29,11 @@ void transfer_send_file(FS_Archive archive, const char* path, const char* name, 
 // above) when its user chooses so.
 void transfer_send_folder(FS_Archive archive, const char* path, const char* name, const char* origin);
 
+// Some of a folder's own entries, the ones `filter` accepts (asked only during this call), as one transfer: the other
+// console takes it as a folder called `name` with only those in it, or puts them at `origin`, among what is there.
+void transfer_send_selection(FS_Archive archive, const char* path, const char* name, const char* origin,
+                             bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
+
 // A title read from the system and sent as a package (see exportcia.c): the
 // receiver builds the CIA. `name` is the CIA's file name and `size` the
 // package's. The screen owns `stream` from now on.

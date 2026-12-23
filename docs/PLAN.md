@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
 | tag `v1.1.11` | **Stable** (straight away on the owner's word, 2026-12-17), published 2026-12-17 (notes: `docs/release-notes/v1.1.11.md`): `fix/cpp-cstick-zones`, the C-Stick's dead zone and full reach in Circle Pad Pro games (asked on GBAtemp by Diego Liberal). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.7` | **Stable** (straight away on the owner's word, 2026-12-11), published 2026-12-11 (notes: `docs/release-notes/v1.1.7.md`): `fix/ftp-more-sessions`, #36: FTP clients over the 5 sessions wait in the listen queue (an idle session is closed with 421 to make room) instead of a 421 at connect; idle sessions are watched by one poll. Tested with Dolphin on both consoles (see "Pending tests" for the rest). |
 | tag `v1.1.6` | **Stable** (straight away on the owner's word, 2026-12-02), published 2026-12-02 (notes: `docs/release-notes/v1.1.6.md`): `fix/cjk-wrap`, #69: Remote install's cards and progress text break Chinese and Japanese lines (the web server's text ran over its QR code). Seen in Azahar only (see "Pending tests"). |
@@ -172,6 +173,25 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] An action sheet's close cross closes it, and the ticked files can be sent (2026-12-23, `feat/send-selection`; reported
+  by a user). The cross was drawn but a touch on it did nothing: now letting go on it puts the sheet away as B does, and
+  sliding off it does nothing. Files, selection mode: X has *Send to another 3DS*. One ticked item goes as itself (a CIA
+  can be installed on arrival); several go as one folder transfer with only them in it (`transfer_send_selection`, a filter
+  on the folder's own entries), called as the folder they are in ("Files" from the root): no protocol change, so the
+  receiver needs no update. It offers *Original path* too (not from the root), where they join what is there. Several CIAs
+  sent this way are saved, not installed. To try: the cross on a file's, a folder's and a title's sheet, with the stylus;
+  send 2 files and a folder with folders in it, from a folder and from the SD card's root, over Wi-Fi and nearby; Save and
+  Original path on the other console; back out of the list of consoles (the ticks stay).
+  Tried in Azahar (2026-12-23): the cross on both kinds of sheet; one file, a file and a folder, and two folders from the
+  root reached `fake_peer.py receive` byte for byte (it now reads a folder's manifest after the hello).
+- [ ] Web page: requests the main thread answers never stay at 409 after a timeout (2026-12-20, `fix/web-bulk-delete`,
+  #76: deleting several titles always failed with "the console is still answering the last one"). When the page stopped
+  waiting while the main loop was running its job, the main loop then wrote "ready" over "late" and nobody took the
+  answer: every later request on that path (several titles, brightness, date, Wi-Fi, Utilities, remapping, Store install;
+  /api/system and the download queue had their own copy of the race) answered 409 until NSA restarted. The handover is
+  now compare-and-swap with a "running" state. Tried in Azahar with a slowed job: 503, then everything answers again;
+  web_tests.py passes. To try on a console: Titles -> Mark several -> two titles -> Delete (the console asks, Yes deletes
+  both), and leave the page on System for a few minutes before it.
 - [x] C-Stick dead zone and full reach in Circle Pad Pro games (2026-12-16, `fix/cpp-cstick-zones`; the owner, 2026-12-17: it works; v1.1.11; Diego Liberal on
   GBAtemp: the full reach did nothing in games). Old games read the C-Stick through the emulated Circle Pad Pro (ir:USER),
   where the module turns the raw position into the report's at 0x10A030 with no step NSA hooked: the zones only applied

@@ -218,6 +218,10 @@ def receive():
         raw += control.recv(HELLO_SIZE - len(raw))
     size = (struct.unpack('>I', raw[296:300])[0] << 32) | struct.unpack('>I', raw[300:304])[0]
     print('hello:', raw[40:296].rstrip(b'\0'), size, 'bytes, kind', struct.unpack('>I', raw[308:312])[0])
+    if struct.unpack('>I', raw[308:312])[0] == 2:   # A folder: its manifest follows the hello (and comes in the payload too).
+        left = struct.unpack('>I', raw[312:316])[0]
+        while left > 0:
+            left -= len(control.recv(left))
     session = 0x1234ABCD
     control.sendall(struct.pack('>BQI', 1, 0, session))
     buf, got, lock = bytearray(size), [0], threading.Lock()

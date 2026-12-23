@@ -18,7 +18,9 @@
 
 struct transfer_folder_send {
     folder_layout layout;
-    char root[FILE_PATH_MAX];   // Without a trailing slash.
+    char root[FILE_PATH_MAX];   // Without a trailing slash: "" for the root of the archive.
+    bool (*filter)(void* data, const char* name, u32 attributes);   // Only while scanning, for the folder's own entries.
+    void* filterData;
     u8* manifest;
     u32 manifestSize;
 };
@@ -28,7 +30,7 @@ static Result folder_scan_dir(transfer_folder_send* folder, FS_Archive archive, 
         return R_APP_OUT_OF_RANGE;
     }
 
-    FS_Path* dirPath = fs_make_path_utf8(dir);
+    FS_Path* dirPath = fs_make_path_utf8(dir[0] != '\0' ? dir : "/");
     if(dirPath == NULL) {
         return R_APP_OUT_OF_MEMORY;
     }
@@ -61,6 +63,9 @@ static Result folder_scan_dir(transfer_folder_send* folder, FS_Archive archive, 
         for(u32 i = 0; i < count && R_SUCCEEDED(res); i++) {
             char name[FILE_NAME_MAX] = {'\0'};
             utf16_to_utf8((uint8_t*) name, entries[i].name, sizeof(name) - 1);
+            if(depth == 0 && folder->filter != NULL && !folder->filter(folder->filterData, name, entries[i].attributes)) {
+                continue;
+            }
 
             char entryRel[FILE_PATH_MAX];
             if((size_t) snprintf(entryRel, sizeof(entryRel), "%s%s", rel, name) >= sizeof(entryRel)) {
@@ -114,7 +119,8 @@ static Result folder_scan_dir(transfer_folder_send* folder, FS_Archive archive, 
     return res;
 }
 
-Result transfer_folder_send_scan(transfer_folder_send** out, FS_Archive archive, const char* path) {
+Result transfer_folder_send_scan(transfer_folder_send** out, FS_Archive archive, const char* path,
+                                 bool (*filter)(void* data, const char* name, u32 attributes), void* filterData) {
     transfer_folder_send* folder = (transfer_folder_send*) calloc(1, sizeof(transfer_folder_send));
     if(folder == NULL) {
         return R_APP_OUT_OF_MEMORY;
@@ -122,11 +128,15 @@ Result transfer_folder_send_scan(transfer_folder_send** out, FS_Archive archive,
 
     string_copy(folder->root, path, sizeof(folder->root));
     size_t len = strlen(folder->root);
-    while(len > 1 && folder->root[len - 1] == '/') {
+    while(len > 0 && folder->root[len - 1] == '/') {
         folder->root[--len] = '\0';
     }
 
-    Result res = folder_scan_dir(folder, archive, len == 1 ? "/" : folder->root, "", 0);
+    folder->filter = filter;
+    folder->filterData = filterData;
+    Result res = folder_scan_dir(folder, archive, folder->root, "", 0);
+    folder->filter = NULL;
+    folder->filterData = NULL;
     if(R_SUCCEEDED(res) && !folder_layout_finish(&folder->layout)) {
         res = R_APP_OUT_OF_RANGE;
     }

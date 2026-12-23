@@ -540,6 +540,8 @@ typedef struct {
     float pulled;          // How far down it is.
     float pullSpeed;       // The finger's last move, for a flick.
     bool leaving;          // Let go low enough: it slides the rest of the way down, then goes.
+    bool crossTouch;       // A touch that started on the close cross: let go on it, the sheet closes.
+    bool crossOver;        // That touch is on the cross now.
 } sheet_data;
 
 // How far a sheet has to be pulled down, of its height, to be put away when let go; or a flick of this many pixels.
@@ -651,7 +653,24 @@ static void sheet_dismiss(ui_view* view, sheet_data* s) {
     }
 }
 
+// The close cross, with room for a finger: the header's right end.
+static bool sheet_on_cross(sheet_data* s, const touchPosition* pos, float x2, float top) {
+    return s->title[0] != '\0' && pos->px >= x2 - SHEET_PAD - 24
+           && pos->py >= top - SHEET_PULL_MARGIN && pos->py < top + SHEET_PAD + SHEET_HEADER_OF(s);
+}
+
+// Behind the cross while it is touched.
+static void sheet_draw_cross(sheet_data* s, float x2, float y, u32 ink) {
+    float x = x2 - SHEET_PAD - 16;
+    if(s->crossTouch && s->crossOver) {
+        screen_fill_round_rect(x - 5, y - 5, 26, 26, theme()->def->radiusSmall, THEME_ALPHA(ink, 0x40));
+    }
+
+    screen_draw_icon(ICON_X, x, y, 16, ink);
+}
+
 static void sheet_run(ui_view* view, sheet_data* s, u32 index) {
+    s->crossTouch = false;
     void (*run)(void*) = s->actions[index].run;
     void* data = s->data;
     if(s->choice) {
@@ -798,6 +817,21 @@ static void sheet_update(ui_view* view, void* data, float bx1, float by1, float 
         ui_wake();
     }
 
+    // The close cross: let go on it, the sheet is put away as B does; slid off it, nothing happens.
+    if(s->crossTouch && !(down & KEY_TOUCH)) {
+        if(hidKeysHeld() & KEY_TOUCH) {
+            s->crossOver = sheet_on_cross(s, &pos, bx2, top);
+            return;
+        }
+
+        s->crossTouch = false;
+        if(s->crossOver) {
+            sheet_dismiss(view, s);
+        }
+
+        return;
+    }
+
     if(down & KEY_TOUCH) {
         widget_press_end(&s->press);
         s->dragged = false;
@@ -807,9 +841,13 @@ static void sheet_update(ui_view* view, void* data, float bx1, float by1, float 
             return;
         }
 
+        s->crossTouch = s->crossOver = sheet_on_cross(s, &pos, bx2, top);
+        if(s->crossTouch) {
+            return;
+        }
+
         // Its top (the handle and the header, never the close cross), or just above it: a pull.
-        bool cross = s->title[0] != '\0' && pos.px >= bx2 - SHEET_PAD - 24;
-        if(!cross && (pos.py < listTop || pos.py < top + 14)) {
+        if(pos.py < listTop || pos.py < top + 14) {
             s->pulling = true;
             s->pulled = 0;
             s->pullSpeed = 0;
@@ -965,7 +1003,7 @@ static void sheet_draw_bottom(ui_view* view, void* data, float x1, float y1, flo
         float smallH = widget_text_height(WIDGET_SMALL_SCALE);
         widget_text_fit(s->kicker, hx, hy - 1, WIDGET_SMALL_SCALE, kickerInk, x2 - SHEET_PAD - 24 - hx);
         widget_text_fit(s->title, hx, hy + smallH, WIDGET_TEXT_SCALE, titleInk, x2 - SHEET_PAD - 24 - hx);
-        screen_draw_icon(ICON_X, x2 - SHEET_PAD - 16, hy + 5, 16, closeInk);
+        sheet_draw_cross(s, x2, hy + 5, closeInk);
         if(!s->tinted) {
             screen_fill_rect(x1 + SHEET_PAD, hy + 30, x2 - x1 - 2 * SHEET_PAD, 1, t->palette->border);
         }
@@ -978,7 +1016,7 @@ static void sheet_draw_bottom(ui_view* view, void* data, float x1, float y1, flo
         }
 
         widget_text_fit(s->title, hx, hy + (26 - widget_text_height(WIDGET_TEXT_SCALE)) / 2, WIDGET_TEXT_SCALE, t->palette->text, x2 - SHEET_PAD - 24 - hx);
-        screen_draw_icon(ICON_X, x2 - SHEET_PAD - 16, hy + 5, 16, t->palette->textMuted);
+        sheet_draw_cross(s, x2, hy + 5, t->palette->textMuted);
     }
 
     float listTop = top + SHEET_PAD + SHEET_HEADER_OF(s);

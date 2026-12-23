@@ -490,7 +490,7 @@ What `release` holds, in the order it was built:
   drop touches a button makes up. Rehid: the mode row says so, nothing to edit; NSA offers to move its global and games'
   remappings (what has nothing like it, turbo, HOME combo, ZL/ZR/C-Stick..., is listed first) and uninstall it (its IR
   patch only when its SHA-256 is one Rehid writes). `SITE REMAP [OFF]` replaces `SITE REHID`; DEBUG `SITE HIDMEM`.
-  Research and hook tests (Unicorn, real HID code with faked services): `../hidpatch-work/README.md` on the owner's PC.
+  Research and hook tests (Unicorn, real HID code with faked services): `docs/hid-remapper.md`.
   The owner on the 2DS: buttons, combos, dead zone + swap, touch <-> buttons (2026-11-27), NSA reads physical buttons
   (also hwtest), SELECT not touching inside NSA, the HID experiment (pm:dbg and the SD from inside HID), games' own
   remappings applied and changed without restart (2026-11-28). The owner on the New 3DS XL (2026-11-28): moving from
@@ -507,7 +507,7 @@ What `release` holds, in the order it was built:
   sample; ir:rst has two sessions, the games'); HOME Menu uses a suspended game's remapping (pm:dbg reports the app);
   touch zones hide touches from NSA's own screens too. Not done (the owner did not want it): Rehid's HOME combo.
 - [ ] The web page catches up with the app (2026-11-28, `feat/web-catchup`, cut from `feat/nsa-remapper`; tried with
-  `../hidpatch-work/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
+  `tools/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
   editor with a picture of the screen and the Circle Pad, `remapweb.c`), deleting tickets, extra data, pending titles
   and mods (new screens; the console asks, `webmanage.c`), the rest of the settings and the clock's, a title's tools
   (CIA export and send, icon, ExeFS, seed, secure value, mods), a save's backup now and sends, Files' actions (run,
@@ -520,7 +520,7 @@ What `release` holds, in the order it was built:
   remapping saved and deleted, the Store's question. Later (2026-11-28): the phone's bar is up to four favourite
   screens and More (all of them in a sheet, stars), the page's own dropdowns for every select and the settings' choices,
   a Wi-Fi connection deleted from the page, Settings read again every 5 s, songs sent to /nsa/music/ and chosen there,
-  Add a game on Titles' screen. Tried on the console with answers "Yes" (`../hidpatch-work/webtests/console_yes.py`,
+  Add a game on Titles' screen. Tried on the console with answers "Yes" (`tools/webtests/console_yes.py`,
   test data only, all deleted): a copy of a connection written into an empty one and that one deleted, the icon, the
   ExeFS and a CIA of a game, a save backed up now, a zip extracted here, a song chosen, a damaged remapping file, the
   global remapping saved again (same patch), NSA's CIA installed from the SD card. The console's own page in a headless

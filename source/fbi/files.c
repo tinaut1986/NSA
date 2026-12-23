@@ -1180,6 +1180,48 @@ static void files_install_selected_delete(linked_list* items, list_item* base, b
     action_install_cias_selected(items, base, filter, filterData, true);
 }
 
+// The ticked items to another console. The marks stay, so backing out of the list of consoles loses nothing.
+static void files_select_send(void* data) {
+    files_data* listData = (files_data*) data;
+    if(!files_take_names(listData)) {
+        return;
+    }
+
+    // Only one: it goes as itself (a CIA can then be installed on arrival).
+    if(listData->selectCount == 1) {
+        linked_list_iter iter;
+        linked_list_iterate(listData->actionItems, &iter);
+        while(linked_list_iter_has_next(&iter)) {
+            list_item* item = (list_item*) linked_list_iter_next(&iter);
+            file_info* info = (file_info*) item->data;
+            if(!files_is_base(item) && info != NULL && info->marked) {
+                listData->actionSelected = item;
+                if(files_is_dir(info)) {
+                    files_send_dir(data);
+                } else {
+                    files_send(data);
+                }
+
+                return;
+            }
+        }
+
+        return;
+    }
+
+    // Several: a folder called as this one, with only them in it.
+    char name[FILE_NAME_MAX] = {'\0'};
+    string_get_path_file(name, listData->currDir, sizeof(name));
+    size_t len = strlen(name);
+    while(len > 0 && name[len - 1] == '/') {
+        name[--len] = '\0';
+    }
+
+    bool root = strcmp(listData->currDir, "/") == 0;
+    transfer_send_selection(listData->archive, listData->currDir, root || len == 0 ? "Files" : name,
+                            listData->archiveId == ARCHIVE_SDMC && !root ? listData->currDir : NULL, files_names_filter, listData);
+}
+
 static void files_select_delete(void* data) { files_select_run((files_data*) data, action_delete_selected); }
 static void files_select_install(void* data) { files_select_run((files_data*) data, files_install_selected); }
 static void files_select_install_delete(void* data) { files_select_run((files_data*) data, files_install_selected_delete); }
@@ -1210,6 +1252,7 @@ static void files_selection_actions_open(files_data* data, linked_list* items) {
 
         actions[actionCount++] = (sheet_action) {ICON_COPY, _("Copy"), false, files_select_copy};
         actions[actionCount++] = (sheet_action) {ICON_SCISSORS, _("Cut (move)"), false, files_select_cut};
+        actions[actionCount++] = (sheet_action) {ICON_3DS, _("Send to another 3DS"), false, files_select_send};
     }
 
     actions[actionCount++] = (sheet_action) {ICON_SQUARE_CHECK, _("Select all"), false, files_select_all};

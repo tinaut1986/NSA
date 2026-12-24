@@ -42,6 +42,8 @@ typedef struct {
     bool hidden;
     u32 sort;
     bool sortReverse;
+    bool grid;
+    u32 tile;        // Size of the tiles of the grid: a level of list_tile_size_of.
 } files_settings;
 
 typedef struct {

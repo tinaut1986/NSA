@@ -1,4 +1,5 @@
 #include <malloc.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -18,8 +19,8 @@
 #include "transfer.h"
 #include "foldersize.h"
 
-// Files: rows with an icon by kind (a CIA shows its title's icon), the path in
-// the title bar and tools for the clipboard, filter and sort, search and the
+// Files: rows or a grid, with an icon by kind (a CIA shows its title's icon), the path in
+// the title bar and tools for the view, the clipboard, filter and sort, search and the
 // current folder's actions. A folder opens; a file opens a sheet of actions.
 
 typedef enum {
@@ -270,27 +271,42 @@ static u32 files_folder_icon(const char* name) {
     return ICON_FOLDER;
 }
 
-static void files_draw_icon(file_info* info, float x, float y, float size) {
-    const theme_current* t = theme();
+// The item's own picture (a CIA's icon, a picture's or a .3dsx's preview), or 0 when it has none (yet).
+static u32 files_texture(file_info* info) {
     files_kind kind = files_kind_of(info);
     if(kind == KIND_CIA && info->ciaInfo.loaded && info->ciaInfo.hasMeta && info->ciaInfo.meta.texture != 0) {
-        screen_draw_texture(info->ciaInfo.meta.texture, x, y, size, size);
-        return;
+        return info->ciaInfo.meta.texture;
     }
 
     if(kind == KIND_FILE && (viewers_kind_of(info->name) == VIEWER_IMAGE || files_type_of(info) == TYPE_PROGRAM)) {
-        u32 preview = thumbs_get(info->archive, info->path, info->size, NULL);
-        if(preview != 0) {
-            screen_draw_texture(preview, x, y, size, size);
-            return;
-        }
+        return thumbs_get(info->archive, info->path, info->size, NULL);
     }
 
-    u32 back = kind == KIND_FILE ? t->palette->background : t->accentSoft;
-    u32 ink = kind == KIND_FILE ? t->palette->textMuted : t->accent;
-    u32 icon = kind == KIND_DIR ? files_folder_icon(info->name) : kind == KIND_CIA ? ICON_PACKAGE : kind == KIND_TICKET ? ICON_TICKET : files_type_icon(files_type_of(info));
+    return 0;
+}
+
+static u32 files_kind_icon(file_info* info) {
+    switch(files_kind_of(info)) {
+        case KIND_DIR: return files_folder_icon(info->name);
+        case KIND_CIA: return ICON_PACKAGE;
+        case KIND_TICKET: return ICON_TICKET;
+        default: return files_type_icon(files_type_of(info));
+    }
+}
+
+static void files_draw_icon(file_info* info, float x, float y, float size) {
+    const theme_current* t = theme();
+    u32 texture = files_texture(info);
+    if(texture != 0) {
+        screen_draw_texture(texture, x, y, size, size);
+        return;
+    }
+
+    bool file = files_kind_of(info) == KIND_FILE;
+    u32 back = file ? t->palette->background : t->accentSoft;
+    u32 ink = file ? t->palette->textMuted : t->accent;
     screen_fill_round_rect(x, y, size, size, size / 6, back);
-    screen_draw_icon(icon, x + size * 0.2f, y + size * 0.2f, size * 0.6f, ink);
+    screen_draw_icon(files_kind_icon(info), x + size * 0.2f, y + size * 0.2f, size * 0.6f, ink);
 }
 
 // The row's second line: what it is and how big (a folder, once it was counted: Calculate size).
@@ -371,6 +387,95 @@ static void files_draw_row(void* data, list_item* item, float x, float y, float 
     char subtitle[LIST_ITEM_NAME_MAX];
     files_subtitle(subtitle, sizeof(subtitle), info, data != NULL ? ((files_data*) data)->archiveId : ARCHIVE_SDMC);
     widget_text_fit(subtitle, tx, y + height - 3 - widget_text_height(WIDGET_SMALL_SCALE), WIDGET_SMALL_SCALE, muted, right - tx);
+}
+
+// `text` up to `len` bytes, back to the start of a UTF-8 character.
+static size_t files_utf8_cut(const char* text, size_t len) {
+    while(len > 0 && (text[len] & 0xC0) == 0x80) {
+        len--;
+    }
+
+    return len;
+}
+
+// A tile's name, centred in `width` on one or two lines; what does not fit ends in "...".
+static void files_draw_tile_name(const char* name, float x, float y, float width, u32 lines, u32 color) {
+    // Never more than fits by far: measuring a long name for each letter taken off is slow, with a screen full of them.
+    char text[64];
+    size_t max = (size_t) (width * lines / 2);
+    if(max > sizeof(text) - 1) {
+        max = sizeof(text) - 1;
+    }
+
+    size_t len = strlen(name);
+    if(len > max) {
+        len = files_utf8_cut(name, max);
+    }
+
+    memcpy(text, name, len);
+    text[len] = '\0';
+
+    const char* rest = text;
+    if(lines > 1 && widget_text_width(text, WIDGET_SMALL_SCALE) > width) {
+        // The first line takes as many whole characters as fit.
+        char line[64];
+        size_t cut = len;
+        do {
+            cut = files_utf8_cut(text, cut - 1);
+            memcpy(line, text, cut);
+            line[cut] = '\0';
+        } while(cut > 1 && widget_text_width(line, WIDGET_SMALL_SCALE) > width);
+
+        widget_text_centered(line, x, x + width, y, WIDGET_SMALL_SCALE, color);
+        rest = text + cut;
+        y += widget_text_height(WIDGET_SMALL_SCALE);
+    }
+
+    float w = widget_text_width(rest, WIDGET_SMALL_SCALE);
+    widget_text_fit(rest, w < width ? x + (width - w) / 2 : x, y, WIDGET_SMALL_SCALE, color, width);
+}
+
+// A tile: the item's picture or its kind's icon, and its name under it (none in the smallest tiles, two lines in the
+// largest). The top screen has the whole name of the selected one.
+static void files_draw_tile(void* data, list_item* item, float x, float y, float size, bool selected) {
+    const theme_current* t = theme();
+    files_data* listData = (files_data*) data;
+    file_info* info = (file_info*) item->data;
+    bool selecting = listData != NULL && listData->selecting;
+    // The folder's own actions are open: no item is what they are for.
+    if(listData != NULL && listData->folderSheet && ui_top() != listData->view) {
+        selected = false;
+    }
+
+    // On whole pixels: icons and previews are textures.
+    x = floorf(x + 0.5f);
+    y = floorf(y + 0.5f);
+    size = floorf(size + 0.5f);
+
+    widget_tile_frame(x, y, size, selected);
+    if(selecting && info->marked && !selected) {
+        screen_frame_round_rect(x, y, size, size, t->def->radius, t->def->border, t->accent, t->accentSoft);
+    }
+
+    u32 lines = size < 50 ? 0 : size < 80 ? 1 : 2;
+    float nameH = lines * widget_text_height(WIDGET_SMALL_SCALE);
+    float room = floorf(size - nameH - (lines > 0 ? 5 : 6));   // For the picture, 3 px from the top.
+    u32 texture = files_texture(info);
+    if(texture != 0) {
+        screen_draw_texture(texture, x + floorf((size - room) / 2), y + 3, room, room);
+    } else {
+        // At 32 px (its own size), sharp.
+        u32 ink = files_kind_of(info) == KIND_FILE ? t->palette->textMuted : t->accent;
+        screen_draw_icon(files_kind_icon(info), x + floorf((size - 32) / 2), y + 3 + floorf((room - 32) / 2), 32, ink);
+    }
+
+    if(lines > 0) {
+        files_draw_tile_name(item->name, x + 3, y + size - nameH - 1, size - 6, lines, t->palette->text);
+    }
+
+    if(selecting) {
+        files_draw_checkbox(x + size - 17, y + 3, 14, info->marked, false);
+    }
 }
 
 // ---- top screen: the selected file, or the current folder ----
@@ -1332,7 +1437,27 @@ static void files_store(files_data* data) {
     saved->hidden = data->showHidden;
     saved->sort = (u32) data->sort;
     saved->sortReverse = data->sortReverse;
+    saved->grid = data->view != NULL && list_get_mode(data->view) == LIST_MODE_GRID;
     settings_save();
+}
+
+// The grid / rows mode is kept in the settings.
+static void files_view_changed(void* data) {
+    files_store((files_data*) data);
+}
+
+// SELECT: the rows, then the grid in each of its sizes, smallest first, and the rows again (Y, which switches them in
+// the other lists, ticks items here).
+static void files_next_view(ui_view* view) {
+    u32* tile = &settings_get()->files.tile;
+    if(list_get_mode(view) == LIST_MODE_ROWS) {
+        *tile = LIST_TILE_LEVELS - 1;   // The next one is the smallest.
+        list_next_tile_size(view);
+    } else if(*tile == LIST_TILE_LEVELS - 1) {
+        list_toggle_mode(view);
+    } else {
+        list_next_tile_size(view);
+    }
 }
 
 static void files_popover_select(void* data, u32 group, u32 option) {
@@ -1567,8 +1692,13 @@ static void files_update(ui_view* view, void* data, linked_list* items, list_ite
         }
     }
 
-    if(hidKeysDown() & (KEY_L | KEY_SELECT)) {
+    if(hidKeysDown() & KEY_L) {
         files_filter_open(view, listData);
+        return;
+    }
+
+    if(hidKeysDown() & KEY_SELECT) {
+        files_next_view(view);
         return;
     }
 
@@ -1751,12 +1881,20 @@ static void files_open_at(FS_ArchiveID archiveId, FS_Path archivePath, const cha
 
     list_style style = {
             .rowHeight = ROW_HEIGHT,
-            .drawRow = files_draw_row
+            .drawRow = files_draw_row,
+            .tileSize = list_tile_size_of(saved->tile),
+            .drawTile = files_draw_tile
     };
     list_set_style(view, &style);
+    if(saved->grid) {
+        list_set_mode(view, LIST_MODE_GRID);
+    }
+
     list_set_filter(view, files_visible);
     if(pick != NULL) {
         list_add_search_tool(view, _("Search files"));
+        list_add_view_toggle(view, files_view_changed);
+        list_set_tile_level(view, &saved->tile);
         return;
     }
 
@@ -1768,6 +1906,8 @@ static void files_open_at(FS_ArchiveID archiveId, FS_Path archivePath, const cha
     list_add_tool(view, ICON_FILTER, files_filter_active, files_filter_open);
     list_add_tool(view, ICON_CLIPBOARD, files_clipboard_active, files_clipboard_press);
     list_add_tool(view, ICON_SQUARE_CHECK, files_select_active, files_select_press);
+    list_add_view_toggle(view, files_view_changed);
+    list_set_tile_level(view, &saved->tile);
 }
 
 void files_open(FS_ArchiveID archiveId, FS_Path archivePath) {

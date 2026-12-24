@@ -103,6 +103,7 @@ static const coach_step files_steps[] = {
         INFO_SINCE(GUIDE_VERSION(0, 17), "list.selected", "A folder's actions have Calculate size: what the folder takes, and what fills it. It has a chapter of its own."),
         DO("tool.more", "\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", KEY_X, true, "sheet"),
         DO("sheet", "Close them with \uE001.", KEY_B, false, "!sheet"),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "tool.grid", "Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles."),
         INFO("tool.clipboard", "What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND."),
         DO(NULL, "\uE001 goes up a folder, and from the top back to the menu.", KEY_B, false, "v:Main menu"),
 };

@@ -1319,6 +1319,7 @@ const i18n_entry i18n_ja[] = {
         {" opens a folder, and a picture, a text or a song in its viewer. Hold  on a file (or keep your finger on it) to open its actions: install, copy, cut, rename, delete, send.", "でフォルダーを開いたり、画像・テキスト・曲をビューアーで開いたりします。ファイルの上でを長押し（または指で長押し）すると操作メニューが開きます: インストール、コピー、切り取り、名前の変更、削除、送信。"},
         {"\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", "\uE002ではフォルダー自体の操作ができます。たとえば中のCIAをすべてインストールできます。開いてみましょう。"},
         {"Close them with \uE001.", "\uE001で閉じます。"},
+        {"Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles.", "グリッドとリスト：このボタンで切り替えます。SELECTを押すと、リストと、タイルの大きさが違うグリッドが順に切り替わります。"},
         {"What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND.", "コピーや切り取りをしたものは、SDカードを出ても貼り付けるまでここに残ります。CTR NANDなど、別の場所に貼り付けられます。"},
         {"\uE001 goes up a folder, and from the top back to the menu.", "\uE001で一つ上のフォルダーに戻り、一番上からはメニューに戻ります。"},
         {"Open Remote install.", "「リモートインストール」を開きましょう。"},

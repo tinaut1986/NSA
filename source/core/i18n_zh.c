@@ -1306,6 +1306,7 @@ const i18n_entry i18n_zh[] = {
         {" opens a folder, and a picture, a text or a song in its viewer. Hold  on a file (or keep your finger on it) to open its actions: install, copy, cut, rename, delete, send.", " 打开文件夹，或在查看器中打开图片、文本或歌曲。在文件上长按（或用手指长按）可打开它的操作：安装、复制、剪切、重命名、删除、发送。"},
         {"\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", "\uE002 是文件夹本身的操作，例如安装其中全部 CIA。打开看看。"},
         {"Close them with \uE001.", "按 \uE001 关闭。"},
+        {"Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles.", "网格或列表：用这个按钮切换。按 SELECT 会依次切换列表和不同大小的网格。"},
         {"What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND.", "复制或剪切的内容会留在这里，直到你粘贴，即使退出 SD 卡也一样：可以粘贴到别的位置，例如 CTR NAND。"},
         {"\uE001 goes up a folder, and from the top back to the menu.", "\uE001 返回上级文件夹，在最上层时返回菜单。"},
         {"Open Remote install.", "打开“远程安装”。"},

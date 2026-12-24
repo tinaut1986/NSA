@@ -101,6 +101,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 - **Picture viewer** (PNG, JPEG, BMP, GIF, TGA, and the 3DS camera's 3D photos), **text viewer and
   editor** with its own keyboard, and an **audio player** (MP3, WAV, FLAC, Ogg Vorbis) that plays the
   folder in order. Pictures and `.3dsx` programs show a preview in the list.
+- **List or icon grid**, with tiles in four sizes (SELECT) and each item's name under its icon.
 - Run a `.3dsx` from the list (needs Luma3DS).
 - **Select several** files or folders to copy, move, install or delete at once; extract `.zip` and `.7z` on the console.
 - **Calculate size** in a folder's actions counts everything in it and shows **what takes the room**: its contents

@@ -31,6 +31,14 @@ void brightnessview_open();
 // System -> Hardware tests (hwtest.c).
 void hwtest_buttons_open();
 void hwtest_motion_open();
+// The microphone and the speakers (hwsound.c). While open NSA makes no sound of its own (hwsound_quiet).
+void hwtest_sound_open();
+bool hwsound_quiet();
+// The LEDs (hwled.c).
+void hwtest_leds_open();
+// NSA leaves: the microphone and the LEDs go back to how the console had them.
+void hwsound_exit();
+void hwled_exit();
 void extsavedata_open();
 void files_open(FS_ArchiveID archiveId, FS_Path archivePath);
 void files_open_sd();

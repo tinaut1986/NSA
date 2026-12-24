@@ -88,6 +88,8 @@ static const mainmenu_entry utilities[] = {
 static const mainmenu_entry hardware_tests[] = {
         {ICON_DEVICE_GAMEPAD_2, "Buttons and touch", "Every button, the Circle Pad, the C-Stick, the sliders and the touch screen, live as you use them.", "Every input, live", hwtest_buttons_open, -1, -1},
         {ICON_DEVICE_MOBILE, "Motion sensors", "The accelerometer and the gyroscope, live, and a recording of both to a CSV file on the SD card.", "Accelerometer and gyroscope", hwtest_motion_open, -1, -1},
+        {ICON_MICROPHONE, "Microphone and speakers", "What the microphone hears, live, a short recording to listen to, and a tone on each speaker.", "Sound in and out", hwtest_sound_open, -1, -1},
+        {ICON_BULB, "LEDs", "Each LED the console has, one at a time, through its colours.", "Notifications, power, wireless", hwtest_leds_open, -1, -1},
 };
 
 #define COUNT_OF(a) (sizeof(a) / sizeof(*(a)))
@@ -96,7 +98,7 @@ static const mainmenu_entry hardware_tests[] = {
 static const mainmenu_entry system_groups[] = {
         {ICON_INFO_CIRCLE, "Information", "", "Console, network, battery", NULL, -1, -1, systeminfo_draw_top, details, COUNT_OF(details), false},
         {ICON_SETTINGS, "Console settings", "What NSA can change on the console itself.", "Date and time, Wi-Fi, brightness", NULL, -1, -1, NULL, console_settings, COUNT_OF(console_settings), false},
-        {ICON_FLASK, "Hardware tests", "Check that the buttons, the touch screen and the motion sensors work.", "Buttons, touch, motion", NULL, -1, -1, NULL, hardware_tests, COUNT_OF(hardware_tests), false},
+        {ICON_FLASK, "Hardware tests", "Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "Buttons, sensors, sound, LEDs", NULL, -1, -1, NULL, hardware_tests, COUNT_OF(hardware_tests), false},
 };
 
 static const mainmenu_entry entries[] = {

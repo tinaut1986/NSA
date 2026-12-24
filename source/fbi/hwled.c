@@ -9,15 +9,14 @@
 #include "../core/core.h"
 
 // System -> Hardware tests -> LEDs: the one selected goes through its colours, or on and off, so that it is easy to find
-// on the console. Only those the model has are listed. Through mcu::HWC; the charging one belongs to the charger's
-// circuit, and is only explained.
+// on the console. Only those the model has are listed. Through mcu::HWC. Two are only explained: the charging one belongs
+// to the charger's circuit, and the wireless one follows the network's activity whatever NSA asks (seen on a 2DS).
 // Who has which (Nintendo's support, "A System LED Is Not Functioning as Expected"): only the original 3DS has a 3D LED,
 // and only it and the 3DS XL a camera one.
 
 #define LED_STEP 1000          // ms each colour lasts.
 #define LED_STEPS_MAX 4
-#define LED_REG_WIFI 0x2A      // The MCU's registers with each LED's state.
-#define LED_REG_CAMERA 0x2B
+#define LED_REG_CAMERA 0x2B    // The MCU's registers with each LED's state.
 #define LED_REG_3D 0x2C
 
 typedef enum {
@@ -47,6 +46,7 @@ typedef struct {
 #define LED_BLUE_SEEN 0xFFF07830
 #define LED_WHITE_SEEN 0xFFF4F4F4
 #define LED_ORANGE_SEEN 0xFF1E9AF5
+#define LED_YELLOW_SEEN 0xFF28D2F5
 
 // Translated when drawn (i18n_translate_text).
 static const led_info led_infos[LED_TEST_COUNT] = {
@@ -54,8 +54,7 @@ static const led_info led_infos[LED_TEST_COUNT] = {
                 {{"Red", LED_RED_SEEN}, {"Green", LED_GREEN_SEEN}, {"Blue", LED_BLUE_SEEN}, {"White", LED_WHITE_SEEN}}},
         [LED_TEST_POWER] = {"Power", "Blue while the console is on, red with little battery. It should go blue, red and off.", 3,
                 {{"Blue", LED_BLUE_SEEN}, {"Red", LED_RED_SEEN}, {"Unlit", 0}}},
-        [LED_TEST_WIFI] = {"Wireless", "Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", 2,
-                {{"Lit", LED_ORANGE_SEEN}, {"Unlit", 0}}},
+        [LED_TEST_WIFI] = {"Wireless", "The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", 0, {{NULL, 0}}},
         [LED_TEST_3D] = {"3D", "Lit when the top screen shows something in 3D. It should turn on and off.", 2,
                 {{"Lit", LED_GREEN_SEEN}, {"Unlit", 0}}},
         [LED_TEST_CAMERA] = {"Camera", "Lit while the outer cameras are in use. It should turn on and off.", 2,
@@ -68,8 +67,8 @@ typedef struct {
     u32 count;
     u32 selected;
     bool hwc;
-    u8 before[3];           // Wireless, camera and 3D as they were.
-    bool beforeKnown[3];
+    u8 before[2];           // Camera and 3D as they were.
+    bool beforeKnown[2];
     int driving;            // The LED under test, or -1: all of them are the system's.
     u32 step;
     u64 stepAt;
@@ -111,7 +110,6 @@ static Result led_apply(led_test led, u32 step) {
     switch(led) {
         case LED_TEST_NOTIFICATION: return led_notification(colors[step][0], colors[step][1], colors[step][2]);
         case LED_TEST_POWER: return MCUHWC_SetPowerLedState(power[step]);
-        case LED_TEST_WIFI: return MCUHWC_SetWifiLedState(step == 0);
         case LED_TEST_CAMERA: return led_command(8, step == 0);
         case LED_TEST_3D: return led_command(9, step == 0);
         default: return 0;
@@ -128,14 +126,11 @@ static void led_release(led_data* d) {
             // 0, not in libctru's list: blue or red by the battery, as the system has it.
             MCUHWC_SetPowerLedState((powerLedState) 0);
             break;
-        case LED_TEST_WIFI:
-            MCUHWC_SetWifiLedState(d->beforeKnown[0] ? d->before[0] != 0 : osGetWifiStrength() > 0);
-            break;
         case LED_TEST_CAMERA:
-            led_command(8, d->beforeKnown[1] && d->before[1] != 0);
+            led_command(8, d->beforeKnown[0] && d->before[0] != 0);
             break;
         case LED_TEST_3D:
-            led_command(9, d->beforeKnown[2] && d->before[2] != 0);
+            led_command(9, d->beforeKnown[1] && d->before[1] != 0);
             break;
         default:
             break;
@@ -193,7 +188,9 @@ static void led_draw_top(ui_view* view, void* data, float x1, float y1, float x2
 
     // What the LED should look like now.
     bool charge = led == LED_TEST_CHARGE;
-    u32 color = charge ? (d->charging ? LED_ORANGE_SEEN : 0) : d->driving == (int) led ? info->steps[d->step].color : 0;
+    bool wifi = led == LED_TEST_WIFI;
+    bool online = osGetWifiStrength() > 0;
+    u32 color = charge ? (d->charging ? LED_ORANGE_SEEN : 0) : wifi ? (online ? LED_YELLOW_SEEN : 0) : d->driving == (int) led ? info->steps[d->step].color : 0;
     float cx = x + w / 2;
     float cy = y + 38;
     if(color != 0) {
@@ -211,6 +208,9 @@ static void led_draw_top(ui_view* view, void* data, float x1, float y1, float x2
     u32 ink = t->accent;
     if(charge) {
         state = d->charging ? _("The battery is charging: it should be orange.") : _("The battery is not charging.");
+    } else if(wifi) {
+        // Without a signal it may be on all the same: nothing is said then.
+        state = online ? _("Lit") : NULL;
     } else if(!d->hwc || d->failed) {
         state = _("The console did not let NSA use this LED.");
         ink = t->palette->danger;
@@ -342,8 +342,8 @@ void hwtest_leds_open() {
     d->driving = -1;
     d->hwc = R_SUCCEEDED(mcuHwcInit());
     if(d->hwc) {
-        static const u8 regs[3] = {LED_REG_WIFI, LED_REG_CAMERA, LED_REG_3D};
-        for(u32 i = 0; i < 3; i++) {
+        static const u8 regs[2] = {LED_REG_CAMERA, LED_REG_3D};
+        for(u32 i = 0; i < 2; i++) {
             d->beforeKnown[i] = R_SUCCEEDED(MCUHWC_ReadRegister(regs[i], &d->before[i], 1));
         }
     }

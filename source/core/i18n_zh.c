@@ -2260,7 +2260,7 @@ const i18n_entry i18n_zh[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "主机打开时是蓝色，电池电量低时是红色。它应该变成蓝色、红色，然后关闭。"},
         {"Unlit", "不亮"},
         {"Wireless", "无线通信"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "无线通信打开时会亮。它应该打开再关闭。使用网络时它也可能自己闪。"},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "由主机控制，不是 NSA：无线通信打开时是黄色，使用网络时会闪。要看它关闭，请在 HOME 菜单的设置中关闭无线通信。"},
         {"Lit", "亮"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "上屏幕显示 3D 时会亮。它应该打开再关闭。"},
         {"Camera", "相机"},

@@ -2291,7 +2291,7 @@ const i18n_entry i18n_ja[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "電源が入っていると青、電池が少ないと赤になります。青、赤、消灯と変わるはずです。"},
         {"Unlit", "消灯"},
         {"Wireless", "無線通信"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "無線通信がオンの間、光ります。ついたり消えたりするはずです。通信中は自然に点滅することもあります。"},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "NSAではなく本体が動かしています。無線通信がオンの間は黄色に光り、通信中は点滅します。消えるのを見るには、HOMEメニューの設定で無線通信をオフにしてください。"},
         {"Lit", "点灯"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "上画面が3D表示のときに光ります。ついたり消えたりするはずです。"},
         {"Camera", "カメラ"},

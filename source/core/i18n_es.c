@@ -2289,7 +2289,7 @@ const i18n_entry i18n_es[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "Azul con la consola encendida, rojo con poca batería. Debería ponerse azul, rojo y apagarse."},
         {"Unlit", "Apagado"},
         {"Wireless", "Conexión inalámbrica"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "Encendido mientras la comunicación inalámbrica está activada. Debería encenderse y apagarse. También puede parpadear solo si algo usa la red."},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "Lo controla la consola, no NSA: amarillo con la comunicación inalámbrica activada, y parpadea cuando algo usa la red. Para verlo apagarse, desactívala en los ajustes del menú HOME."},
         {"Lit", "Encendido"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "Encendido cuando la pantalla superior muestra algo en 3D. Debería encenderse y apagarse."},
         {"Camera", "Cámara"},

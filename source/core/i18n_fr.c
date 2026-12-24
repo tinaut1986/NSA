@@ -2268,7 +2268,7 @@ const i18n_entry i18n_fr[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "Bleue quand la console est allumée, rouge si la batterie est faible. Elle doit passer au bleu, au rouge, puis s'éteindre."},
         {"Unlit", "Éteinte"},
         {"Wireless", "Sans fil"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "Allumée quand la communication sans fil est activée. Elle doit s'allumer et s'éteindre. Elle peut aussi clignoter seule si le réseau est utilisé."},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "La console la contrôle, pas NSA : jaune quand la communication sans fil est activée, elle clignote quand le réseau est utilisé. Pour la voir s'éteindre, désactivez-la dans les réglages du menu HOME."},
         {"Lit", "Allumée"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "Allumée quand l'écran supérieur affiche quelque chose en 3D. Elle doit s'allumer et s'éteindre."},
         {"Camera", "Appareil photo"},

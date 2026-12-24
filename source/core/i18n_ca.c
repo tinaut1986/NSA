@@ -2268,7 +2268,7 @@ const i18n_entry i18n_ca[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "Blau amb la consola engegada, vermell amb poca bateria. S'hauria de posar blau, vermell i apagar-se."},
         {"Unlit", "Apagat"},
         {"Wireless", "Connexió sense fil"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "Encès mentre la comunicació sense fil està activada. S'hauria d'encendre i apagar. També pot parpellejar sol si alguna cosa fa servir la xarxa."},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "El controla la consola, no NSA: groc amb la comunicació sense fil activada, i parpelleja quan alguna cosa fa servir la xarxa. Per veure'l apagar-se, desactiva-la a la configuració del menú HOME."},
         {"Lit", "Encès"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "Encès quan la pantalla superior mostra alguna cosa en 3D. S'hauria d'encendre i apagar."},
         {"Camera", "Càmera"},

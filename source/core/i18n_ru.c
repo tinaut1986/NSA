@@ -1712,7 +1712,6 @@ const i18n_entry i18n_ru[] = {
         {"Date and time has the focus: open it with \uE000.", "Фокус на «Дате и времени»: откройте кнопкой \uE000."},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001 возвращает назад, по одному экрану, до меню."},
         {"Drift %d", "Дрейф %d"},
-        {"Buttons, touch screen and motion sensors", "Кнопки, сенсорный экран и датчики движения"},
         {"Go down to Hardware tests and open it with \uE000.", "Спуститесь к «Проверке оборудования» и откройте её кнопкой \uE000."},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "«Кнопки и сенсорный экран» подсвечивает кнопку, пока вы её держите, и отмечает уже нажатые; счётчик вверху показывает, сколько осталось. Считаются и сенсорный экран, и ползунки 3D и громкости, если провести их от края до края."},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "Рядом с каждым стиком квадрат показывает его центр крупно: в покое точка должна оставаться в зелёном кольце. Дрейф — расстояние от центра."},
@@ -2282,9 +2281,12 @@ const i18n_entry i18n_ru[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "Проверьте, работают ли кнопки, экран, датчики, микрофон, динамики и индикаторы."},
         {"Buttons, sensors, sound, LEDs", "Кнопки, датчики, звук, индикаторы"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "«Микрофон и динамики» рисует то, что слышит микрофон, и говорит, работает ли он. \uE000 записывает до 5 секунд, \uE002 воспроизводит их, а \uE003 включает сигнал в левом динамике, а затем в правом."},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "«Индикаторы» по очереди зажигает каждый индикатор консоли во всех его цветах: найдите его на консоли и проверьте, что он делает то, что написано на экране."},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "Слышен только ровный шум. Если вокруг ничего не шумит, микрофон может быть сломан."},
         {"Battery charge", "Зарядка"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "Отмеченное можно отправить и на другую консоль: «Отправить на другую 3DS» в тех же действиях."},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "На странице «Файлы» работают как на компьютере: двойной щелчок открывает, перетаскивание перемещает, правая кнопка показывает действия, а панель справа — то, что выбрано."},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "Слева ваши ярлыки: перетащите туда папку, чтобы закрепить ее. Стрелка над ярлыками сворачивает их до значков, а стрелка вверху меню делает то же самое."},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "«Индикаторы» проходит индикаторы консоли по одному: найдите каждый на консоли и проверьте, что он делает то, что написано на экране. Индикаторы беспроводной связи и зарядки только описаны."},
 };
 
 const u32 i18n_ru_count = sizeof(i18n_ru) / sizeof(*i18n_ru);

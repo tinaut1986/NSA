@@ -1704,7 +1704,6 @@ const i18n_entry i18n_tw[] = {
         {"Date and time has the focus: open it with \uE000.", "已選中「日期和時間」：按 \uE000 開啓。"},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001 一次返回一個畫面，直到選單。"},
         {"Drift %d", "偏移 %d"},
-        {"Buttons, touch screen and motion sensors", "按鈕、觸控螢幕與動作感應器"},
         {"Go down to Hardware tests and open it with \uE000.", "往下移到「硬體測試」，按 \uE000 開啓。"},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "「按鈕與觸控」會在你按住時點亮每個按鈕，並標記已按過的；上方的計數顯示還剩幾個。觸控螢幕也算在內，3D 與音量滑桿從一端推到另一端後也算。"},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "每個搖桿旁的方框會放大顯示中心：放開時，點應該留在綠色圓圈內。偏移是它離中心的距離。"},
@@ -2274,9 +2273,12 @@ const i18n_entry i18n_tw[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "檢查按鍵、螢幕、感應器、麥克風、喇叭和 LED 是否正常。"},
         {"Buttons, sensors, sound, LEDs", "按鍵、感應器、聲音、LED"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "「麥克風和喇叭」顯示麥克風聽到的聲音，並說明它是否正常。\uE000 錄音最多 5 秒，\uE002 播放，\uE003 先在左邊、再在右邊的喇叭播放聲音。"},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "「LED」一個一個開啓主機的 LED，顯示它的顏色：請在主機上找到它，檢查它是否和螢幕上說的一樣。"},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "只有持續的雜音。如果周圍沒有這個聲音，麥克風可能壞了。"},
         {"Battery charge", "充電"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "選取的文件也可以傳送到別台主機：在同樣的操作中選擇「傳送到別台3DS」。"},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "網頁上的「文件」和電腦上一樣使用：按兩下開啓，滑動可移動，右鍵顯示操作，右邊顯示選取的文件。"},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "左邊是捷徑：將資料夾移動到那裡就能固定。上方的箭頭可將它收合，只顯示圖示，選單上方的箭頭也一樣。"},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "「LED」一個一個檢査主機的 LED：請在主機上找到它，檢査它是否和螢幕上寫的一樣。無線通訊和充電的 LED 只有説明。"},
 };
 
 const u32 i18n_tw_count = sizeof(i18n_tw) / sizeof(*i18n_tw);

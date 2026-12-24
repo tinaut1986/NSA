@@ -160,6 +160,8 @@ static const coach_step computer_steps[] = {
         INFO("settings.web", "Turn it on and open the address on the top screen in your computer's browser, with the PIN: files, titles, saves, installs and the screens live. Only on your own Wi-Fi."),
         INFO("settings.web", "While the web server runs, its row shows a QR code: scan it with your phone and the page opens, already signed in."),
         INFO_SINCE(GUIDE_VERSION(0, 13), "settings.web", "The page can edit the theme too, in its Settings: you see each change on the page and on the console at once."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "settings.web", "On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "settings.web", "On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same."),
         REACH("settings.web_pin", "Go down to Web PIN."),
         INFO_SINCE(GUIDE_VERSION(0, 12), "settings.web_pin", "Web PIN: Random makes a new PIN each time the server starts, Fixed keeps one between launches (you type it, or make a random one on the keypad), and None opens the page without a PIN, only for a network you trust."),
         INFO_SINCE(GUIDE_VERSION(0, 12), "settings.web_pin", "When a browser asks for the PIN, the console shows it at the bottom of the screen."),
@@ -215,6 +217,7 @@ static const coach_step select_steps[] = {
         OPEN("menu.sd", "Open SD card.", "tool.select"),
         INFO("tool.select", "This box (or ) ticks several files and folders at once:  or a tap on each one."),
         INFO("tool.select", "Then  copies, moves, installs or deletes all the ticked ones together, and  leaves."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "tool.select", "What is ticked can also go to another console: Send to another 3DS, in the same actions."),
         DO(NULL, " goes up a folder, and from the top back to the menu.", KEY_B, false, "v:Main menu"),
 };
 
@@ -266,7 +269,7 @@ static const coach_step hwtest_steps[] = {
         INFO("list", "There \uE001 is under test too: hold it for a second to leave, or tap the arrow."),
         INFO("list", "Motion sensors shows the accelerometer and the gyroscope live. \uE000 records both to a CSV file in /nsa/logs, also with the lid closed."),
         INFO_SINCE(GUIDE_VERSION(0, 21), "list", "Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one."),
-        INFO_SINCE(GUIDE_VERSION(0, 21), "list", "LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "list", "LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained."),
         DO("back", "\uE001 goes back, a screen at a time, to the menu.", KEY_B, true, "v:Main menu"),
 };
 
@@ -339,7 +342,7 @@ static const guide_chapter chapters[] = {
         // offered everything marked 0.9 (a chapter marked so would never be offered to it, as happened with mods and 0.8).
         {"wifi", GUIDE_VERSION(0, 10), false, "basics", ICON_WIFI, "Wi-Fi connections", "Save and restore your Wi-Fi settings", wifi_steps, COUNT_OF(wifi_steps)},
         {"datetime", GUIDE_VERSION(0, 11), false, "basics", ICON_CALENDAR, "Date and time", "Its format, and the clock from the Internet", datetime_steps, COUNT_OF(datetime_steps)},
-        {"hwtest", GUIDE_VERSION(0, 12), false, "basics", ICON_FLASK, "Hardware tests", "Buttons, touch screen and motion sensors", hwtest_steps, COUNT_OF(hwtest_steps)},
+        {"hwtest", GUIDE_VERSION(0, 12), false, "basics", ICON_FLASK, "Hardware tests", "Buttons, sensors, sound, LEDs", hwtest_steps, COUNT_OF(hwtest_steps)},
         {"themes", GUIDE_VERSION(0, 13), false, "look", ICON_COLOR_SWATCH, "Your own themes", "Make one, colour by colour", themes_steps, COUNT_OF(themes_steps)},
         {"brightness", GUIDE_VERSION(0, 14), false, "basics", ICON_SUN, "Screen brightness", "How dark and how bright, in every game", brightness_steps, COUNT_OF(brightness_steps)},
         {"utilities", GUIDE_VERSION(0, 16), false, "basics", ICON_BOLT, "Utilities", "Sound for homebrew, game patching, restart", utilities_steps, COUNT_OF(utilities_steps)},

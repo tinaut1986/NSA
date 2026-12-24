@@ -1711,7 +1711,6 @@ const i18n_entry i18n_ca[] = {
         {"Date and time has the focus: open it with \uE000.", "Data i hora té el focus: obre-ho amb \uE000."},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001 torna enrere, pantalla a pantalla, fins al menú."},
         {"Drift %d", "Desviació %d"},
-        {"Buttons, touch screen and motion sensors", "Botons, pantalla tàctil i sensors de moviment"},
         {"Go down to Hardware tests and open it with \uE000.", "Baixa fins a Proves de maquinari i obre-ho amb \uE000."},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "Botons i pantalla tàctil il·lumina cada botó mentre el mantens i deixa marcats els que ja has premut; el comptador de dalt diu quants en falten. La pantalla tàctil compta, i també els lliscadors de 3D i volum quan els portes d'un extrem a l'altre."},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "Al costat de cada palanca, un requadre mostra el seu centre ampliat: en repòs el punt s'hauria de quedar dins de l'anell verd. La desviació és com de lluny és del centre."},
@@ -2281,9 +2280,12 @@ const i18n_entry i18n_ca[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "Comprova que funcionen els botons, la pantalla, els sensors, el micròfon, els altaveus i els LED."},
         {"Buttons, sensors, sound, LEDs", "Botons, sensors, so, LED"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "Micròfon i altaveus dibuixa el que sent el micròfon i diu si funciona. \uE000 grava fins a 5 segons, \uE002 els reprodueix i \uE003 fa sonar un to a l'altaveu esquerre i després al dret."},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "LED encén cada LED de la consola, un per un, pels seus colors: busca'l a la consola i comprova que fa el que diu la pantalla."},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "Només se sent un soroll constant. Si no el fa res al teu voltant, pot ser que el micròfon estigui espatllat."},
         {"Battery charge", "Càrrega"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "El que està marcat també es pot enviar a una altra consola: Enviar a una altra 3DS, a les mateixes accions."},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "A la pàgina, Fitxers funciona com el d'un ordinador: el doble clic obre, arrossegar mou, el botó dret mostra les accions i el tauler de la dreta mostra el que has seleccionat."},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "A la seva esquerra hi ha les teves dreceres: arrossega-hi una carpeta per fixar-la. La fletxa de dalt de les dreceres les plega a les seves icones, i la de dalt del menú fa el mateix."},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "LED recorre els LED de la consola un per un: busca cadascun a la consola i comprova que fa el que diu la pantalla. El de la connexió sense fil i el de càrrega només s'expliquen."},
 };
 
 const u32 i18n_ca_count = sizeof(i18n_ca) / sizeof(*i18n_ca);

@@ -174,6 +174,17 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] DSiWare titles exported as a CIA and sent to another 3DS (2026-12-24, `feat/dsiware-export`; asked by a user). Both are
+  in a DSiWare title's actions in Titles (00048004... only, not the console's own DSi programs) and work from the web page
+  too, which offered them before and could not. See "Export an installed title as a CIA". Azahar has no TWL NAND: there it
+  only says the archive is missing. The rest was tried in it with a made-up 5 MB title and a build that read the same folder
+  from the SD card: the exported CIA and the one `fake_peer.py receive` got are what a separate script expects, byte for byte
+  (contents, hashes, both save sizes, flag). Azahar does not list DSi programs either: the two actions were not seen in
+  Titles. **To try on the consoles**: reading the TWL NAND, the name in the file, installing the exported CIA (after deleting
+  the title, or on the other console) and starting the game, sending it to the other console with Install, one cut halfway
+  and retried, a receiver with an older NSA, no room for DSiWare there.
+  Left for later: its saves (public.sav, private.sav), and several DSiWare titles in one batch (a batch installs on the SD card;
+  the web page can tick them, and the console says they go one at a time).
 - [ ] System -> Hardware tests: **Microphone and speakers** and **LEDs** (2026-12-24, `feat/mic-test`; a user asked for the
   microphone, the owner for the LEDs). `source/fbi/hwsound.c`: a live graph and level of what the microphone hears, "The
   microphone works" once a sound stands out of the silence for 0.13 s (or a steady one stops), a warning after 8 s; A records
@@ -1939,7 +1950,7 @@ the owner: folder icons, the CIA size cell and the Modified cell)
 
 ## Export an installed title as a CIA (`source/fbi/action/exportcia.c`)
 
-Titles' sheet has "Export as CIA" (CTR titles on SD or NAND, not cards or DSiWare); the
+Titles' sheet has "Export as CIA" (CTR titles on SD or NAND and DSiWare, not cards); the
 file goes to `sdmc:/nsa/cias/<name> [<title ID>] v<version>.cia`. fs:USER does not give a
 title's raw contents, so it borrows fs's own `PxiFS0` session through Luma3DS's
 `svcControlService` (0xB0) and reads each content with FSPXI on archive `0x2345678A`,
@@ -1957,6 +1968,13 @@ The TMD's **save data size** comes from the exheader (HOME Menu makes the save f
 Process9 refuses the exheader through `0x2345678A` (high-level NCCH, header access: `E0E046BE`, as for `.code`), so it
 is asked as the loader asks: the loader's `PxiPM` session (shared the same way) registers the title, `GetProgramInfo`
 gives the exheader, then it is unregistered. An application or demo whose size can not be read is not exported.
+
+**DSiWare** (00048004...): its program (an SRL, no NCCH) lies as it is in the TWL NAND,
+`/title/00048004/<low>/content/<id>.app`, and fs:USER opens that archive, so no borrowed session is needed. The one .app of
+the folder is content 0; with several, AM's list says which is which. The TMD takes both save sizes (0x238, 0x23C) and the
+flag (0x1C) from the SRL's header, and there is no meta (no SMDH). To another console it goes as **its CIA, made while it is
+sent** (the ordered CIA of a batch, but `TRANSFER_KIND_FILE` for the receiver), after reading it once for the hashes: a title
+package says one save size only, and an older receiver would build a wrong TMD from it.
 
 ## Console to console
 

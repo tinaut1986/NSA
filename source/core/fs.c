@@ -209,6 +209,11 @@ int fs_make_smdh_path(char* out, const char* name, size_t size) {
     return snprintf(out, size, "/3ds/%s/%s.smdh", filename, filename);
 }
 
+void fs_make_twl_content_dir(char* out, u64 titleId, size_t size) {
+    u32 high = 0x00030000 | ((u32) (titleId >> 32) & 0x7FFF);
+    snprintf(out, size, "/title/%08lx/%08lx/content/", high, (u32) titleId);
+}
+
 FS_MediaType fs_get_title_destination(u64 titleId) {
     u16 platform = (u16) ((titleId >> 48) & 0xFFFF);
     u16 category = (u16) ((titleId >> 32) & 0xFFFF);

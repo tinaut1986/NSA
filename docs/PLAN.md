@@ -173,15 +173,16 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
-- [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`; the owner's idea, page only). A button at its foot,
-  kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was. Files' shortcuts hide whole
-  with the star tool, not to a strip: two strips of icons side by side, and the pinned folders share one icon.
-  Fixed: a long right-click menu near the bottom was cut (measured while it was still growing). Tried in Azahar with Chrome.
+- [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`, `feat/web-places`; the owner's idea, page only). An
+  arrow at the top of the menu, kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was.
+  Files' shortcuts have the same arrow and fold to it alone, with no icons (the pinned folders share one). **A folder dragged
+  onto the shortcuts is pinned**, folded or not; onto one of them it moves into it, as before. Fixed: a long right-click menu
+  near the bottom was cut (measured while it was still growing). Tried in Azahar with Chrome, with the browser's own drag.
 - [ ] The web page's Files as a computer's explorer (2026-12-24, `feat/web-explorer`; the owner's idea, page only, no API
   change). A mouse selects with a click and opens with two (a finger still opens with a tap, and ticks from an item's
   icon); a box drawn on empty room, or on the columns after the name, selects; arrows, Home, End, Page Up/Down, Shift,
   Space, Enter and letters move and select. Columns (name, type, size, date) that sort both ways, back / forward / up, a line
-  with how many and how big. Left: shortcuts (the usual folders that are there, and those pinned by right-click, kept in
+  with how many and how big. Left: shortcuts (the usual folders that are there, and those pinned, kept in
   `/nsa/web-places.json` on the console; files can be dropped on them). Right (from 1100 px, the i tool hides it): the
   picture, song or text selected, its data and its actions; under 1100 px a file opens its sheet, under 900 px the shortcuts
   are a star tool. **An upload asks before replacing** a file with the same name (keep both, replace, skip: `settleNames`, asked

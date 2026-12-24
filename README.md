@@ -96,6 +96,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 
 ### Files
 
+  Its Files work like a computer's file explorer: shortcuts on the left, columns to sort by, a preview on the right, drag and drop.
 - Browse the SD card (and the NAND under Advanced) with a file card on the top screen: size, type,
   dates, a CIA's contents. Copy, cut (move), rename, delete, new folder.
 - **Picture viewer** (PNG, JPEG, BMP, GIF, TGA, and the 3DS camera's 3D photos), **text viewer and

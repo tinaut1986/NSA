@@ -173,6 +173,20 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] The web page's Files as a computer's explorer (2026-12-24, `feat/web-explorer`; the owner's idea, page only, no API
+  change). A mouse selects with a click and opens with two (a finger still opens with a tap, and ticks from an item's
+  icon); a box drawn on empty room, or on the columns after the name, selects; arrows, Home, End, Page Up/Down, Shift,
+  Space, Enter and letters move and select. Columns (name, type, size, date) that sort both ways, back / forward / up, a line
+  with how many and how big. Left: shortcuts (the usual folders that are there, and those pinned by right-click, kept in
+  `/nsa/web-places.json` on the console; files can be dropped on them). Right (from 1100 px, the i tool hides it): the
+  picture, song or text selected, its data and its actions; under 1100 px a file opens its sheet, under 900 px the shortcuts
+  are a star tool. **An upload asks before replacing** a file with the same name (keep both, replace, skip: `settleNames`, asked
+  when its turn comes); it replaced it without a word before, also in Settings' songs. Fixed: pictures in the grid showed no
+  preview (`later` was called before the row was on the page, and the queue drops those).
+  Tried in Azahar with Chrome (mouse, keys, touch and drops sent by a script). To try on a console: a big folder,
+  how long the panel's pictures take, uploads of a folder that is partly there, a phone, Firefox or Safari.
+  Left for later: Move to / Copy to a folder picked from a list, folders downloaded as a zip, a CIA's icon and data in the
+  panel (the last two need the server).
 - [ ] Files in a grid (2026-12-24, `feat/files-grid`; asked by a user, who had it on the web page). A tool in the title bar
   switches rows and grid (one button, `list_add_view_toggle`: the bar has room for six) and **SELECT** goes through the rows
   and the four tile sizes (Y ticks items here, so it cannot switch them; SELECT opened the filter before, which stays on L).

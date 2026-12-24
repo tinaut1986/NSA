@@ -20,6 +20,8 @@ typedef enum {
 
 void sound_set(sound_mode mode, u32 volumePercent);
 void sound_play(sound_id id);
+// While on, what is asked for is dropped (the microphone test would hear it).
+void sound_mute(bool on);
 // From the UI loop, once a frame: plays what was asked for.
 void sound_update();
 void sound_exit();

@@ -1173,6 +1173,15 @@ void list_add_view_tools(ui_view* view, void (*changed)(void* data)) {
     list_add_tool(view, ICON_LIST, list_is_rows, list_show_rows);
 }
 
+static void list_toggle_press(ui_view* view, void* data) {
+    list_toggle_mode(view);
+}
+
+void list_add_view_toggle(ui_view* view, void (*changed)(void* data)) {
+    ((list_data*) view->data)->modeChanged = changed;
+    list_add_tool(view, ICON_LAYOUT_GRID, list_is_grid, list_toggle_press);
+}
+
 static bool list_tile_active(ui_view* view, void* data) {
     return false;
 }
@@ -1181,8 +1190,12 @@ static void list_tile_press(ui_view* view, void* data) {
     list_next_tile_size(view);
 }
 
-void list_add_tile_tool(ui_view* view, u32* level) {
+void list_set_tile_level(ui_view* view, u32* level) {
     ((list_data*) view->data)->tileLevel = level;
+}
+
+void list_add_tile_tool(ui_view* view, u32* level) {
+    list_set_tile_level(view, level);
     list_add_tool(view, ICON_ZOOM_IN, list_tile_active, list_tile_press);
 }
 

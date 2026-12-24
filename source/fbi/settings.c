@@ -33,7 +33,7 @@ static settings_data settings = {
         .language = LANGUAGE_SYSTEM,
         .titles = {.media = 7, .kinds = 0x3F, .regions = 0x1F, .group = true, .sort = 0, .grid = false, .tile = 1},
         .tickets = {.states = 3, .kinds = 0x3F, .media = 3, .group = true, .sort = 0, .grid = false, .tile = 1},
-        .files = {.directories = true, .files = true, .cias = true, .tickets = true, .hidden = false, .sort = 0},
+        .files = {.directories = true, .files = true, .cias = true, .tickets = true, .hidden = false, .sort = 0, .grid = false, .tile = 2},
         .extsave = {.sd = true, .nand = true, .byId = false, .grid = false, .tile = 1},
         .pending = {.sd = true, .nand = true},
         .mods = {.states = 3, .sort = 0, .grid = false, .tile = 1},
@@ -440,6 +440,8 @@ void settings_load() {
         settings.files.hidden = settings_get_bool(files, "hidden", settings.files.hidden);
         settings.files.sort = settings_get_uint(files, "sort", settings.files.sort, 2);
         settings.files.sortReverse = settings_get_bool(files, "sortReverse", settings.files.sortReverse);
+        settings.files.grid = settings_get_bool(files, "grid", settings.files.grid);
+        settings.files.tile = settings_get_uint(files, "tile", settings.files.tile, 3);
     }
 
     json_t* extsave = json_object_get(json, "extsave");
@@ -570,6 +572,8 @@ Result settings_save() {
     json_object_set_new(json_object_get(json, "tickets"), "sortReverse", json_boolean(settings.tickets.sortReverse));
     json_object_set_new(json_object_get(json, "tickets"), "tile", json_integer(settings.tickets.tile));
     json_object_set_new(json_object_get(json, "files"), "sortReverse", json_boolean(settings.files.sortReverse));
+    json_object_set_new(json_object_get(json, "files"), "grid", json_boolean(settings.files.grid));
+    json_object_set_new(json_object_get(json, "files"), "tile", json_integer(settings.files.tile));
     json_object_set_new(json_object_get(json, "extsave"), "sortReverse", json_boolean(settings.extsave.sortReverse));
     json_object_set_new(json_object_get(json, "extsave"), "tile", json_integer(settings.extsave.tile));
     json_object_set_new(json, "mods", json_pack("{s:i,s:i,s:b,s:b}", "states", (int) settings.mods.states, "sort", (int) settings.mods.sort, "sortReverse", settings.mods.sortReverse, "grid", settings.mods.grid));

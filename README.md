@@ -87,6 +87,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 - Export, import and erase the save data of DS cartridges.
 - **Web page** (off until you turn it on in Settings): manage the console from your computer's browser (the SD card, titles with icons, saves,
   installing from files or URLs, saves and their backups to download, restore or delete, and the console's screens live with its buttons), in the console's own theme, protected by a PIN shown on the console. Plain HTTP, for your own network only.
+  Its Files work like a computer's file explorer: shortcuts on the left, columns to sort by, a preview on the right, drag and drop.
 
 <p align="center">
   <img src="docs/images/web-titles.png" width="560" alt="The web page: titles with their icons">
@@ -101,6 +102,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 - **Picture viewer** (PNG, JPEG, BMP, GIF, TGA, and the 3DS camera's 3D photos), **text viewer and
   editor** with its own keyboard, and an **audio player** (MP3, WAV, FLAC, Ogg Vorbis) that plays the
   folder in order. Pictures and `.3dsx` programs show a preview in the list.
+- **List or icon grid**, with tiles in four sizes (SELECT) and each item's name under its icon.
 - Run a `.3dsx` from the list (needs Luma3DS).
 - **Select several** files or folders to copy, move, install or delete at once; extract `.zip` and `.7z` on the console.
 - **Calculate size** in a folder's actions counts everything in it and shows **what takes the room**: its contents
@@ -178,7 +180,7 @@ SD card. These are drawn in a soft red because a wrong change can stop the conso
 - A banner and a short jingle of its own in the HOME menu.
 - A **System** page with the console's model, versions, network, battery and storage; **Console settings** (Wi-Fi
   connections saved, edited or set up from a QR code, Date and time from the Internet, custom screen brightness) and
-  **Hardware tests** (buttons, touch screen, sticks, sliders and motion sensors).
+  **Hardware tests** (buttons, touch screen, sticks, sliders, motion sensors, microphone, speakers and LEDs).
 - **Changelog** in your language (Settings), and NSA's own boot logo when it starts from the HOME menu.
 
 <p align="center">

@@ -18,6 +18,7 @@ typedef struct {
 static sound_mode sound_current_mode = SOUNDS_ALL;
 static u32 sound_volume = 60;
 static volatile u32 sound_pending = 0;
+static bool sound_muted = false;
 
 static bool sound_dsp_tried = false;
 static bool sound_dsp_ok = false;
@@ -147,6 +148,10 @@ void sound_set(sound_mode mode, u32 volumePercent) {
     }
 }
 
+void sound_mute(bool on) {
+    sound_muted = on;
+}
+
 void sound_play(sound_id id) {
     if(id < SOUND_COUNT) {
         __sync_fetch_and_or(&sound_pending, 1u << id);
@@ -170,7 +175,7 @@ static void sound_start(sound_id id) {
 
 void sound_update() {
     u32 pending = __sync_fetch_and_and(&sound_pending, 0);
-    if(pending == 0 || sound_current_mode == SOUNDS_OFF) {
+    if(pending == 0 || sound_muted || sound_current_mode == SOUNDS_OFF) {
         return;
     }
 

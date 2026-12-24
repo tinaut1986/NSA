@@ -265,6 +265,8 @@ static const coach_step hwtest_steps[] = {
         INFO("list", "Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is."),
         INFO("list", "There \uE001 is under test too: hold it for a second to leave, or tap the arrow."),
         INFO("list", "Motion sensors shows the accelerometer and the gyroscope live. \uE000 records both to a CSV file in /nsa/logs, also with the lid closed."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "list", "Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one."),
+        INFO_SINCE(GUIDE_VERSION(0, 21), "list", "LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says."),
         DO("back", "\uE001 goes back, a screen at a time, to the menu.", KEY_B, true, "v:Main menu"),
 };
 

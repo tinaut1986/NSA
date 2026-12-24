@@ -180,7 +180,7 @@ SD card. These are drawn in a soft red because a wrong change can stop the conso
 - A banner and a short jingle of its own in the HOME menu.
 - A **System** page with the console's model, versions, network, battery and storage; **Console settings** (Wi-Fi
   connections saved, edited or set up from a QR code, Date and time from the Internet, custom screen brightness) and
-  **Hardware tests** (buttons, touch screen, sticks, sliders and motion sensors).
+  **Hardware tests** (buttons, touch screen, sticks, sliders, motion sensors, microphone, speakers and LEDs).
 - **Changelog** in your language (Settings), and NSA's own boot logo when it starts from the HOME menu.
 
 <p align="center">

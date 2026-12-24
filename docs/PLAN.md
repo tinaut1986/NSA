@@ -173,6 +173,17 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] System -> Hardware tests: **Microphone and speakers** and **LEDs** (2026-12-24, `feat/mic-test`; a user asked for the
+  microphone, the owner for the LEDs). `source/fbi/hwsound.c`: a live graph and level of what the microphone hears, "The
+  microphone works" once a sound stands out of the silence for 0.13 s (or a steady one stops), a warning after 8 s; A records
+  up to 5 s in memory, X plays them, Y a tone on the left and then on the right; LEFT / RIGHT the sensitivity, given back on
+  leaving. NSA keeps quiet meanwhile (`hwsound_quiet`: music held, interface sounds dropped, the audio player paused; DSP
+  channel 12). `source/fbi/hwled.c`: the LEDs the model has (3D only on the original 3DS, camera on it and the 3DS XL:
+  Nintendo's support pages), the selected one through its colours by `mcu::HWC`; the charging one is only explained. Azahar
+  only (a constant noise as the microphone, OpenDSP), the detection also with made-up signals on the PC. **To try on both
+  consoles**: a real voice and its recording, a fair MIC_HEARD_LEVEL, the console's own sensitivity, a tone on each side, the
+  music and the player coming back, HOME and the lid closed with each screen open; each LED against what the screen says,
+  and as it was after leaving (above all the power and the wireless ones).
 - [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`, `feat/web-places`; the owner's idea, page only). An
   arrow at the top of the menu, kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was.
   Files' shortcuts have the same arrow and fold to their icons too (a name shows at once, `data-tip`). **A folder dragged
@@ -2678,7 +2689,9 @@ current, this list is the summary. What only the owner can test (local wireless)
 
 - The Simplified Chinese atlas (`romfs/hanfont.png`, `tools/make_hanfont.py`) is full: 644 glyphs, 36 rows of 18, 1008
   pixels of the GPU's 1024 (2026-11-10, after the hardware tests' strings). The next new characters in `i18n_zh.c` need a
-  second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date.
+  second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date. Characters outside the atlas come
+  from the console's font; 47 that `i18n_zh.c` uses are in neither on a console that is not Chinese (话 详 议 办 帮 张 ...) and
+  show as boxes (counted 2026-12-24).
 - **A relaunch with the lid closed sleeps at once** (2026-11-29, New 3DS XL, "Servers with the lid closed" on): after a
   `SITE INSTALL` NSA exits cleanly (`fix/lid-closed-exit`) and starts again, but its first `aptMainLoop` already gets
   ONSLEEP and the Wi-Fi stays off until the lid opens. Holding sleep off after `settings_load`, and then from `main()`'s

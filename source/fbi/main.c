@@ -391,7 +391,8 @@ int main(int argc, const char* argv[]) {
         audioview_tick();
         action_install_url_tick();
         dlqueue_tick();
-        bgmusic_hold(settings_get()->ftpPausesMusic && ftpserver_holding_music());
+        bgmusic_hold(hwsound_quiet() || (settings_get()->ftpPausesMusic && ftpserver_holding_music()));
+        sound_mute(hwsound_quiet());
         // Settings -> "Servers with the lid closed": no sleep mode while a server is on (or waits for the Wi-Fi).
         awake_hold(AWAKE_SERVERS, settings_get()->serversAwake && !udslink_active()
                                   && (ftpserver_running() || ftpserver_waiting() || webserver_running() || webserver_waiting()));
@@ -411,6 +412,9 @@ int main(int argc, const char* argv[]) {
     sleeplog("main loop left: aptMainLoop=%d ui_update=%d", aptAlive ? 1 : 0, uiAlive ? 1 : 0);
     // The holds, the Wi-Fi's lock and the backlight stay until cleanup() is done (awake_exit): with the lid closed,
     // letting go here took the Wi-Fi and put the console to sleep under the rest of the exit.
+
+    hwsound_exit();
+    hwled_exit();
 
     // The Store's threads read its data in a loop: stopped before anything they use goes away.
     store_exit();

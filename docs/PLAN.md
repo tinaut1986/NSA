@@ -49,6 +49,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
 | tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
 | tag `v1.1.11` | **Stable** (straight away on the owner's word, 2026-12-17), published 2026-12-17 (notes: `docs/release-notes/v1.1.11.md`): `fix/cpp-cstick-zones`, the C-Stick's dead zone and full reach in Circle Pad Pro games (asked on GBAtemp by Diego Liberal). Tested by the owner on the New 3DS XL. |
 | tag `v1.1.7` | **Stable** (straight away on the owner's word, 2026-12-11), published 2026-12-11 (notes: `docs/release-notes/v1.1.7.md`): `fix/ftp-more-sessions`, #36: FTP clients over the 5 sessions wait in the listen queue (an idle session is closed with 421 to make room) instead of a 421 at connect; idle sessions are watched by one poll. Tested with Dolphin on both consoles (see "Pending tests" for the rest). |
@@ -173,6 +174,49 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] System -> Hardware tests: **Microphone and speakers** and **LEDs** (2026-12-24, `feat/mic-test`; a user asked for the
+  microphone, the owner for the LEDs). `source/fbi/hwsound.c`: a live graph and level of what the microphone hears, "The
+  microphone works" once a sound stands out of the silence for 0.13 s (or a steady one stops), a warning after 8 s; A records
+  up to 5 s in memory, X plays them, Y a tone on the left and then on the right; LEFT / RIGHT the sensitivity, given back on
+  leaving. NSA keeps quiet meanwhile (`hwsound_quiet`: music held, interface sounds dropped, the audio player paused; DSP
+  channel 12). `source/fbi/hwled.c`: the LEDs the model has (3D only on the original 3DS, camera on it and the 3DS XL:
+  Nintendo's support pages), the selected one through its colours by `mcu::HWC`; the charging one is only explained. Azahar
+  only (a constant noise as the microphone, OpenDSP), the detection also with made-up signals on the PC. **To try on both
+  consoles**: a real voice and its recording, a fair MIC_HEARD_LEVEL, the console's own sensitivity, a tone on each side, the
+  music and the player coming back, HOME and the lid closed with each screen open; each LED against what the screen says,
+  and as it was after leaving (above all the power one). The owner on the 2DS (2026-12-24, dev.18): all seems to work, but
+  the wireless LED blinked with the network whatever NSA asked, so it is only explained now (`fix/wifi-led`).
+  Guide 0.21 (`docs/guide-web`): steps for these two, the web page's Files and shortcuts, and sending what is ticked; the
+  whole offer after an update walked in Azahar.
+- [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`, `feat/web-places`; the owner's idea, page only). An
+  arrow at the top of the menu, kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was.
+  Files' shortcuts have the same arrow and fold to their icons too (a name shows at once, `data-tip`). **A folder dragged
+  onto the shortcuts is pinned**, folded or not; onto one of them it moves into it, as before. Fixed: a long right-click menu
+  near the bottom was cut (measured while it was still growing). Tried in Azahar with Chrome, with the browser's own drag.
+- [ ] The web page's Files as a computer's explorer (2026-12-24, `feat/web-explorer`; the owner's idea, page only, no API
+  change). A mouse selects with a click and opens with two (a finger still opens with a tap, and ticks from an item's
+  icon); a box drawn on empty room, or on the columns after the name, selects; arrows, Home, End, Page Up/Down, Shift,
+  Space, Enter and letters move and select. Columns (name, type, size, date) that sort both ways, back / forward / up, a line
+  with how many and how big. Left: shortcuts (the usual folders that are there, and those pinned, kept in
+  `/nsa/web-places.json` on the console; files can be dropped on them). Right (from 1100 px, the i tool hides it): the
+  picture, song or text selected, its data and its actions; under 1100 px a file opens its sheet, under 900 px the shortcuts
+  are a star tool. **An upload asks before replacing** a file with the same name (keep both, replace, skip: `settleNames`, asked
+  when its turn comes); it replaced it without a word before, also in Settings' songs. Fixed: pictures in the grid showed no
+  preview (`later` was called before the row was on the page, and the queue drops those).
+  Tried in Azahar with Chrome (mouse, keys, touch and drops sent by a script). To try on a console: a big folder,
+  how long the panel's pictures take, uploads of a folder that is partly there, a phone, Firefox or Safari.
+  Left for later: Move to / Copy to a folder picked from a list, folders downloaded as a zip, a CIA's icon and data in the
+  panel (the last two need the server).
+- [ ] Files in a grid (2026-12-24, `feat/files-grid`; asked by a user, who had it on the web page). A tool in the title bar
+  switches rows and grid (one button, `list_add_view_toggle`: the bar has room for six) and **SELECT** goes through the rows
+  and the four tile sizes (Y ticks items here, so it cannot switch them; SELECT opened the filter before, which stays on L).
+  A tile has the item's picture or its kind's icon at 32 px and its name under it: none in the smallest, two lines in the
+  largest; the top screen has the whole name. Kept in `settings.json` (`files.grid`, `files.tile`), for the SD card, the
+  NAND and choosing a picture alike. Guide: a step in SD card (guide 0.21).
+  To try: a folder with many pictures and CIAs in the smallest tiles on the 2DS (smooth, the previews come in; the cache
+  holds 48), ticking by touch, a hold on a tile, Choose a picture.
+  Tried in Azahar (2026-12-24): the four sizes and the rows again, the button, ticks, the sheets, going up a folder, the
+  mode kept, the Cards theme and HOME's pages by night.
 - [ ] An action sheet's close cross closes it, and the ticked files can be sent (2026-12-23, `feat/send-selection`; reported
   by a user). The cross was drawn but a touch on it did nothing: now letting go on it puts the sheet away as B does, and
   sliding off it does nothing. Files, selection mode: X has *Send to another 3DS*. One ticked item goes as itself (a CIA
@@ -2649,7 +2693,9 @@ current, this list is the summary. What only the owner can test (local wireless)
 
 - The Simplified Chinese atlas (`romfs/hanfont.png`, `tools/make_hanfont.py`) is full: 644 glyphs, 36 rows of 18, 1008
   pixels of the GPU's 1024 (2026-11-10, after the hardware tests' strings). The next new characters in `i18n_zh.c` need a
-  second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date.
+  second atlas or smaller cells; the script's comment ("up to 594 glyphs") is out of date. Characters outside the atlas come
+  from the console's font; 47 that `i18n_zh.c` uses are in neither on a console that is not Chinese (话 详 议 办 帮 张 ...) and
+  show as boxes (counted 2026-12-24).
 - **A relaunch with the lid closed sleeps at once** (2026-11-29, New 3DS XL, "Servers with the lid closed" on): after a
   `SITE INSTALL` NSA exits cleanly (`fix/lid-closed-exit`) and starts again, but its first `aptMainLoop` already gets
   ONSLEEP and the Wi-Fi stays off until the lid opens. Holding sleep off after `settings_load`, and then from `main()`'s

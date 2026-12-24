@@ -120,3 +120,5 @@ repeat-off
 calendar
 arrows-diagonal
 arrows-diagonal-minimize-2
+microphone
+bulb

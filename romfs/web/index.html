@@ -46,7 +46,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 
 .tool{position:relative}
 
 /* the shell: status bar, menu, screen */
-.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;height:100vh;height:100dvh;position:relative;z-index:1}
+.app{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto 1fr;height:100vh;height:100dvh;position:relative;z-index:1;transition:grid-template-columns var(--mid) var(--ease)}
 .bdcanvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .topbar{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--card);border-bottom:var(--bw) solid var(--line);font-size:13px;color:var(--muted);min-height:44px}
 .brand{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700;font-size:16px}
@@ -64,6 +64,18 @@ body.pixel .brand .logo{border-radius:0}
 .navi.on{background:var(--accent);color:var(--onaccent)}
 .navi .cnt{margin-left:auto;font-size:12px;opacity:.75}
 .navi.more{display:none}
+.foldbtn{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--rs);color:var(--muted);transition:background-color var(--fast),color var(--fast)}
+.foldbtn:hover{background:var(--soft);color:var(--accent)}
+/* folded, only the icons are left (a computer's: on a phone it is the bar at the bottom) */
+@media (min-width:761px){
+  .rail .grp.top{display:flex;align-items:center;justify-content:space-between;padding:0 2px 2px 10px}
+  .app.slim{grid-template-columns:62px 1fr}
+  .app.slim .navi{justify-content:center;padding:9px 0}
+  .app.slim .navi span:not(.ic){display:none}
+  .app.slim .rail .grp{height:0;margin:6px 6px;padding:0;overflow:hidden;border-top:var(--bw) solid var(--line);flex:none}
+  .app.slim .rail .grp.top{height:auto;margin:0 0 4px;padding:0;border:0;justify-content:center}
+  .app.slim .rail .grp.top span:not(.ic){display:none}
+}
 main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-width:0}
 .screen{display:flex;flex-direction:column;min-height:0;flex:1;animation:screenIn var(--mid) var(--ease)}
 @keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -155,6 +167,66 @@ main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-wi
 .crumbs .s{color:var(--muted);font-weight:400}
 .crumbs button:last-child{color:var(--ink)}
 
+/* the file explorer: shortcuts, the folder (columns when there is room, else rows as elsewhere), and what is selected */
+#files .nav{display:flex}#files .nav .tool:disabled{opacity:.35;pointer-events:none}
+.fx{flex:1;min-height:0;display:flex}
+.fmid{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+#fscroll{position:relative;container:fx/inline-size;user-select:none}
+#files .row:active{transform:none}
+#files .row:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+#flist:not(.picking) .chk{display:none}
+.places{width:184px;flex:none;overflow:auto;padding:0 0 14px 14px}
+.places .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}
+.places .top{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px 10px}
+.places.strip{width:50px;scrollbar-width:none}
+.places.strip .top{padding:0;justify-content:center}
+.places.strip .pl{justify-content:center;padding:8px 0}
+.places.strip .pl span:not(.ic){display:none}
+.places.strip hr{border:0;border-top:var(--bw) solid var(--line);margin:6px 4px}
+.places .pinbox{color:var(--muted);font-size:12.5px;margin:2px 0 6px;padding:8px 10px;border:1.5px dashed var(--line);border-radius:var(--rs)}
+.places .pinbox.spare{display:none}
+.places.pinning .pinbox{display:block;border-color:var(--accent);color:var(--accent)}
+.places.pinning.drop .pinbox{background:var(--soft);box-shadow:0 0 0 1px var(--accent) inset}
+.places.strip.pinning .pinbox{display:grid;place-items:center;padding:8px 0}
+/* the name of an icon in a folded bar, at once and beside it */
+.tip{position:fixed;z-index:60;pointer-events:none;padding:5px 10px;border-radius:var(--rs);background:var(--ink);color:var(--bg);font-size:13px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:var(--shadow);transform:translateY(-50%)}
+.pl{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border-radius:var(--rs);text-align:left;transition:background-color var(--fast),color var(--fast)}
+.pl span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl:hover,.pl.drop{background:var(--soft)}
+.pl.drop{box-shadow:0 0 0 2px var(--accent) inset}
+.pl.on{background:var(--soft);color:var(--accent);font-weight:600}
+.fprev{width:300px;flex:none;overflow:auto;margin:0 18px 14px 0;padding:14px;background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--r)}
+.fprev .big{height:180px;display:grid;place-items:center;border-radius:var(--rs);background:var(--bg);color:var(--accent);overflow:hidden}
+.fprev .big img{max-width:100%;max-height:180px;object-fit:contain}
+.fprev h3{margin:12px 0 0;font-size:16px;word-break:break-word}
+.fprev .sub{color:var(--muted);font-size:13px;margin-bottom:10px}
+.fprev pre{margin:0 0 12px;padding:9px 10px;max-height:190px;overflow:auto;background:var(--bg);border-radius:var(--rs);font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;user-select:text}
+.fprev .cells{grid-template-columns:1fr 1fr}
+.fprev .act{padding:7px 10px;font-size:14px;animation:none}
+.fstat{padding:5px 20px;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fhead{display:none}
+.row .ct,.row .cs{display:none}
+.marquee{position:absolute;z-index:4;border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:3px;pointer-events:none}
+@container fx (min-width:560px){
+  .fhead{display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:3;background:var(--bg);padding:0 12px 4px;font-size:12.5px;color:var(--muted)}
+  .fhead button{display:flex;align-items:center;gap:4px;padding:4px 0;text-align:left}
+  .fhead button:hover,.fhead button.on{color:var(--accent)}
+  .fhead .hn{flex:1;padding-left:40px}
+  .fhead .hs{justify-content:flex-end}
+  .files:not(.grid){gap:2px}
+  .files:not(.grid) .row{min-height:40px;padding:4px 12px;border-color:transparent}
+  .files:not(.grid) .row:hover,.files:not(.grid) .row.sel,.files:not(.grid) .row.drop{border-color:var(--accent)}
+  .files:not(.grid) .row.drop{transform:none}
+  .files:not(.grid) .row .pic{width:28px;height:28px}
+  .files:not(.grid) .row .pic .ic{--s:20px}
+  .files:not(.grid) .row .nm{font-weight:500}
+  .files:not(.grid) .row .sub,.files:not(.grid) .row .chev{display:none}
+  .files:not(.grid) .row .ct,.files:not(.grid) .row .cs{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .ct,.fhead .ht{width:112px;flex:none}
+  .row .cs,.fhead .hs{width:74px;flex:none;text-align:right}
+  .files:not(.grid) .row .meta,.fhead .hd{width:132px;flex:none;text-align:left}
+}
+
 /* the sheet (the console's action sheet), dialogs and the popover */
 dialog{padding:0;border:0;background:transparent;color:var(--ink);max-width:none;max-height:none;overflow:visible}
 dialog::backdrop{background:rgba(0,0,0,0);transition:background-color var(--mid)}
@@ -189,7 +261,7 @@ dialog.open::backdrop{background:rgba(0,0,0,.45)}
 .foot .sp{flex:1}
 .ask p{margin:4px 0 12px;color:var(--muted)}
 .ask input{width:100%}
-.menu{position:fixed;z-index:50;min-width:210px;background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:6px;transform-origin:top left;animation:pop .18s var(--spring)}
+.menu{position:fixed;z-index:50;min-width:210px;background:var(--card);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:6px;transform-origin:top left;animation:pop .18s var(--spring);max-height:calc(100vh - 16px);overflow:auto}
 @keyframes pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .menu .act{padding:8px 10px;animation:none}
 .menu hr{border:0;border-top:var(--bw) solid var(--line);margin:4px 2px}
@@ -405,6 +477,7 @@ textarea.code{width:100%;height:56vh;font:13px/1.45 ui-monospace,Consolas,monosp
   .status .opt-wide{display:none}
   .search input{width:130px}.search input:focus{width:170px}
   .scroll{padding:0 10px}.titlebar{padding:10px}
+  #files .nav{display:none}
   .ds .base{grid-template-columns:1fr;justify-items:center}
   .dock{right:10px;bottom:78px}.toasts{bottom:80px}
 }
@@ -449,6 +522,7 @@ textarea.code{width:100%;height:56vh;font:13px/1.45 ui-monospace,Consolas,monosp
 const WORDS = {
 en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wrong PIN.',locked:'Too many wrong PINs: wait a minute.',lost:'Cannot reach the console.',failed:'Failed: ',done:'Done.',
   g_manage:'Manage',g_tools:'Tools',system:'System',sy_console:'Console',sy_network:'Network',sy_storage:'Storage',sy_battery:'Battery',sy_region:'Region',sy_country:'Country',sy_lang:'Language',sy_serial:'Serial number',sy_devid:'Device ID',sy_screens:'Screens',sy_sysver:'System version',sy_kernel:'Kernel',sy_mcu:'MCU firmware',sy_runas:'Running as',sy_uptime:'Up for',sy_netmask:'Netmask',sy_gateway:'Gateway',sy_signal:'Signal',sy_mac:'MAC address',sy_lease:'DHCP lease',sy_ftp:'FTP server',sy_web:'Web server',sy_conn:'Connected',sy_notconn:'Not connected',sy_port:'Port %n',sy_made:'Made',sy_speed:'Speed',sy_writable:'Writable',sy_cluster:'Cluster size',sy_freeof:'%a free of %b',sy_sd:'SD card',sy_voltage:'Voltage',sy_temp:'Temperature',sy_charger:'Charger',sy_plugged:'Plugged in',sy_unplugged:'Unplugged',sy_charging:'Charging',sy_onadapter:'On the charger, not charging',sy_onbat:'On battery',sy_chrate:'Charging rate',sy_drrate:'Draining rate',sy_fullin:'Full in',sy_emptyin:'Empty in',sy_level:'Level (0-5)',sy_measuring:'Measuring…',sy_watched:'Watched for',titles:'Titles',files:'Files',tickets:'Tickets',extdata:'Extra data',install:'Install',screen:'Screen',settings:'Settings',
+  fold:'Fold the menu',unfold:'Unfold the menu',forward:'Forward',upfolder:'Up one folder',places:'Shortcuts',pinned:'Yours',pinhint:'Drag a folder here, or right-click it, to add it.',hideplaces:'Hide the shortcuts',showplaces:'Show the shortcuts',pinit:'Add to the shortcuts',unpin:'Remove from the shortcuts',preview:'Preview',taken1:'"%s" is already on the console',takenn:'%n files are already on the console',onconsole:'On the console',newone:'The new one',replace:'Replace',keepboth:'Keep both',skip:'Skip',
   search:'Search',filter:'Filter',sort:'Sort',view:'View',list:'List',grid:'Grid',more:'More',reload:'Reload',close:'Close',cancel:'Cancel',ok:'OK',save:'Save',
   k_game:'Games',k_update:'Updates',k_dlc:'DLC',k_system:'System',k_all:'All',group:'Group updates and DLC',yes:'Yes',no:'No',chain:'Updates and DLC',kg1:'Game',back:'Back',ku1:'Update',media:'Medium',s_name:'Name',s_size:'Size',s_id:'Title ID',s_date:'Modified',kind:'Kind',
   loaded:'%a of %b',notitles:'Nothing matches.',loading:'Loading…',version:'Version',size:'Size',code:'Product code',publisher:'Publisher',id:'Title ID',type:'Type',path:'Path',modified:'Modified',
@@ -513,6 +587,7 @@ en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wr
   r_saved:'Remapping saved.',r_savedrestart:'Remapping saved: it changes when the console restarts.'},
 es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wrong:'PIN incorrecto.',locked:'Demasiados PIN incorrectos: espera un minuto.',lost:'No se puede contactar con la consola.',failed:'Error: ',done:'Hecho.',
   g_manage:'Gestionar',g_tools:'Herramientas',system:'Sistema',sy_console:'Consola',sy_network:'Red',sy_storage:'Almacenamiento',sy_battery:'Batería',sy_region:'Región',sy_country:'País',sy_lang:'Idioma',sy_serial:'Número de serie',sy_devid:'ID de dispositivo',sy_screens:'Pantallas',sy_sysver:'Versión del sistema',sy_kernel:'Kernel',sy_mcu:'Firmware MCU',sy_runas:'Se ejecuta como',sy_uptime:'Encendida desde hace',sy_netmask:'Máscara',sy_gateway:'Puerta de enlace',sy_signal:'Señal',sy_mac:'Dirección MAC',sy_lease:'Concesión DHCP',sy_ftp:'Servidor FTP',sy_web:'Servidor web',sy_conn:'Conectada',sy_notconn:'Sin conexión',sy_port:'Puerto %n',sy_made:'Fabricada',sy_speed:'Velocidad',sy_writable:'Escritura',sy_cluster:'Tamaño de clúster',sy_freeof:'%a libres de %b',sy_sd:'Tarjeta SD',sy_voltage:'Voltaje',sy_temp:'Temperatura',sy_charger:'Cargador',sy_plugged:'Conectado',sy_unplugged:'Desconectado',sy_charging:'Cargando',sy_onadapter:'En el cargador, sin cargar',sy_onbat:'Con batería',sy_chrate:'Ritmo de carga',sy_drrate:'Ritmo de descarga',sy_fullin:'Llena en',sy_emptyin:'Vacía en',sy_level:'Nivel (0-5)',sy_measuring:'Midiendo…',sy_watched:'Observada durante',titles:'Títulos',files:'Archivos',tickets:'Tickets',extdata:'Datos extra',install:'Instalar',screen:'Pantalla',settings:'Ajustes',
+  fold:'Plegar el menú',unfold:'Desplegar el menú',forward:'Adelante',upfolder:'Subir una carpeta',places:'Accesos',pinned:'Tuyos',pinhint:'Arrastra una carpeta aquí, o haz clic derecho en ella, para añadirla.',hideplaces:'Ocultar los accesos',showplaces:'Mostrar los accesos',pinit:'Añadir a los accesos',unpin:'Quitar de los accesos',preview:'Vista previa',taken1:'"%s" ya está en la consola',takenn:'%n archivos ya están en la consola',onconsole:'En la consola',newone:'El nuevo',replace:'Sustituir',keepboth:'Conservar los dos',skip:'Omitir',
   search:'Buscar',filter:'Filtrar',sort:'Ordenar',view:'Vista',list:'Lista',grid:'Cuadrícula',more:'Más',reload:'Recargar',close:'Cerrar',cancel:'Cancelar',ok:'Aceptar',save:'Guardar',
   k_game:'Juegos',k_update:'Actualizaciones',k_dlc:'DLC',k_system:'Sistema',k_all:'Todos',group:'Agrupar actualizaciones y DLC',yes:'Sí',no:'No',chain:'Actualizaciones y DLC',kg1:'Juego',back:'Volver',ku1:'Actualización',media:'Soporte',s_name:'Nombre',s_size:'Tamaño',s_id:'ID de título',s_date:'Modificado',kind:'Tipo',
   loaded:'%a de %b',notitles:'No hay nada que coincida.',loading:'Cargando…',version:'Versión',size:'Tamaño',code:'Código de producto',publisher:'Editor',id:'ID de título',type:'Tipo',path:'Ruta',modified:'Modificado',
@@ -823,14 +898,26 @@ function menu(x, y, items){
   const m = h('div', {class:'menu'}, items.filter(Boolean).map(a => a==='-' ? h('hr') : a.nodeType ? a : typeof a==='string' ? h('div', {class:'lbl', text:a}) :
     h('button', {class:'act'+(a[3]&&a[3].danger?' danger':''), disabled:a[3]&&a[3].disabled, onclick:() => { closeMenu(); a[2](); }}, ic(a[0]), h('span', {text:a[1]}), a[3]&&a[3].key ? h('small', {text:a[3].key}) : null)));
   document.body.append(m);
-  const r = m.getBoundingClientRect();
-  m.style.left = Math.max(8, Math.min(x, innerWidth-r.width-8))+'px'; m.style.top = Math.max(8, Math.min(y, innerHeight-r.height-8))+'px';
+  const w = m.offsetWidth, tall = m.offsetHeight;   // Not its rectangle: it is still growing.
+  m.style.left = Math.max(8, Math.min(x, innerWidth-w-8))+'px'; m.style.top = Math.max(8, Math.min(y, innerHeight-tall-8))+'px';
   openMenu = m; sfx('tick');
 }
 function closeMenu(){ if(openMenu){ openMenu.remove(); openMenu = null; } }
 addEventListener('mousedown', e => { if(openMenu && !openMenu.contains(e.target)) closeMenu(); }, true);
 addEventListener('keydown', e => { if(e.key==='Escape') closeMenu(); });
 addEventListener('blur', closeMenu);
+// The name of what has data-tip, beside it: the browser's own title takes its time. Dragging over it shows it too.
+let tipEl = null, tipOf = null;
+function hideTip(){ if(tipEl) tipEl.remove(); tipEl = tipOf = null; }
+function showTip(e){
+  const b = e.target.closest && e.target.closest('[data-tip]');
+  if(b===tipOf && (!b || tipEl.isConnected)) return;
+  hideTip(); if(!b || (e.type==='pointerover' && e.pointerType==='touch') || (e.type==='focusin' && !b.matches(':focus-visible'))) return;
+  const r = b.getBoundingClientRect(); tipOf = b; tipEl = h('div', {class:'tip', text:b.dataset.tip}); tipEl.style.left = r.right+8+'px'; tipEl.style.top = r.top+r.height/2+'px'; document.body.append(tipEl);
+}
+for(const n of ['pointerover','focusin','dragover']) addEventListener(n, showTip, true);
+for(const n of ['pointerdown','focusout','dragend','drop','scroll','hashchange','blur']) addEventListener(n, hideTip, true);
+document.documentElement.addEventListener('pointerleave', hideTip);
 const menuAt = (btn, items) => { const r = btn.getBoundingClientRect(); menu(r.left, r.bottom+6, items); };
 // The console's languages, each in its own name; the page follows the one chosen (its words from /lang/ but English and Spanish).
 function langSelect(value){
@@ -1053,9 +1140,16 @@ const SCREENS = [['g_manage'], ['titles','apps'], ['files','folder'], ['tickets'
 let current = '';
 function buildRail(){
   const r = $('rail'); r.textContent = ''; const favs = favScreens();
-  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi'+(favs.includes(k) ? ' prim' : ''), 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp', text:T[k]}));
+  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi'+(favs.includes(k) ? ' prim' : ''), 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp'+(r.children.length ? '' : ' top')}, h('span', {text:T[k]}), r.children.length ? null : h('button', {class:'foldbtn', id:'navfold', onclick:() => { store.set('slim', !store.get('slim', false)); sfx('tick'); foldRail(); }}, ic('chevron-left'))));
   r.append(h('button', {class:'navi more', id:'navmore', onclick:moreScreens}, h('span', {class:'ic'}), h('span')));
-  markRail();
+  foldRail(); markRail();
+}
+// Folded, the menu keeps only its icons, and their names show on hover.
+function foldRail(){
+  const on = store.get('slim', false), b = $('navfold'), name = on ? T.unfold : T.fold;
+  $('app').classList.toggle('slim', on);
+  setIcon(b.firstChild, on ? 'chevron-right' : 'chevron-left'); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', String(!on));
+  document.querySelectorAll('.navi[data-s]').forEach(n => { n.setAttribute('aria-label', T[n.dataset.s]); if(on) n.dataset.tip = T[n.dataset.s]; else delete n.dataset.tip; });
 }
 function markRail(){
   document.querySelectorAll('.navi[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s===current));
@@ -1440,7 +1534,8 @@ screens.mods = roScreen('mods', {path:'mods', field:'mods', icon:'puzzle', empty
   del:{label:T.delmods, path:'mods/delete', params:it => ({id:it.id})}});
 
 // ---- files ----
-const FV = {sort:store.get('f.sort','name'), view:store.get('f.view','list'), text:''};
+const FV = {sort:store.get('f.sort','name'), view:store.get('f.view','list'), panel:store.get('f.panel', true), places:store.get('f.places', true), text:''};
+FV.desc = store.get('f.desc', FV.sort==='size' || FV.sort==='date');   // Biggest and newest first unless turned round.
 let cwd = '/', lastDir = store.get('f.dir','/'), entries = [], sel = new Set(), anchor = null, clip = null, fileRows = new Map();
 const EXT = {text:'txt md log nfo rtf srt', code:'c h cpp hpp py lua sh js css html htm xml bat cmake', data:'ini cfg conf json yml yaml toml properties inf csv tsv',
   image:'png jpg jpeg bmp gif tga mpo psd webp', audio:'mp3 wav flac ogg oga bcstm bcwav bfstm m4a aac opus wma mid midi', video:'mp4 avi mkv mov wmv webm',
@@ -1460,36 +1555,157 @@ screens.files = {
     return el;
   },
   hash(hash){ const p = hash.slice('files'.length) || '/'; go(p.endsWith('/') ? p : p+'/'); },
-  leave(){ sel.clear(); }
+  leave(){ sel.clear(); picking = false; }
 };
+// A mouse selects with a click and opens with two, as on a computer; a finger opens with a tap (its taps select while
+// `picking`, which starts on an item's icon).
+let pointer = 'mouse', picking = false, cursor = null, swallow = false, noDrag = false;
+addEventListener('pointerdown', e => { pointer = e.pointerType || 'mouse'; }, true);
+const roomy = matchMedia('(min-width:1100px)'), midsize = matchMedia('(min-width:900px)');
+for(const m of [roomy, midsize]) m.addEventListener('change', () => { if(current==='files' && $('flist')){ drawPlaces(); drawTools(); drawPanel(); } });
+const panelOn = () => FV.panel && roomy.matches;
+// The folders visited, for the back and forward buttons (they never leave Files, as the browser's own do).
+const trail = {list:[], at:-1};
+function visited(path){
+  if(trail.list[trail.at]===path) return;
+  if(trail.list[trail.at-1]===path) trail.at--;
+  else if(trail.list[trail.at+1]===path) trail.at++;
+  else { trail.list.splice(trail.at+1); trail.list.push(path); trail.at++; }
+}
+const goTo = path => { if(path!==cwd) location.hash = '#files'+path; };
+const step = d => { const p = trail.list[trail.at+d]; if(p){ sfx(d<0 ? 'back' : 'click'); goTo(p); } };
+function drawNav(){
+  const n = $('fnav'); if(!n) return;
+  const [b, f, u] = n.children; b.disabled = trail.at<=0; f.disabled = trail.at>=trail.list.length-1; u.disabled = cwd==='/';
+}
 function filesChrome(){
   const el = $('files'); el.textContent = '';
   const crumbs = h('div', {class:'crumbs', id:'crumbs'});
   const tools = h('div', {id:'ftools', style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'});
-  const list = h('div', {class:'list'+(FV.view==='grid'?' grid':''), id:'flist'});
-  const scroll = h('div', {class:'scroll', id:'fscroll', style:'position:relative'}, list);
+  const nav = h('div', {class:'nav', id:'fnav'}, tool('arrow-left', T.back, () => step(-1)), tool('arrow-right', T.forward, () => step(1)), tool('chevron-up', T.upfolder, () => { sfx('back'); goTo(parentOf(cwd)); }));
+  const list = h('div', {class:'list files', id:'flist'});
+  const scroll = h('div', {class:'scroll', id:'fscroll'}, h('div', {class:'fhead', id:'fhead'}), list);
   const zone = h('div', {class:'dropzone', id:'dropzone'}, h('div', {}, ic('upload'), h('span', {id:'droptext'})));
-  el.append(h('div', {class:'titlebar'}, crumbs, tools), h('div', {style:'position:relative;flex:1;display:flex;flex-direction:column;min-height:0'}, scroll, zone));
+  el.append(h('div', {class:'titlebar'}, nav, crumbs, tools),
+    h('div', {class:'fx'}, h('nav', {class:'places', id:'places', 'aria-label':T.places}), h('div', {class:'fmid'}, scroll, h('div', {class:'fstat', id:'fstat'}), zone), h('aside', {class:'fprev', id:'fprev', 'aria-label':T.preview})));
   scroll.oncontextmenu = e => { if(e.target.closest('.row')) return; e.preventDefault(); menu(e.clientX, e.clientY, folderMenu()); };
-  scroll.onclick = e => { if(!e.target.closest('.row') && sel.size){ sel.clear(); drawSel(); } };
-  setupDrop(scroll);
+  scroll.onclick = e => { if(swallow){ swallow = false; return; } if(!e.target.closest('.row,.fhead') && sel.size){ sel.clear(); drawSel(); } };
+  setupDrop(scroll); setupMarquee(scroll); setupPinDrop($('places'));
+  drawPlaces(); loadPlaces();
 }
-function folderMenu(){ return [...dirActions(cwd).map(a => a), '-', ['folder-plus', T.newfolder, newFolder], ['upload', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))],
+// ---- shortcuts: the usual folders that are there, and those pinned (kept on the console, so every browser shows them) ----
+const PLACES_FILE = '/nsa/web-places.json', USUAL = ['cias','3ds','roms','luma','dcim','nsa'];
+let usual = [], pins = [], placesAsked = false;
+const pinned = path => pins.some(p => p.toLowerCase()===path.toLowerCase());
+const lastName = path => path==='/' ? 'SD' : path.replace(/\/$/,'').split('/').pop();
+async function loadPlaces(){
+  if(placesAsked) return; placesAsked = true;
+  try {
+    const root = await api('GET', 'list', {path:'/'}); usualFrom(root.files);
+    const r = await fetch(fileUrl(PLACES_FILE), {headers:{'X-Pin':pin}});
+    if(r.status!==404){   // None pinned yet.
+      if(!r.ok) throw new ApiError(r.statusText);
+      const j = await r.json(); if(Array.isArray(j)) pins = j.filter(p => typeof p==='string' && /^\/.+\/$/.test(p));
+    }
+  } catch(e){ placesAsked = false; if(e.auth) showLogin(e.message); }
+  drawPlaces();
+}
+function usualFrom(files){ usual = USUAL.map(n => files.find(f => f.dir && f.name.toLowerCase()===n)).filter(Boolean).map(f => '/'+f.name+'/'); }
+function setPin(paths, on){
+  paths = [].concat(paths); const same = (a, b) => a.toLowerCase()===b.toLowerCase();
+  run(async () => {
+    // What was not read is not written over.
+    if(!placesAsked){ await loadPlaces(); if(!placesAsked) throw new ApiError(T.lost); }
+    const next = on ? [...pins, ...paths.filter(p => !pinned(p))] : pins.filter(p => !paths.some(x => same(x, p)));
+    await api('PUT', 'file', {path:PLACES_FILE}, new Blob([JSON.stringify(next, null, 1)], {type:'application/json'}));
+    pins = next; drawPlaces(); drawPanel(); sfx('success');
+  });
+}
+const pinAction = path => pinned(path) ? ['x', T.unpin, () => setPin(path, false)] : ['star', T.pinit, () => setPin(path, true)];
+function placeList(){ return [['/', 'device-sd-card'], ...usual.map(p => [p, iconOf({dir:true, name:lastName(p)})])]; }
+function drawPlaces(){
+  const el = $('places'); if(!el) return; el.hidden = !midsize.matches; el.textContent = ''; el.classList.toggle('strip', !FV.places);
+  const name = FV.places ? T.hideplaces : T.showplaces;
+  const fold = h('button', {class:'foldbtn', id:'plfold', title:name, 'aria-label':name, 'aria-expanded':String(FV.places), onclick:() => { FV.places = !FV.places; store.set('f.places', FV.places); drawPlaces(); $('plfold').focus(); sfx('tick'); }}, ic(FV.places ? 'chevron-left' : 'chevron-right'));
+  const item = (path, icon, mine) => {
+    const b = h('button', {class:'pl'+(path===cwd ? ' on' : ''), 'aria-label':lastName(path), ...(FV.places ? {title:path} : {'data-tip':path==='/' ? 'SD' : path.slice(1, -1)}), onclick:() => { sfx('click'); goTo(path); }}, ic(icon), h('span', {text:lastName(path)}));
+    if(mine) b.oncontextmenu = e => { e.preventDefault(); menu(e.clientX, e.clientY, [pinAction(path)]); };
+    dropTarget(b, path); return b;
+  };
+  // Folded: the icons, and a star to drop a folder on while one is dragged.
+  if(!FV.places){
+    el.append(h('div', {class:'top'}, fold), ...placeList().map(([p, i]) => item(p, i)), pins.length ? h('hr') : '', h('div', {class:'pinbox spare'}, ic('star')),
+      ...pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)));
+    return;
+  }
+  el.append(h('div', {class:'lbl top'}, h('span', {text:T.places}), fold), ...placeList().map(([p, i]) => item(p, i)), h('div', {class:'lbl', text:T.pinned}),
+    h('div', {class:'pinbox'+(pins.length ? ' spare' : ''), text:T.pinhint}), ...pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)));
+}
+// A folder dragged here, anywhere but on a shortcut (there it moves into it), is pinned. What is dragged cannot be read
+// before the drop, so the rows leave their folders here.
+let dragDirs = [];
+function dragFolders(dirs){ dragDirs = dirs.filter(p => !pinned(p)); const el = $('places'); if(el){ el.classList.toggle('pinning', dragDirs.length>0); el.classList.remove('drop'); } }
+function setupPinDrop(el){
+  el.addEventListener('dragover', e => { if(!dragDirs.length) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if(!el.classList.contains('drop')){ el.classList.add('drop'); sfx('tick'); } });
+  // Over a shortcut its own drop shows instead.
+  el.addEventListener('dragover', e => { if(e.target.closest('.pl')) el.classList.remove('drop'); }, true);
+  el.addEventListener('dragleave', e => { if(!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
+  el.addEventListener('drop', e => { if(!dragDirs.length) return; e.preventDefault(); e.stopPropagation(); const dirs = dragDirs; dragFolders([]); setPin(dirs, true); });
+}
+const placesMenu = () => [...placeList().map(([p, i]) => [i, lastName(p), () => goTo(p)]), pins.length && '-', ...pins.map(p => ['star', lastName(p), () => goTo(p)])];
+// ---- a box drawn with the mouse selects what it touches (with Ctrl or Shift, besides what was) ----
+// It starts on empty room, or on the columns after the name, where a drag of the row would not be expected.
+function setupMarquee(scroll){
+  scroll.addEventListener('pointerdown', e => {
+    noDrag = false; swallow = false;
+    if(e.pointerType!=='mouse' || e.button!==0 || e.target.closest('.fhead')) return;
+    const row = e.target.closest('.row');
+    if(row && (FV.view==='grid' || sel.has(row._f.name) || !e.target.closest('.ct,.cs,.meta'))) return;
+    const box = scroll.getBoundingClientRect();
+    if(e.clientX > box.left+scroll.clientWidth) return;   // The scrollbar.
+    noDrag = true;
+    const at = ev => [ev.clientX-box.left+scroll.scrollLeft, ev.clientY-box.top+scroll.scrollTop];
+    const [x0, y0] = at(e), keep = e.ctrlKey || e.metaKey || e.shiftKey ? new Set(sel) : new Set();
+    let mark = null, last = e, timer = 0;
+    const draw = () => {
+      const [x, y] = at(last), x1 = Math.max(0, Math.min(x, scroll.clientWidth-2)), y1 = Math.max(0, Math.min(y, scroll.scrollHeight-2));
+      if(!mark){ if(Math.hypot(x1-x0, y1-y0)<5) return; mark = h('div', {class:'marquee'}); scroll.append(mark); if(document.activeElement) document.activeElement.blur(); }
+      const l = Math.min(x0,x1), t = Math.min(y0,y1), w = Math.abs(x1-x0), hh = Math.abs(y1-y0);
+      Object.assign(mark.style, {left:l+'px', top:t+'px', width:w+'px', height:hh+'px'});
+      const now = new Set(keep);
+      fileRows.forEach((r, n) => { if(r.offsetLeft<l+w && r.offsetLeft+r.offsetWidth>l && r.offsetTop<t+hh && r.offsetTop+r.offsetHeight>t) now.add(n); });
+      if(now.size!==sel.size || [...now].some(n => !sel.has(n))){ sel = now; picking = false; drawSel(); }
+    };
+    const move = ev => { last = ev; draw(); };
+    const end = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); clearInterval(timer); noDrag = false;
+      if(mark){ mark.remove(); swallow = true; setTimeout(() => { swallow = false; }); } };
+    // Near the top or the bottom the folder scrolls on.
+    timer = setInterval(() => { if(!mark) return; const d = last.clientY<box.top+24 ? -14 : last.clientY>box.bottom-24 ? 14 : 0; if(d){ scroll.scrollBy({top:d, behavior:'instant'}); draw(); } }, 25);
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+}
+function folderMenu(){ return [...dirActions(cwd).map(a => a), cwd!=='/' && pinAction(cwd), '-', ['folder-plus', T.newfolder, newFolder], ['upload', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))],
   ['folder-up', T.uploadFolder, pickFolder], clip && ['clipboard', T.paste, paste, {key:'Ctrl+V'}], '-', ['square-check', T.selectall, selectAll, {key:'Ctrl+A'}], ['refresh', T.reload, () => go(cwd, true)]]; }
+let barShown = false;
+// With the panel its buttons act on what is selected; without it, a bar takes the tools' place.
+const wantBar = () => sel.size>0 && !panelOn() && (picking || sel.size>1);
 function drawTools(){
-  const t = $('ftools'); if(!t) return; t.textContent = '';
-  if(sel.size){
-    t.append(h('div', {class:'selbar'}, h('span', {text:tr('selected', {n:sel.size}), style:'margin-right:6px;font-weight:600'}),
+  drawNav();
+  const t = $('ftools'); if(!t) return; t.textContent = ''; barShown = wantBar();
+  if(barShown){
+    t.append(h('div', {class:'selbar'}, h('span', {id:'selcount', text:tr('selected', {n:sel.size}), style:'margin-right:6px;font-weight:600'}),
       tool('download', T.download, () => downloadMany(selected().filter(f => !f.dir))), tool('copy', T.copy, () => toClip('copy')), tool('scissors', T.cut, () => toClip('cut')),
       tool('trash', T.del, () => deleteMany(selected())), tool('x', T.close, () => { sel.clear(); drawSel(); })));
     return;
   }
-  t.append(searchBox(FV.text, v => { FV.text = v; drawFiles(); }),
+  t.append(...[searchBox(FV.text, v => { FV.text = v; drawFiles(); }),
     tool('folder-plus', T.newfolder, newFolder),
-    tool('arrows-sort', T.sort, e => menuAt(e.currentTarget, [['name',T.s_name,'list'],['size',T.s_size,'database'],['date',T.s_date,'clock']].map(([v,l,i]) => [FV.sort===v ? 'check' : i, l, () => { FV.sort = v; store.set('f.sort', v); drawFiles(); }]))),
-    tool(FV.view==='grid' ? 'list' : 'layout-grid', T.view, e => { FV.view = FV.view==='grid' ? 'list' : 'grid'; store.set('f.view', FV.view); $('flist').classList.toggle('grid', FV.view==='grid'); drawTools(); sfx('tick'); }),
+    tool('arrows-sort', T.sort, e => menuAt(e.currentTarget, SORTS().map(([v,l,i]) => [FV.sort===v ? (FV.desc ? 'chevron-down' : 'chevron-up') : i, l, () => sortBy(v)]))),
+    tool(FV.view==='grid' ? 'list' : 'layout-grid', T.view, e => { FV.view = FV.view==='grid' ? 'list' : 'grid'; store.set('f.view', FV.view); drawFiles(); drawTools(); sfx('tick'); }),
+    roomy.matches && tool('info-circle', T.preview, () => { FV.panel = !FV.panel; store.set('f.panel', FV.panel); drawTools(); drawPanel(); sfx('tick'); }, FV.panel ? 'on' : ''),
+    !midsize.matches && tool('star', T.places, e => menuAt(e.currentTarget, placesMenu())),
     tool('dots', T.more, e => menuAt(e.currentTarget, folderMenu())),
-    h('button', {class:'btn primary', onclick:e => menuAt(e.currentTarget, [['file', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))], ['folder', T.uploadFolder, pickFolder]])}, ic('upload', 16), T.upload));
+    h('button', {class:'btn primary', onclick:e => menuAt(e.currentTarget, [['file', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))], ['folder', T.uploadFolder, pickFolder]])}, ic('upload', 16), T.upload)].filter(Boolean));
 }
 function drawCrumbs(){
   const c = $('crumbs'); c.textContent = '';
@@ -1500,68 +1716,145 @@ function drawCrumbs(){
 }
 async function go(path, keep){
   if(!$('flist')) filesChrome();
-  const back = cwd.startsWith(path) && path!==cwd;
+  const from = cwd, back = cwd.startsWith(path) && path!==cwd;
   try {
     const j = await api('GET', 'list', {path: path==='/' ? '/' : path.slice(0,-1)});
     const changed = path!==cwd;
-    cwd = path; lastDir = path; store.set('f.dir', path); entries = j.files;
-    if(changed){ sel.clear(); FV.text = ''; }
-    drawCrumbs(); drawTools(); drawFiles(keep ? null : changed ? (back ? 'back' : 'fwd') : null);
-    if(changed) $('fscroll').scrollTop = 0;
+    cwd = path; lastDir = path; store.set('f.dir', path); entries = j.files; visited(path);
+    if(path==='/') usualFrom(entries);
+    if(changed){ sel.clear(); picking = false; cursor = back ? from.slice(path.length).split('/')[0] : null; FV.text = ''; }
+    drawPlaces(); drawCrumbs(); drawTools(); drawFiles(keep ? null : changed ? (back ? 'back' : 'fwd') : null);
+    if(changed) $('fscroll').scrollTo({top:0, behavior:'instant'});
+    // Up from a folder: that one is selected, as on the console.
+    if(changed && cursor && fileRows.has(cursor)){ if(pointer==='mouse') selectOnly(cursor); else fileRows.get(cursor).scrollIntoView({block:'nearest', behavior:'instant'}); }
   } catch(e){
     if(e.auth) showLogin(e.message);
-    else { toast(e.message, 'err'); if(path!=='/' && !entries.length) location.hash = '#files/'; }
+    else { toast(e.message, 'err'); if(path!=='/' && !entries.length) location.hash = '#files/'; else if(path!==cwd) history.replaceState(null, '', '#files'+cwd); }
   }
 }
-function sortedEntries(){
-  const by = FV.sort==='size' ? (a,b) => b.size-a.size : FV.sort==='date' ? (a,b) => (b.mtime||0)-(a.mtime||0) : (a,b) => collator.compare(a.name, b.name);
-  return entries.filter(f => !FV.text || f.name.toLowerCase().includes(FV.text)).sort((a,b) => (b.dir-a.dir) || by(a,b) || collator.compare(a.name,b.name));
+const SORTS = () => [['name',T.s_name,'list'],['type',T.type,'apps'],['size',T.s_size,'database'],['date',T.s_date,'clock']];
+function sortBy(v){
+  FV.desc = FV.sort===v ? !FV.desc : v==='size' || v==='date'; FV.sort = v;
+  store.set('f.sort', v); store.set('f.desc', FV.desc); sfx('tick'); drawFiles();
 }
+const typeName = f => f.dir ? T.folder : T.t_type[typeOf(f)]||T.t_type.file;
+function sortedEntries(){
+  const by = {size:(a,b) => a.size-b.size, date:(a,b) => (a.mtime||0)-(b.mtime||0), type:(a,b) => collator.compare(typeName(a), typeName(b)), name:(a,b) => collator.compare(a.name, b.name)}[FV.sort], dir = FV.desc ? -1 : 1;
+  return entries.filter(f => !FV.text || f.name.toLowerCase().includes(FV.text)).sort((a,b) => (b.dir-a.dir) || dir*by(a,b) || collator.compare(a.name,b.name));
+}
+let shown = [];   // The names on screen, in order.
 function drawFiles(dir){
-  const list = $('flist'); if(!list) return; list.textContent = ''; fileRows.clear();
-  list.className = 'list'+(FV.view==='grid' ? ' grid' : '')+(dir ? ' anim '+dir : '');
-  const files = sortedEntries();
+  const list = $('flist'); if(!list) return;
+  const focused = list.contains(document.activeElement);
+  list.textContent = ''; fileRows.clear();
+  list.className = 'list files'+(FV.view==='grid' ? ' grid' : '')+(dir ? ' anim '+dir : '');
+  const files = sortedEntries(); shown = files.map(f => f.name);
+  // Only what is on screen stays selected.
+  const there = new Set(shown); for(const n of [...sel]) if(!there.has(n)) sel.delete(n);
   files.forEach((f, i) => { const r = fileRow(f); r.style.setProperty('--i', i); list.append(r); fileRows.set(f.name, r); });
+  // Asked for once the rows are on the page: the queue forgets what is not.
+  if(FV.view==='grid') files.forEach(f => { if(typeOf(f)==='image' && f.size < 4e6){ const r = fileRows.get(f.name), pic = r.firstChild; later(r, async () => { putIcon(pic, await iconUrl(fileUrl(join(cwd, f.name)))); pic.append(h('div', {class:'chk'}, ic('check', 16))); }); } });
   if(!files.length) list.append(FV.text ? emptyEl('search', T.notitles) : emptyEl('folder', T.empty, T.emptyHint));
+  const head = $('fhead'); head.textContent = ''; head.hidden = FV.view==='grid' || !files.length;
+  SORTS().forEach(([v, label]) => head.append(h('button', {class:{name:'hn',type:'ht',size:'hs',date:'hd'}[v]+(FV.sort===v ? ' on' : ''), onclick:() => sortBy(v)}, label, FV.sort===v ? ic(FV.desc ? 'chevron-down' : 'chevron-up', 16) : null)));
+  if(focused && fileRows.has(cursor)) fileRows.get(cursor).focus({preventScroll:true});
   drawSel();
 }
 function fileRow(f){
   const type = typeOf(f), path = join(cwd, f.name);
   const pic = h('div', {class:'pic'}, ic(iconOf(f), 24), h('div', {class:'chk'}, ic('check', 16)));
-  const sub = f.dir ? T.folder : [T.t_type[type]||T.t_type.file, fmtSize(f.size)].join(' · ');
+  const sub = f.dir ? T.folder : [typeName(f), fmtSize(f.size)].join(' · ');
   const r = h('div', {class:'row', tabindex:0, draggable:'true', title:f.name}, pic,
-    h('div', {class:'txt'}, h('div', {class:'nm', text:f.name}), h('div', {class:'sub', text:sub})), h('div', {class:'meta', text:fmtDate(f.mtime)}), ic('chevron-right', 16));
+    h('div', {class:'txt'}, h('div', {class:'nm', text:f.name}), h('div', {class:'sub', text:sub})), h('div', {class:'ct', text:typeName(f)}), h('div', {class:'cs', text:f.dir ? '' : fmtSize(f.size)}),
+    h('div', {class:'meta', text:fmtDate(f.mtime)}), ic('chevron-right', 16));
   r.lastChild.classList.add('chev');
-  if(type==='image' && f.size < 4e6 && FV.view==='grid') later(r, async () => { putIcon(pic, await iconUrl(fileUrl(path))); pic.append(h('div', {class:'chk'}, ic('check', 16))); });
   r._f = f;
-  pic.onclick = e => { e.stopPropagation(); toggleSel(f.name, e.shiftKey); };
+  pic.onclick = e => { if(pointer==='mouse') return; e.stopPropagation(); picking = true; toggleSel(f.name); };
   r.onclick = e => {
-    if(e.shiftKey && anchor!=null){ rangeSel(f.name); return; }
-    if(e.ctrlKey || e.metaKey || sel.size){ toggleSel(f.name); return; }
-    openEntry(f);
+    if(swallow) return;
+    if(e.shiftKey){ rangeSel(f.name, e.ctrlKey || e.metaKey); return; }
+    if(e.ctrlKey || e.metaKey){ toggleSel(f.name); return; }
+    if(pointer==='mouse'){ picking = false; selectOnly(f.name); return; }
+    if(sel.size && picking) toggleSel(f.name); else openEntry(f);
   };
-  r.onkeydown = e => { if(e.key==='Enter') openEntry(f); };
-  r.oncontextmenu = e => { e.preventDefault(); if(!sel.has(f.name)){ sel.clear(); drawSel(); } menu(e.clientX, e.clientY, sel.size>1 ? manyMenu() : entryMenu(f)); };
+  r.ondblclick = e => { if(pointer==='mouse' && !e.ctrlKey && !e.metaKey && !e.shiftKey) launchEntry(f); };
+  r.onfocus = () => { cursor = f.name; };
+  r.oncontextmenu = e => { e.preventDefault(); if(!sel.has(f.name)){ if(pointer==='mouse') selectOnly(f.name); else { sel.clear(); drawSel(); } } menu(e.clientX, e.clientY, sel.size>1 ? manyMenu() : entryMenu(f)); };
   // Dragging rows onto folders moves them; out of the browser (Chrome) downloads a file.
   r.ondragstart = e => {
-    const names = sel.has(f.name) ? [...sel] : [f.name];
+    if(noDrag){ e.preventDefault(); return; }
+    if(!sel.has(f.name)) selectOnly(f.name);
+    const names = [...sel];
     e.dataTransfer.setData('text/x-nsa', JSON.stringify(names.map(n => join(cwd, n))));
     if(!f.dir && names.length===1) e.dataTransfer.setData('DownloadURL', 'application/octet-stream:'+f.name+':'+location.origin+fileUrl(path));
     e.dataTransfer.effectAllowed = 'copyMove';
     names.forEach(n => fileRows.get(n) && fileRows.get(n).classList.add('dragging'));
+    // After this event: Chrome drops a drag whose page changes in it.
+    const dirs = entries.filter(x => x.dir && names.includes(x.name)).map(x => join(cwd, x.name)+'/'); setTimeout(() => dragFolders(dirs));
     toast(T.dropHint);
   };
-  r.ondragend = () => document.querySelectorAll('.row.dragging').forEach(x => x.classList.remove('dragging'));
+  r.ondragend = () => { setTimeout(() => dragFolders([])); document.querySelectorAll('.row.dragging').forEach(x => x.classList.remove('dragging')); };
   if(f.dir) dropTarget(r, path+'/');
   if(clip && clip.mode==='cut' && clip.paths.includes(path)) r.classList.add('cut');
   return r;
 }
 const selected = () => entries.filter(f => sel.has(f.name));
-function toggleSel(name, range){ if(range && anchor!=null){ rangeSel(name); return; } sel.has(name) ? sel.delete(name) : sel.add(name); anchor = name; sfx('tick'); drawSel(); }
-function rangeSel(name){ const names = sortedEntries().map(f => f.name); let a = names.indexOf(anchor), b = names.indexOf(name); if(a>b) [a,b] = [b,a]; for(let i=a;i<=b;i++) sel.add(names[i]); sfx('tick'); drawSel(); }
-function selectAll(){ sortedEntries().forEach(f => sel.add(f.name)); drawSel(); }
-function drawSel(){ fileRows.forEach((r, n) => r.classList.toggle('sel', sel.has(n))); const l = $('flist'); if(l) l.classList.toggle('selecting', sel.size>0); drawTools(); }
+function focusRow(name){ cursor = name; const r = fileRows.get(name); if(!r) return; r.focus({preventScroll:true}); r.scrollIntoView({block:'nearest', behavior:'instant'}); }
+function selectOnly(name){ sel = new Set([name]); anchor = name; focusRow(name); drawSel(); }
+function toggleSel(name){ sel.has(name) ? sel.delete(name) : sel.add(name); anchor = cursor = name; if(!sel.size) picking = false; sfx('tick'); drawSel(); }
+// From the last one chosen to this one; `add` keeps what was selected besides.
+function rangeSel(name, add){
+  let a = shown.indexOf(anchor), b = shown.indexOf(name); if(a<0) a = b;
+  if(!add) sel = new Set();
+  for(let i=Math.min(a,b); i<=Math.max(a,b); i++) sel.add(shown[i]);
+  if(shown.indexOf(anchor)<0) anchor = name;
+  cursor = name; sfx('tick'); drawSel();
+}
+function selectAll(){ shown.forEach(n => sel.add(n)); drawSel(); }
+function drawSel(){
+  fileRows.forEach((r, n) => r.classList.toggle('sel', sel.has(n)));
+  const l = $('flist'); if(l){ l.classList.toggle('selecting', sel.size>0); l.classList.toggle('picking', picking && sel.size>0); }
+  if(wantBar()!==barShown) drawTools(); else if(barShown) $('selcount').textContent = tr('selected', {n:sel.size});
+  const st = $('fstat'); if(st){ const fs = selected(), n = fs.filter(f => !f.dir).reduce((t,f) => t+f.size, 0); st.textContent = tr('items', {n:shown.length})+(fs.length ? '   ·   '+tr('selected', {n:fs.length})+(n ? ' ('+fmtSize(n)+')' : '') : ''); }
+  // After a moment: moving along with the arrows does not ask the console for every file passed.
+  clearTimeout(panelTimer); panelTimer = setTimeout(drawPanel, 140);
+}
+// ---- the panel on the right: what is selected, or the folder ----
+let panelTimer = 0, panelKey = '';
+function drawPanel(){
+  const el = $('fprev'); if(!el) return; el.hidden = !panelOn();
+  if(el.hidden){ panelKey = ''; el.textContent = ''; return; }
+  const fs = selected(), key = JSON.stringify([cwd, L, fs.map(f => [f.name, f.size, f.mtime]), fs.length ? 0 : [entries.length, !!clip], pins]);
+  if(key===panelKey && el.children.length) return;
+  panelKey = key; el.textContent = ''; el.scrollTop = 0;
+  const head = (pic, title, sub) => el.append(h('div', {class:'big'}, pic), h('h3', {text:title}), h('div', {class:'sub', text:sub}));
+  const acts = list => el.append(actions(list.map(a => a==='-' ? null : a)));
+  if(!fs.length){
+    const files = entries.filter(f => !f.dir);
+    head(ic(cwd==='/' ? 'device-sd-card' : 'folder', 48), lastName(cwd), tr('items', {n:entries.length}));
+    el.append(cells([[T.size, files.length ? fmtSize(files.reduce((t,f) => t+f.size, 0)) : ''], [T.path, cwd]]));
+    acts([['upload', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))], ['folder-up', T.uploadFolder, pickFolder], ['folder-plus', T.newfolder, newFolder], clip && ['clipboard', T.paste, paste], cwd!=='/' && pinAction(cwd)]);
+    return;
+  }
+  if(fs.length>1){
+    const files = fs.filter(f => !f.dir);
+    head(ic('square-check', 48), tr('selected', {n:fs.length}), '');
+    el.append(cells([[T.t_type.file, files.length || ''], [T.folder, fs.length-files.length || ''], [T.size, files.length ? fmtSize(files.reduce((t,f) => t+f.size, 0)) : '']]));
+    acts(manyMenu()); return;
+  }
+  const f = fs[0], type = typeOf(f), path = join(cwd, f.name);
+  head(type==='image' && f.size < 8e6 ? h('img', {src:fileUrl(path), alt:'', onerror:e => e.target.replaceWith(ic('photo', 48))}) : ic(iconOf(f), 48), f.name, typeName(f));
+  if(type==='audio') el.append(h('audio', {controls:true, src:fileUrl(path), style:'width:100%;margin:0 0 10px', preload:'none'}));
+  if(editable(f) && f.size>0 && f.size<=131072){
+    const pre = h('pre', {text:T.loading}); el.append(pre);
+    fetch(fileUrl(path), {headers:{'X-Pin':pin}}).then(r => r.ok ? r.text() : Promise.reject()).then(t => { pre.textContent = t.length>4000 ? t.slice(0, 4000)+'…' : t; }).catch(() => pre.remove());
+  }
+  el.append(cells([[T.size, f.dir ? '' : fmtSize(f.size)], [T.modified, fmtDate(f.mtime)], [T.path, path]]));
+  acts(entryActions(f));
+}
 function openEntry(f){ if(f.dir){ sfx('click'); location.hash = '#files'+join(cwd, f.name)+'/'; } else fileSheet(f); }
+// Two clicks, or Enter: a picture and a text in their viewer, anything else in its sheet.
+function launchEntry(f){ if(typeOf(f)==='image') viewPicture(f); else if(editable(f) && f.size<=262144) editText(f); else openEntry(f); }
 function entryActions(f){
   const t = typeOf(f), path = join(cwd, f.name);
   return [
@@ -1580,7 +1873,7 @@ function entryActions(f){
     /\.(zip|7z|rar)$/i.test(f.name) && ['file-zip', T.fa_extracthere, () => fileAction(path, 'extract-here')],
     !f.dir && ['download', T.download, () => download(f)],
     ['3ds', T.fa_send, () => fileAction(path, 'send', f.dir)],
-    ...(f.dir ? dirActions(path+'/') : []),
+    ...(f.dir ? [...dirActions(path+'/'), pinAction(path+'/')] : []),
     '-',
     ['copy', T.copy, () => toClip('copy', [path]), {key:'Ctrl+C'}],
     ['scissors', T.cut, () => toClip('cut', [path]), {key:'Ctrl+X'}],
@@ -1612,9 +1905,9 @@ function fileSheet(f){
 function download(f){ const a = h('a', {href:fileUrl(join(cwd, f.name)), download:f.name}); document.body.append(a); a.click(); a.remove(); }
 async function downloadMany(files){ for(const f of files){ download(f); await sleep(400); } }
 async function newFolder(){ const n = await ask(T.newfolder, {text:T.newname}); if(!n) return;
-  run(async () => { await api('POST', 'mkdir', {path:cwd+n}); await go(cwd, true); const r = fileRows.get(n); if(r){ r.scrollIntoView({block:'center'}); r.animate([{background:'var(--soft)'},{}], {duration:1200}); } }); }
+  run(async () => { await api('POST', 'mkdir', {path:cwd+n}); await go(cwd, true); const r = fileRows.get(n); if(r){ selectOnly(n); r.scrollIntoView({block:'center'}); r.animate([{background:'var(--soft)'},{}], {duration:1200}); } }); }
 async function renameEntry(f){ const to = await ask(T.rename, {text:T.renameto, value:f.name, select:!f.dir}); if(!to || to===f.name) return;
-  run(async () => { await api('POST', 'rename', {path:join(cwd, f.name), to:cwd+to}); sfx('success'); go(cwd, true); }); }
+  run(async () => { await api('POST', 'rename', {path:join(cwd, f.name), to:cwd+to}); sfx('success'); await go(cwd, true); if(fileRows.has(to)) selectOnly(to); }); }
 async function deleteMany(files){
   if(!files.length) return;
   if(!await confirmAsk(files.length===1 ? tr('confirmdel', {s:files[0].name}) : tr('confirmdeln', {n:files.length}), true, T.del)) return;
@@ -1694,7 +1987,46 @@ function pickFolder(){ const p = $('picker'); p.accept = ''; p.multiple = true; 
   enqueue(jobs); p.value = ''; }; p.click(); }
 // Uploads, one at a time (the console serves one request at a time), in a panel that stays while browsing.
 const upq = []; let upBusy = false, upPanel = null;
-function enqueue(jobs){ for(const j of jobs){ j.el = j.file ? upItem(j.file.name, fmtSize(j.file.size)) : null; upq.push(j); } pumpUploads(); }
+// What is dropped together is looked up together, when its turn comes (the console answers one thing at a time).
+function enqueue(jobs){ if(!jobs.length) return; for(const j of jobs) j.el = j.file ? upItem(j.file.name, fmtSize(j.file.size)) : null; upq.push({check:jobs}); pumpUploads(); }
+function dropUpItem(el){ if(!el) return; el.remove(); if(upPanel && !upPanel.lastChild.children.length){ upPanel.remove(); upPanel = null; } }
+// Files whose name is taken on the SD card: replaced, kept beside the other with a new name, or left out, as the user says.
+async function settleNames(jobs){
+  const lists = new Map();   // Folder (lower case) -> its entries by name (lower case; the card does not tell cases apart), or null: not there yet.
+  const listing = async dir => {
+    const k = dir.toLowerCase(); if(lists.has(k)) return lists.get(k);
+    let m = null;
+    const up = dir==='/' ? null : await listing(parentOf(dir)), me = up && up.get(lastName(dir).toLowerCase());
+    if(dir==='/' || (me && me.dir)) m = new Map((await api('GET', 'list', {path:dir==='/' ? '/' : dir.slice(0,-1)})).files.map(f => [f.name.toLowerCase(), f]));
+    lists.set(k, m); return m;
+  };
+  const taken = [];
+  for(const j of jobs) if(j.file){ const m = await listing(parentOf(j.path)), old = m && m.get(lastName(j.path).toLowerCase()); if(old && !old.dir) taken.push([j, old, m]); }
+  if(!taken.length) return jobs;
+  const how = await askTaken(taken);
+  if(how==='replace') return jobs;
+  const out = new Set();
+  for(const [j, , m] of taken){
+    if(how!=='both'){ out.add(j); dropUpItem(j.el); continue; }
+    const dir = parentOf(j.path), name = lastName(j.path), dot = name.lastIndexOf('.'), stem = dot>0 ? name.slice(0,dot) : name, ext = dot>0 ? name.slice(dot) : '';
+    const mine = new Set(jobs.filter(x => x!==j).map(x => (x.path||x.mkdir).toLowerCase()));
+    let n = 2, to; do { to = stem+' ('+(n++)+')'+ext; } while(m.has(to.toLowerCase()) || mine.has((dir+to).toLowerCase()));
+    j.path = dir+to; if(j.el) j.el.firstChild.firstChild.textContent = to;
+  }
+  return jobs.filter(j => !out.has(j));
+}
+// 'replace', 'both', 'skip' (also when it is closed: nothing is lost).
+function askTaken(taken){
+  return new Promise(res => {
+    const [j, old] = taken[0], one = taken.length===1; let s, how = 'skip';
+    const line = f => fmtSize(f.size)+(f.mtime ? ' · '+fmtDate(f.mtime) : '');
+    const names = taken.slice(0, 6).map(([x]) => lastName(x.path)).join(', ')+(taken.length>6 ? '…' : '');
+    const choose = v => () => { how = v; };
+    s = sheet({head:h('div', {class:'head'}, h('h3', {text:one ? tr('taken1', {s:lastName(j.path)}) : tr('takenn', {n:taken.length})})),
+      body:[one ? cells([[T.onconsole, line(old)], [T.newone, line({size:j.file.size})]]) : h('p', {class:'note', text:names}),
+        actions([['copy', T.keepboth, choose('both')], ['refresh', T.replace, choose('replace'), {danger:true}], ['x', T.skip, choose('skip')]], c => s.close(c))], onclose:() => res(how)});
+  });
+}
 function upItem(name, size){
   if(!upPanel){ upPanel = h('div', {class:'ups'}, h('div', {class:'hd', onclick:() => upPanel.classList.toggle('min')}, ic('upload', 16), h('span', {id:'uphd', text:T.uploads}), h('span', {class:'sp'}), ic('chevron-down', 16)), h('div', {class:'items'})); $('dock').prepend(upPanel); }
   const fill = h('i'), el = h('div', {class:'up'}, h('div', {class:'n'}, h('span', {text:name}), h('span', {text:T.queued})), h('div', {class:'prog'}, fill));
@@ -1718,7 +2050,13 @@ async function uploadOne(file, path, el){
 async function pumpUploads(){
   if(upBusy) return; upBusy = true; let any = false, failed = 0;
   while(upq.length){
-    const j = upq.shift(); $('uphd') && ($('uphd').textContent = T.uploading+' · '+(upq.length+1));
+    const j = upq.shift();
+    if(j.check){
+      try { upq.unshift(...await settleNames(j.check)); }
+      catch(e){ failed += j.check.filter(x => x.file).length; j.check.forEach(x => dropUpItem(x.el)); if(e.auth) showLogin(e.message); else toast(e.message, 'err'); }
+      continue;
+    }
+    $('uphd') && ($('uphd').textContent = T.uploading+' · '+upq.reduce((n, x) => n+(x.check ? x.check.length : 1), 1));
     if(j.mkdir){ try { await api('POST', 'mkdir', {path:j.mkdir}); } catch(e){} continue; }
     if(await uploadOne(j.file, j.path, j.el)) any = true; else failed++;
     if(j.after) j.after();
@@ -1759,17 +2097,43 @@ async function editText(f){
     setTimeout(() => ta.focus(), 100);
   });
 }
+// The arrows, by rows in the grid; with Shift the selection stretches from where it began.
+function moveCursor(key, extend){
+  const rows = shown.map(n => fileRows.get(n)); let cols = 1, at = shown.indexOf(cursor);
+  if(FV.view==='grid') while(cols<rows.length && rows[cols].offsetTop===rows[0].offsetTop) cols++;
+  const page = Math.max(1, Math.floor($('fscroll').clientHeight/(rows[0].offsetHeight+4))-1)*cols;
+  const by = {ArrowUp:-cols, ArrowDown:cols, ArrowLeft:FV.view==='grid' ? -1 : 0, ArrowRight:FV.view==='grid' ? 1 : 0, PageUp:-page, PageDown:page}[key];
+  const to = key==='Home' ? 0 : key==='End' ? shown.length-1 : at<0 ? 0 : Math.max(0, Math.min(shown.length-1, at+by));
+  picking = false;
+  if(extend){ rangeSel(shown[to]); focusRow(shown[to]); } else selectOnly(shown[to]);
+}
+// Letters go to the next name that starts with them.
+let typed = '', typedTimer = 0;
+function typeAhead(c){
+  clearTimeout(typedTimer); typedTimer = setTimeout(() => { typed = ''; }, 800);
+  typed += c.toLowerCase(); const again = [...typed].every(x => x===typed[0]), key = again ? typed[0] : typed, from = Math.max(0, shown.indexOf(cursor))+(again ? 1 : 0);
+  for(let i=0;i<shown.length;i++){ const n = shown[(from+i)%shown.length]; if(n.toLowerCase().startsWith(key)){ selectOnly(n); return; } }
+}
 // Keys in the Files screen, as in a file manager.
 addEventListener('keydown', e => {
   if(current!=='files' || document.querySelector('dialog,.lightbox') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) return;
-  const mod = e.ctrlKey || e.metaKey;
+  if(openMenu) return;
+  const mod = e.ctrlKey || e.metaKey, at = document.activeElement, onRows = !at || at===document.body || at.classList.contains('row');
+  if(onRows && !mod && !e.altKey){
+    const dirs = {ArrowUp:1, ArrowDown:1, ArrowLeft:1, ArrowRight:1, Home:1, End:1, PageUp:1, PageDown:1};
+    if(dirs[e.key] && shown.length){ e.preventDefault(); moveCursor(e.key, e.shiftKey); return; }
+    if(e.key==='Enter'){ const f = entries.find(f => f.name===cursor); if(f && fileRows.has(cursor)){ e.preventDefault(); launchEntry(f); } return; }
+    if(e.key===' ' && !typed && fileRows.has(cursor)){ e.preventDefault(); toggleSel(cursor); return; }
+    if(e.key.length===1){ e.preventDefault(); typeAhead(e.key); return; }
+  }
   if(mod && e.key==='a'){ e.preventDefault(); selectAll(); }
   else if(mod && e.key==='c' && sel.size){ toClip('copy'); }
   else if(mod && e.key==='x' && sel.size){ toClip('cut'); }
   else if(mod && e.key==='v' && clip){ paste(); }
   else if(e.key==='Delete' && sel.size){ deleteMany(selected()); }
   else if(e.key==='F2' && sel.size===1){ renameEntry(selected()[0]); }
-  else if(e.key==='Escape' && sel.size){ sel.clear(); drawSel(); }
+  else if(e.key==='Escape' && sel.size){ sel.clear(); picking = false; drawSel(); }
+  else if(e.altKey && (e.key==='ArrowLeft' || e.key==='ArrowRight')){ e.preventDefault(); step(e.key==='ArrowLeft' ? -1 : 1); }
   else if((e.key==='Backspace' || (e.altKey && e.key==='ArrowUp')) && cwd!=='/'){ e.preventDefault(); sfx('back'); location.hash = '#files'+parentOf(cwd); }
 });
 

@@ -183,7 +183,8 @@ What `release` holds, in the order it was built:
   only (a constant noise as the microphone, OpenDSP), the detection also with made-up signals on the PC. **To try on both
   consoles**: a real voice and its recording, a fair MIC_HEARD_LEVEL, the console's own sensitivity, a tone on each side, the
   music and the player coming back, HOME and the lid closed with each screen open; each LED against what the screen says,
-  and as it was after leaving (above all the power and the wireless ones).
+  and as it was after leaving (above all the power one). The owner on the 2DS (2026-12-24, dev.18): all seems to work, but
+  the wireless LED blinked with the network whatever NSA asked, so it is only explained now (`fix/wifi-led`).
 - [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`, `feat/web-places`; the owner's idea, page only). An
   arrow at the top of the menu, kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was.
   Files' shortcuts have the same arrow and fold to their icons too (a name shows at once, `data-tip`). **A folder dragged

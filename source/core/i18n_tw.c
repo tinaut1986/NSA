@@ -2261,7 +2261,7 @@ const i18n_entry i18n_tw[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "主機開啓時是藍色，電池電量低時是紅色。它應該變成藍色、紅色，然後關閉。"},
         {"Unlit", "不亮"},
         {"Wireless", "無線通訊"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "無線通訊開啓時會亮。它應該亮起再熄滅。使用網路時它也可能自己閃爍。"},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "由主機控制，不是 NSA：無線通訊開啓時是黄色，使用網路時會閃爍。要看它熄滅，請在 HOME 選單的設定中關閉無線通訊。"},
         {"Lit", "亮"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "上螢幕顯示 3D 時會亮。它應該亮起再熄滅。"},
         {"Camera", "相機"},

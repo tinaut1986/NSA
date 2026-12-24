@@ -2269,7 +2269,7 @@ const i18n_entry i18n_ru[] = {
         {"Blue while the console is on, red with little battery. It should go blue, red and off.", "Синий, когда консоль включена, красный при низком заряде. Он должен стать синим, красным и погаснуть."},
         {"Unlit", "Не горит"},
         {"Wireless", "Беспроводная связь"},
-        {"Lit while the wireless communication is on. It should turn on and off. It may also blink by itself if something uses the network.", "Горит, пока включена беспроводная связь. Он должен загораться и гаснуть. Может мигать и сам, если что-то использует сеть."},
+        {"The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", "Им управляет консоль, а не NSA: желтый, когда беспроводная связь включена, и мигает, когда что-то использует сеть. Чтобы он погас, отключите ее в настройках меню HOME."},
         {"Lit", "Горит"},
         {"Lit when the top screen shows something in 3D. It should turn on and off.", "Горит, когда верхний экран показывает что-то в 3D. Он должен загораться и гаснуть."},
         {"Camera", "Камера"},

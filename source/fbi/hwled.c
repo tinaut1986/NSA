@@ -37,7 +37,7 @@ typedef struct {
 typedef struct {
     const char* name;
     const char* text;
-    u32 stepCount;
+    u32 stepCount;         // 0: NSA does not drive it; the first step is only its colour.
     led_step steps[LED_STEPS_MAX];
 } led_info;
 
@@ -54,12 +54,12 @@ static const led_info led_infos[LED_TEST_COUNT] = {
                 {{"Red", LED_RED_SEEN}, {"Green", LED_GREEN_SEEN}, {"Blue", LED_BLUE_SEEN}, {"White", LED_WHITE_SEEN}}},
         [LED_TEST_POWER] = {"Power", "Blue while the console is on, red with little battery. It should go blue, red and off.", 3,
                 {{"Blue", LED_BLUE_SEEN}, {"Red", LED_RED_SEEN}, {"Unlit", 0}}},
-        [LED_TEST_WIFI] = {"Wireless", "The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", 0, {{NULL, 0}}},
+        [LED_TEST_WIFI] = {"Wireless", "The console controls it, not NSA: yellow while the wireless communication is on, blinking when something uses the network. To see it go out, turn the wireless off in the HOME Menu's settings.", 0, {{NULL, LED_YELLOW_SEEN}}},
         [LED_TEST_3D] = {"3D", "Lit when the top screen shows something in 3D. It should turn on and off.", 2,
                 {{"Lit", LED_GREEN_SEEN}, {"Unlit", 0}}},
         [LED_TEST_CAMERA] = {"Camera", "Lit while the outer cameras are in use. It should turn on and off.", 2,
                 {{"Lit", LED_WHITE_SEEN}, {"Unlit", 0}}},
-        [LED_TEST_CHARGE] = {"Battery charge", "NSA cannot turn it on: only the charger does. Plug it in: it should light up in orange while the battery charges, and go out when it is full.", 0, {{NULL, 0}}},
+        [LED_TEST_CHARGE] = {"Battery charge", "NSA cannot turn it on: only the charger does. Plug it in: it should light up in orange while the battery charges, and go out when it is full.", 0, {{NULL, LED_ORANGE_SEEN}}},
 };
 
 typedef struct {
@@ -237,12 +237,14 @@ static void led_draw_bottom(ui_view* view, void* data, float x1, float y1, float
         screen_draw_icon(ICON_BULB, x1 + 16, y + (LED_ROW_H - 16) / 2, 16, ink);
         widget_text_fit(i18n_translate_text(info->name), x1 + 40, y + (LED_ROW_H - widget_text_height(WIDGET_TEXT_SCALE)) / 2, WIDGET_TEXT_SCALE, ink, x2 - x1 - 130);
 
-        // The colours it goes through.
-        for(u32 s = 0; s < info->stepCount; s++) {
+        // Its colours, the last one against the edge.
+        u32 count = info->stepCount > 0 ? info->stepCount : 1;
+        float cx = x2 - 20;
+        for(u32 s = count; s-- > 0;) {
             if(info->steps[s].color != 0) {
-                float cx = x2 - 20 - (float) (info->stepCount - 1 - s) * 16;
                 screen_fill_circle(cx, y + LED_ROW_H / 2, 6, t->palette->border);
                 screen_fill_circle(cx, y + LED_ROW_H / 2, 5, info->steps[s].color);
+                cx -= 16;
             }
         }
     }

@@ -1703,7 +1703,6 @@ const i18n_entry i18n_zh[] = {
         {"Date and time has the focus: open it with \uE000.", "已选中“日期和时间”：按 \uE000 打开。"},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001 每次返回一个画面，直到菜单。"},
         {"Drift %d", "偏移 %d"},
-        {"Buttons, touch screen and motion sensors", "按键、触摸屏和体感传感器"},
         {"Go down to Hardware tests and open it with \uE000.", "向下移到“硬件测试”，按 \uE000 打开。"},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "“按键和触摸”在你按住按键时会显示它，并标记已按过的；上方的计数显示还有多少个没按。触摸屏也算在内，3D 和音量滑块从一端移到另一端后也算。"},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "每个摇杆旁的方块会放大显示中心：不动时，点应该留在绿色的环内。偏移是它离中心多远。"},
@@ -2273,9 +2272,12 @@ const i18n_entry i18n_zh[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "检查按键、屏幕、传感器、MIC、喇叭和 LED 是否正常。"},
         {"Buttons, sensors, sound, LEDs", "按键、传感器、声音、LED"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "“MIC 和喇叭”显示 MIC 收到的声音，并说明它是否正常。\uE000 录音最多 5 秒，\uE002 播放，\uE003 先在左边、再在右边的喇叭播放声音。"},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "“LED”一个一个打开主机的 LED，显示它的颜色：请在主机上找到它，检查它是否和屏幕上说的一样。"},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "只有一直不变的声音。如果不是周围的声音，MIC 可能坏了。"},
         {"Battery charge", "充电"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "选择的文件也可以发送到另一台主机：在同样的操作中选择“发送到另一台 3DS”。"},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "网页上的“文件”和电脑上一样使用：双击打开，拖动可移动，右键显示操作，右边显示选择的文件。"},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "左边是快捷方式：将文件夹拖到那里就能固定。上方的箭头可将它收起，只显示图标，菜单上方的箭头也一样。"},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "“LED”一个一个检查主机的 LED：请在主机上找到它，检查它是否和屏幕上说的一样。无线通信和充电的 LED 只有说明。"},
 };
 
 const u32 i18n_zh_count = sizeof(i18n_zh) / sizeof(*i18n_zh);

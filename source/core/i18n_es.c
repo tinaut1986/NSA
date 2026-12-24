@@ -1759,7 +1759,6 @@ const i18n_entry i18n_es[] = {
         {"Date and time has the focus: open it with \uE000.", "Fecha y hora tiene el foco: ábrelo con \uE000."},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001 vuelve atrás, pantalla a pantalla, hasta el menú."},
         {"Drift %d", "Desvío %d"},
-        {"Buttons, touch screen and motion sensors", "Botones, pantalla táctil y sensores de movimiento"},
         {"Go down to Hardware tests and open it with \uE000.", "Baja hasta Pruebas de hardware y ábrelo con \uE000."},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "Botones y pantalla táctil ilumina cada botón mientras lo mantienes y deja marcados los que ya has pulsado; el contador de arriba dice cuántos faltan. La pantalla táctil cuenta, y también los deslizadores de 3D y volumen cuando los llevas de un extremo al otro."},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "Junto a cada palanca, un recuadro muestra su centro ampliado: en reposo el punto debería quedarse dentro del anillo verde. El desvío es lo lejos que está del centro."},
@@ -2302,9 +2301,12 @@ const i18n_entry i18n_es[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "Comprueba que funcionan los botones, la pantalla, los sensores, el micrófono, los altavoces y los LED."},
         {"Buttons, sensors, sound, LEDs", "Botones, sensores, sonido, LED"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "Micrófono y altavoces dibuja lo que oye el micrófono y dice si funciona. \uE000 graba hasta 5 segundos, \uE002 los reproduce y \uE003 hace sonar un tono en el altavoz izquierdo y luego en el derecho."},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "LED enciende cada LED de la consola, uno por uno, por sus colores: búscalo en la consola y comprueba que hace lo que dice la pantalla."},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "Solo se oye un ruido constante. Si no lo hace nada a tu alrededor, puede que el micrófono esté roto."},
         {"Battery charge", "Carga"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "Lo marcado también se puede enviar a otra consola: Enviar a otra 3DS, en las mismas acciones."},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "En la página, Archivos funciona como el de un ordenador: el doble clic abre, arrastrar mueve, el botón derecho enseña las acciones y el panel de la derecha muestra lo seleccionado."},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "A su izquierda están tus atajos: arrastra una carpeta allí para fijarla. La flecha de arriba de los atajos los pliega a sus iconos, y la de arriba del menú hace lo mismo."},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "LED recorre los LED de la consola uno por uno: busca cada uno en la consola y comprueba que hace lo que dice la pantalla. El de la conexión inalámbrica y el de carga solo se explican."},
 };
 
 const u32 i18n_es_count = sizeof(i18n_es) / sizeof(*i18n_es);

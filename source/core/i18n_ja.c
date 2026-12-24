@@ -1716,7 +1716,6 @@ const i18n_entry i18n_ja[] = {
         {"Date and time has the focus: open it with \uE000.", "「日付と時刻」が選ばれています。\uE000で開きます。"},
         {"\uE001 goes back, a screen at a time, to the menu.", "\uE001で1画面ずつ戻り、メニューまで戻ります。"},
         {"Drift %d", "ずれ %d"},
-        {"Buttons, touch screen and motion sensors", "ボタン、タッチスクリーン、モーションセンサー"},
         {"Go down to Hardware tests and open it with \uE000.", "「ハードウェアテスト」まで下がって、\uE000で開きます。"},
         {"Buttons and touch lights each key while you hold it and keeps the ones you pressed marked; the counter at the top says how many are left. The touch screen counts, and so do the 3D and volume sliders once taken from one end to the other.", "「ボタンとタッチ」では、押している間ボタンが光り、一度押したボタンには印が残ります。上のカウンターで残りの数がわかります。タッチスクリーンも数に入り、3Dと音量のスライダーも端から端まで動かすと数に入ります。"},
         {"Beside each stick, a box shows its centre magnified: at rest the dot should stay inside the green ring. Drift is how far from the centre it is.", "各スティックの横の枠は中心を拡大して表示します。触っていないとき、点は緑の輪の中にあるはずです。「ずれ」は中心からの距離です。"},
@@ -2304,9 +2303,12 @@ const i18n_entry i18n_ja[] = {
         {"Check that the buttons, the screen, the sensors, the microphone, the speakers and the LEDs work.", "ボタン、画面、センサー、マイク、スピーカー、LEDが動くか確認します。"},
         {"Buttons, sensors, sound, LEDs", "ボタン、センサー、音、LED"},
         {"Microphone and speakers draws what the microphone hears and says whether it works. \uE000 records up to 5 seconds, \uE002 plays them and \uE003 sounds a tone on the left speaker and then on the right one.", "「マイクとスピーカー」は、マイクが聞いている音を表示し、動いているかを知らせます。\uE000で5秒まで録音し、\uE002で再生し、\uE003で左、次に右のスピーカーから音を鳴らします。"},
-        {"LEDs lights each LED of the console, one at a time, through its colours: look for it on the console and check that it does what the screen says.", "「LED」は本体のLEDを1つずつ、それぞれの色で光らせます。本体で探して、画面のとおりに光るか確認してください。"},
         {"Only a steady noise so far. If nothing around makes it, the microphone may be broken.", "同じ雑音だけが聞こえます。まわりに音がなければ、マイクが壊れているかもしれません。"},
         {"Battery charge", "充電"},
+        {"What is ticked can also go to another console: Send to another 3DS, in the same actions.", "選んだものは、同じ操作の「ほかの3DSに送る」で別の本体にも送れます。"},
+        {"On the page, Files works like a computer's: a double click opens, dragging moves, a right click shows the actions, and the panel on the right shows what is selected.", "ページの「ファイル」はパソコンと同じように使えます。ダブルクリックで開き、ドラッグで移動し、右クリックで操作を表示し、右側に選んだものの情報が出ます。"},
+        {"On its left are your shortcuts: drag a folder there to pin it. The arrow at the top of the shortcuts folds them to their icons, and the one at the top of the menu does the same.", "左側はショートカットです。フォルダをドラッグすると固定できます。上の矢印でアイコンだけにたためます。メニューの上の矢印も同じです。"},
+        {"LEDs takes the console's LEDs one at a time: look for each on the console and check that it does what the screen says. The wireless and charging ones are only explained.", "「LED」は本体のLEDを1つずつ調べます。本体で探して、画面のとおりに光るか確認してください。無線通信と充電のLEDは説明だけです。"},
 };
 
 const u32 i18n_ja_count = sizeof(i18n_ja) / sizeof(*i18n_ja);

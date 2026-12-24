@@ -1307,6 +1307,7 @@ const i18n_entry i18n_tw[] = {
         {" opens a folder, and a picture, a text or a song in its viewer. Hold  on a file (or keep your finger on it) to open its actions: install, copy, cut, rename, delete, send.", " 開啓資料夾，或在檢視器中開啓圖片、文字或歌曲。在文件上長按（或用手指長按）即可開啓它的動作：安裝、複製、剪下、重新命名、刪除、傳送。"},
         {"\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", "\uE002 是資料夾本身的動作，例如安裝其中所有CIA。開啓看看。"},
         {"Close them with \uE001.", "按 \uE001 關閉。"},
+        {"Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles.", "格狀或清單：用這個按鈕切換。按 SELECT 會依序切換清單和不同大小的格狀檢視。"},
         {"What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND.", "複製或剪下的内容會留在這裡，直到貼上為止，即使離開 SD 卡也一樣：可以貼到別的地方，例如 CTR NAND。"},
         {"\uE001 goes up a folder, and from the top back to the menu.", "\uE001 返回上層資料夾，在最上層時返回選單。"},
         {"Open Remote install.", "開啓「遠端安裝」。"},

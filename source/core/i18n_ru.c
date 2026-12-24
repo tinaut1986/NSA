@@ -1315,6 +1315,7 @@ const i18n_entry i18n_ru[] = {
         {" opens a folder, and a picture, a text or a song in its viewer. Hold  on a file (or keep your finger on it) to open its actions: install, copy, cut, rename, delete, send.", " открывает папку, а картинку, текст или песню — в просмотрщике. Удерживая  на файле (или палец на нем), вы откроете его действия: установить, копировать, вырезать, переименовать, удалить, отправить."},
         {"\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", "\uE002 — действия самой папки, например установка всех ее CIA. Откройте их."},
         {"Close them with \uE001.", "Закройте их кнопкой \uE001."},
+        {"Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles.", "Сетка или список: эта кнопка переключает их. SELECT перебирает список и сетку с плитками меньшего или большего размера."},
         {"What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND.", "То, что вы копируете или вырезаете, ждет здесь, пока вы не вставите, даже если вы выйдете с SD-карты: можно вставить в другом месте, например в CTR NAND."},
         {"\uE001 goes up a folder, and from the top back to the menu.", "\uE001 поднимается на папку выше, а с верха — в меню."},
         {"Open Remote install.", "Откройте «Удаленная установка»."},

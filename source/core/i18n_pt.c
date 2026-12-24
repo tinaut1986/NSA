@@ -1319,6 +1319,7 @@ const i18n_entry i18n_pt[] = {
         {" opens a folder, and a picture, a text or a song in its viewer. Hold  on a file (or keep your finger on it) to open its actions: install, copy, cut, rename, delete, send.", " abre uma pasta, e uma imagem, um texto ou uma música no seu visualizador. Segurar  num arquivo (ou o dedo sobre ele) abre suas ações: instalar, copiar, recortar, renomear, excluir, enviar."},
         {"\uE002 has the actions of the folder itself, such as installing all its CIAs. Open them.", "\uE002 tem as ações da própria pasta, como instalar todos os seus CIAs. Abra-as."},
         {"Close them with \uE001.", "Feche-as com \uE001."},
+        {"Grid or list: this button switches between them. SELECT goes through the list and the grid with smaller or bigger tiles.", "Grade ou lista: este botão alterna entre as duas. SELECT percorre a lista e a grade com blocos menores ou maiores."},
         {"What you copy or cut waits here until you paste it, even if you leave the SD card: you can paste it somewhere else, such as the CTR NAND.", "O que você copia ou recorta espera aqui até você colar, mesmo se sair do cartão SD: você pode colar em outro lugar, como a CTR NAND."},
         {"\uE001 goes up a folder, and from the top back to the menu.", "\uE001 sobe uma pasta, e do topo volta ao menu."},
         {"Open Remote install.", "Abra Instalação remota."},

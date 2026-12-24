@@ -173,6 +173,16 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Files in a grid (2026-12-24, `feat/files-grid`; asked by a user, who had it on the web page). A tool in the title bar
+  switches rows and grid (one button, `list_add_view_toggle`: the bar has room for six) and **SELECT** goes through the rows
+  and the four tile sizes (Y ticks items here, so it cannot switch them; SELECT opened the filter before, which stays on L).
+  A tile has the item's picture or its kind's icon at 32 px and its name under it: none in the smallest, two lines in the
+  largest; the top screen has the whole name. Kept in `settings.json` (`files.grid`, `files.tile`), for the SD card, the
+  NAND and choosing a picture alike. Guide: a step in SD card (guide 0.21).
+  To try: a folder with many pictures and CIAs in the smallest tiles on the 2DS (smooth, the previews come in; the cache
+  holds 48), ticking by touch, a hold on a tile, Choose a picture.
+  Tried in Azahar (2026-12-24): the four sizes and the rows again, the button, ticks, the sheets, going up a folder, the
+  mode kept, the Cards theme and HOME's pages by night.
 - [ ] An action sheet's close cross closes it, and the ticked files can be sent (2026-12-23, `feat/send-selection`; reported
   by a user). The cross was drawn but a touch on it did nothing: now letting go on it puts the sheet away as B does, and
   sliding off it does nothing. Files, selection mode: X has *Send to another 3DS*. One ticked item goes as itself (a CIA

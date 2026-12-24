@@ -173,6 +173,10 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`; the owner's idea, page only). A button at its foot,
+  kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was. Files' shortcuts hide whole
+  with the star tool, not to a strip: two strips of icons side by side, and the pinned folders share one icon.
+  Fixed: a long right-click menu near the bottom was cut (measured while it was still growing). Tried in Azahar with Chrome.
 - [ ] The web page's Files as a computer's explorer (2026-12-24, `feat/web-explorer`; the owner's idea, page only, no API
   change). A mouse selects with a click and opens with two (a finger still opens with a tap, and ticks from an item's
   icon); a box drawn on empty room, or on the columns after the name, selects; arrows, Home, End, Page Up/Down, Shift,

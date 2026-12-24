@@ -175,7 +175,7 @@ What `release` holds, in the order it was built:
 
 - [ ] The web page's menu folds to its icons (2026-12-24, `feat/web-fold`, `feat/web-places`; the owner's idea, page only). An
   arrow at the top of the menu, kept in the browser; the names show on hover; on a phone the bar at the bottom is as it was.
-  Files' shortcuts have the same arrow and fold to it alone, with no icons (the pinned folders share one). **A folder dragged
+  Files' shortcuts have the same arrow and fold to their icons too (a name shows at once, `data-tip`). **A folder dragged
   onto the shortcuts is pinned**, folded or not; onto one of them it moves into it, as before. Fixed: a long right-click menu
   near the bottom was cut (measured while it was still growing). Tried in Azahar with Chrome, with the browser's own drag.
 - [ ] The web page's Files as a computer's explorer (2026-12-24, `feat/web-explorer`; the owner's idea, page only, no API

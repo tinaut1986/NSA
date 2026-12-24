@@ -18,7 +18,6 @@ if ! command -v bsdtar >/dev/null 2>&1; then
     echo "zip (tools/windows): no bsdtar, $archive not made (the CIA and the .3dsx are)" >&2
     exit 0
 fi
-rm -f "$archive"
 # One name a line: the output folders hold no names with line breaks.
 printf '%s\n' "$files" | sed '/^$/d' |
     bsdtar --format zip -cf "$archive.part" --exclude "$archive" --exclude "$archive.part" -T - &&

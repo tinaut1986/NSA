@@ -34,7 +34,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
   or save it in a folder (a save sent this way is imported or kept with the other exports). A cut transfer goes on where it stopped. Every send and receive is logged
   in `sdmc:/nsa/transfer-log.txt`.
 - **Send several titles at once**: mark them in Titles and press START; the other console takes them all with one answer.
-- **Export an installed title as a CIA** (installing it again needs Luma3DS).
+- **Export an installed title as a CIA**, DSiWare too (installing it again needs Luma3DS).
 - **A `.3dsx` in the HOME Menu** as a real title (not a forwarder), with its icon and a banner made from it or from a
   picture of yours, and **a DS game (`.nds`) in the HOME Menu**: an icon that starts it with nds-bootstrap. NSA checks
   that nds-bootstrap and its forwarder are on the SD card first, and downloads them when they are missing.

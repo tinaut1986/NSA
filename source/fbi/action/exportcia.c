@@ -1,5 +1,6 @@
 #include <malloc.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <3ds.h>
@@ -26,6 +27,10 @@
 //   encrypted, no signature;
 // - the contents, and the title's SMDH as meta when it has one.
 // Installing it needs signature patches (Luma3DS has them).
+//
+// A DSiWare title is no NCCH: its SRL lies as it is in the TWL NAND (/title/<high>/<low>/content/<id>.app), which
+// fs:USER does open, so neither FSPXI nor Luma3DS is needed to read it. Its CIA has no meta (there is no SMDH), and its
+// TMD says the sizes of both saves and the SRL's flag, from the SRL's own header.
 
 #define CIA_HEADER_SIZE 0x2020
 #define CIA_CERT_SIZE 0xA00
@@ -47,6 +52,12 @@ typedef struct export_cia_data_s {
     FSPXI_Archive pxiArchive;
     bool pxiArchiveOpen;
     FSPXI_File pxiFile;
+
+    // A DSiWare title: its contents are files of the TWL NAND.
+    FS_Archive twlArchive;
+    Handle twlFile;
+    u32 twlPrivateSaveSize;
+    u8 twlFlag;
 
     Handle ciaHandle;
 
@@ -135,6 +146,139 @@ static Result action_export_cia_write(export_cia_data* data, u64 offset, const v
     }
 
     return res;
+}
+
+// ---- DSiWare ----
+
+bool action_export_cia_is_dsiware(u64 titleId) {
+    return (u32) (titleId >> 32) == 0x00048004;
+}
+
+static bool action_export_cia_twl(export_cia_data* data) {
+    return action_export_cia_is_dsiware(data->title->titleId);
+}
+
+// A DSiWare title has a name and an icon to show, but no SMDH to put in the CIA.
+static bool action_export_cia_has_meta(export_cia_data* data) {
+    return data->title->hasMeta && !action_export_cia_twl(data);
+}
+
+static void action_export_cia_twl_dir(export_cia_data* data, char* out, size_t size) {
+    snprintf(out, size, "/title/%08lx/%08lx/content/", (u32) (data->title->titleId >> 32), (u32) data->title->titleId);
+}
+
+static Result action_export_cia_twl_open(export_cia_data* data, u32 index, Handle* file) {
+    char dir[64];
+    char path[96];
+    action_export_cia_twl_dir(data, dir, sizeof(dir));
+    snprintf(path, sizeof(path), "%s%08lx.app", dir, data->contents[index].contentId);
+    return FSUSER_OpenFile(file, data->twlArchive, fsMakePath(PATH_ASCII, path), FS_OPEN_READ, 0);
+}
+
+// A DSiWare title has one content, its program (index 0): the one .app of its folder. With several, their indexes would
+// be a guess, so that is an error here and AM is asked.
+static Result action_export_cia_twl_find_content(export_cia_data* data) {
+    char dirPath[64];
+    action_export_cia_twl_dir(data, dirPath, sizeof(dirPath));
+
+    Handle dir = 0;
+    Result res = FSUSER_OpenDirectory(&dir, data->twlArchive, fsMakePath(PATH_ASCII, dirPath));
+    if(R_FAILED(res)) {
+        return res;
+    }
+
+    u32 found = 0;
+    AM_ContentInfo content;
+    memset(&content, 0, sizeof(content));
+
+    FS_DirectoryEntry entry;
+    u32 read = 0;
+    while(R_SUCCEEDED(res = FSDIR_Read(dir, &read, 1, &entry)) && read == 1) {
+        char name[FILE_NAME_MAX] = {'\0'};
+        utf16_to_utf8((uint8_t*) name, entry.name, FILE_NAME_MAX - 1);
+        char* end = NULL;
+        u32 id = (u32) strtoul(name, &end, 16);
+        if(!(entry.attributes & FS_ATTRIBUTE_DIRECTORY) && end == name + 8 && strcasecmp(end, ".app") == 0) {
+            content.contentId = id;
+            content.size = entry.fileSize;
+            found++;
+        }
+    }
+
+    FSDIR_Close(dir);
+    if(R_FAILED(res)) {
+        return res;
+    }
+
+    if(found != 1) {
+        udslink_log("cia: %lu contents in %s\n", found, dirPath);
+        return R_APP_BAD_DATA;
+    }
+
+    data->contents = (AM_ContentInfo*) calloc(1, sizeof(AM_ContentInfo));
+    data->hashes = calloc(1, 0x20);
+    if(data->contents == NULL || data->hashes == NULL) {
+        return R_APP_OUT_OF_MEMORY;
+    }
+
+    data->contents[0] = content;
+    data->contentCount = 1;
+    return 0;
+}
+
+static Result action_export_cia_list_contents(export_cia_data* data);
+
+// The TWL NAND, the title's contents, and what the TMD takes from the header of its program (the content of index 0).
+static Result action_export_cia_twl_prepare(export_cia_data* data) {
+    Result res = fs_open_archive(&data->twlArchive, ARCHIVE_NAND_TWL_FS, fsMakePath(PATH_EMPTY, ""));
+    if(R_FAILED(res)) {
+        data->twlArchive = 0;
+        return res;
+    }
+
+    res = action_export_cia_twl_find_content(data);
+    udslink_log("cia: DSiWare %016llX, its folder: %08lX\n", data->title->titleId, res);
+    if(res == R_APP_BAD_DATA) {
+        res = action_export_cia_list_contents(data);
+        udslink_log("cia: AM lists %lu contents (%08lX)\n", data->contentCount, res);
+    }
+
+    if(R_FAILED(res)) {
+        return res;
+    }
+
+    u32 program = 0;
+    while(program < data->contentCount && data->contents[program].index != 0) {
+        program++;
+    }
+
+    if(program == data->contentCount) {
+        return R_APP_BAD_DATA;
+    }
+
+    Handle file = 0;
+    if(R_FAILED(res = action_export_cia_twl_open(data, program, &file))) {
+        return res;
+    }
+
+    u8 header[0x240];
+    u32 bytesRead = 0;
+    res = FSFILE_Read(file, &bytesRead, 0, header, sizeof(header));
+    FSFILE_Close(file);
+    if(R_SUCCEEDED(res) && bytesRead != sizeof(header)) {
+        res = R_APP_BAD_DATA;
+    }
+
+    if(R_FAILED(res)) {
+        return res;
+    }
+
+    memcpy(&data->saveSize, header + 0x238, sizeof(data->saveSize));
+    memcpy(&data->twlPrivateSaveSize, header + 0x23C, sizeof(data->twlPrivateSaveSize));
+    data->twlFlag = header[0x1C];
+    data->saveSizeKnown = true;
+    udslink_log("cia: DSiWare saves %lu and %lu, flag %02X\n", data->saveSize, data->twlPrivateSaveSize, data->twlFlag);
+    return 0;
 }
 
 // ---- certificate chain ----
@@ -256,6 +400,10 @@ static void action_export_cia_build_tmd(export_cia_data* data, u8* tmd) {
 
     u32 saveSize = data->saveSize;
     memcpy(header + 0x5A, &saveSize, sizeof(saveSize)); // little endian
+    if(action_export_cia_twl(data)) {
+        memcpy(header + 0x5E, &data->twlPrivateSaveSize, sizeof(data->twlPrivateSaveSize));
+        header[0x66] = data->twlFlag;
+    }
 
     action_export_cia_put16(header + 0x9C, data->title->version);
     action_export_cia_put16(header + 0x9E, (u16) data->contentCount);
@@ -379,7 +527,7 @@ static Result action_export_cia_create_file(export_cia_data* data, const u8* met
             head[0x20 + content->index / 8] |= (u8) (0x80 >> (content->index % 8));
         }
 
-        bool hasMeta = data->title->hasMeta;
+        bool hasMeta = action_export_cia_has_meta(data);
 
         data->tmdSize = TMD_HEADER_SIZE + data->contentCount * TMD_CHUNK_SIZE;
         u64 certOffset = CIA_ALIGN(CIA_HEADER_SIZE);
@@ -449,6 +597,10 @@ static Result action_export_cia_create_file(export_cia_data* data, const u8* met
 static Result action_export_cia_prepare(export_cia_data* data) {
     Result res = 0;
 
+    if(action_export_cia_twl(data)) {
+        return R_FAILED(res = action_export_cia_twl_prepare(data)) ? res : action_export_cia_create_file(data, NULL);
+    }
+
     // Only Luma3DS has the call (an unknown SVC would kill the app).
     s64 luma = 0;
     if(R_FAILED(svcGetSystemInfo(&luma, 0x10000, 0)) || ((luma >> 8) & 0xFFFFFF) == 0) {
@@ -485,6 +637,14 @@ static void action_export_cia_free(export_cia_data* data) {
 
     if(data->pxiHandle != 0) {
         svcCloseHandle(data->pxiHandle);
+    }
+
+    if(data->twlFile != 0) {
+        FSFILE_Close(data->twlFile);
+    }
+
+    if(data->twlArchive != 0) {
+        fs_close_archive(data->twlArchive);
     }
 
     free(data->contents);
@@ -535,20 +695,31 @@ static Result action_export_cia_open_src(void* data, u32 index, u32* handle) {
 
     // Raw content access by TMD index. Handles are the index plus one: the data
     // operation takes 0 as no handle and would skip closing it.
-    u32 filePath[5] = {2, exportData->contents[index].index, 0, 0, 0};
     *handle = index + 1;
+    if(exportData->twlArchive != 0) {
+        return action_export_cia_twl_open(exportData, index, &exportData->twlFile);
+    }
+
+    u32 filePath[5] = {2, exportData->contents[index].index, 0, 0, 0};
     return FSPXI_OpenFile(exportData->pxiHandle, &exportData->pxiFile, exportData->pxiArchive, fs_make_path_binary(filePath, sizeof(filePath)), FS_OPEN_READ, 0);
 }
 
 static Result action_export_cia_close_src(void* data, u32 index, bool succeeded, u32 handle) {
     export_cia_data* exportData = (export_cia_data*) data;
+    if(exportData->twlArchive != 0) {
+        Result res = FSFILE_Close(exportData->twlFile);
+        exportData->twlFile = 0;
+        return res;
+    }
+
     return FSPXI_CloseFile(exportData->pxiHandle, exportData->pxiFile);
 }
 
 static Result action_export_cia_get_src_size(void* data, u32 handle, u64* size) {
     export_cia_data* exportData = (export_cia_data*) data;
 
-    Result res = FSPXI_GetFileSize(exportData->pxiHandle, exportData->pxiFile, size);
+    Result res = exportData->twlArchive != 0 ? FSFILE_GetSize(exportData->twlFile, size)
+                                             : FSPXI_GetFileSize(exportData->pxiHandle, exportData->pxiFile, size);
     if(R_SUCCEEDED(res) && *size != exportData->contents[handle - 1].size) {
         res = R_APP_BAD_DATA;
     }
@@ -560,6 +731,10 @@ static Result action_export_cia_read_src(void* data, u32 handle, u32* bytesRead,
     export_cia_data* exportData = (export_cia_data*) data;
     if(selftest_fault("export.read")) {
         return R_APP_IO_ERROR;
+    }
+
+    if(exportData->twlArchive != 0) {
+        return FSFILE_Read(exportData->twlFile, bytesRead, offset, buffer, size);
     }
 
     return FSPXI_ReadFile(exportData->pxiHandle, exportData->pxiFile, bytesRead, offset, buffer, size);
@@ -902,6 +1077,90 @@ void action_export_cias(title_info* titles, u32 count) {
     prompt_display_yes_no("Confirmation", text, COLOR_TEXT, NULL, NULL, action_export_cias_onresponse);
 }
 
+// A DSiWare title goes as its CIA, made while it is sent (action_export_cia_ordered_read), and not as a title package:
+// a package only says one save size, so a console with an older NSA would build a wrong TMD from it. For the receiver it
+// is a file like any other. Its contents (16 MB at most) are read once before, for the TMD's hashes.
+typedef struct {
+    export_cia_data* stream;
+    char name[FILE_NAME_MAX];
+
+    Thread thread;
+    u64 total;
+    volatile u64 done;
+    volatile bool cancel;
+    volatile bool finished;
+    Result result;
+} export_cia_twl_send;
+
+static void action_export_cia_twl_send_thread(void* arg) {
+    export_cia_twl_send* send = (export_cia_twl_send*) arg;
+    send->result = action_export_cia_ordered_hash(send->stream, &send->done, &send->cancel);
+    send->finished = true;
+}
+
+static void action_export_cia_twl_send_draw_top(ui_view* view, void* data, float x1, float y1, float x2, float y2) {
+    task_draw_title_info(view, ((export_cia_twl_send*) data)->stream->title, x1, y1, x2, y2);
+}
+
+static void action_export_cia_twl_send_update(ui_view* view, void* data, float* progress, char* text) {
+    export_cia_twl_send* send = (export_cia_twl_send*) data;
+    if(!send->finished) {
+        if(hidKeysDown() & KEY_B) {
+            send->cancel = true;
+        }
+
+        *progress = send->total != 0 ? (float) ((double) send->done / (double) send->total) : 0;
+        snprintf(text, PROGRESS_TEXT_MAX, "%s", _("Reading the title..."));
+        return;
+    }
+
+    threadJoin(send->thread, U64_MAX);
+    threadFree(send->thread);
+
+    ui_pop();
+    info_destroy(view);
+
+    title_info* title = send->stream->title;
+    u64 size = 0;
+    Result res = send->result;
+    if(R_SUCCEEDED(res)) {
+        res = action_export_cia_ordered_make(send->stream, &size);
+    }
+
+    if(R_SUCCEEDED(res)) {
+        transfer_send_stream(send->stream, send->name, size);
+    } else {
+        action_export_cia_free(send->stream);
+        if(res != R_APP_CANCELLED) {
+            error_display_res(title, task_draw_title_info, res, "Could not read the title.");
+        }
+    }
+
+    free(send);
+}
+
+static void action_export_cia_twl_send_start(export_cia_data* stream, const char* name) {
+    export_cia_twl_send* send = (export_cia_twl_send*) calloc(1, sizeof(export_cia_twl_send));
+    if(send != NULL) {
+        send->stream = stream;
+        string_copy(send->name, name, sizeof(send->name));
+        for(u32 i = 0; i < stream->contentCount; i++) {
+            send->total += stream->contents[i].size;
+        }
+
+        send->thread = threadCreate(action_export_cia_twl_send_thread, send, 0x8000, 0x30, -2, false);
+    }
+
+    if(send == NULL || send->thread == NULL) {
+        free(send);
+        action_export_cia_free(stream);
+        error_display(NULL, NULL, "Failed to allocate transfer data.");
+        return;
+    }
+
+    info_display("Sending", "\uE001 cancel", true, send, action_export_cia_twl_send_update, action_export_cia_twl_send_draw_top);
+}
+
 // Sends the title to another 3DS as a title package, with no CIA made first.
 void action_export_cia_send(linked_list* items, list_item* selected) {
     title_info* title = (title_info*) selected->data;
@@ -918,6 +1177,11 @@ void action_export_cia_send(linked_list* items, list_item* selected) {
             error_display_res(title, task_draw_title_info, res, "Failed to prepare the CIA.");
         }
 
+        return;
+    }
+
+    if(action_export_cia_twl(stream)) {
+        action_export_cia_twl_send_start(stream, name);
         return;
     }
 
@@ -955,7 +1219,7 @@ static u64 action_export_cia_get64(const u8* p) {
 
 static void action_export_cia_stream_make_header(export_cia_data* data) {
     u32 count = data->contentCount;
-    bool hasMeta = data->title->hasMeta;
+    bool hasMeta = action_export_cia_has_meta(data);
 
     u8* header = data->streamHeader;
     memcpy(header, PACKAGE_MAGIC, 4);
@@ -984,7 +1248,7 @@ static void action_export_cia_stream_make_header(export_cia_data* data) {
 Result action_export_cia_stream_open(title_info* title, export_cia_data** out, u64* streamSize, char* name, size_t nameSize) {
     // Only Luma3DS has the call (an unknown SVC would kill the app).
     s64 luma = 0;
-    if(R_FAILED(svcGetSystemInfo(&luma, 0x10000, 0)) || ((luma >> 8) & 0xFFFFFF) == 0) {
+    if(!action_export_cia_is_dsiware(title->titleId) && (R_FAILED(svcGetSystemInfo(&luma, 0x10000, 0)) || ((luma >> 8) & 0xFFFFFF) == 0)) {
         return R_APP_NOT_IMPLEMENTED;
     }
 
@@ -998,7 +1262,14 @@ Result action_export_cia_stream_open(title_info* title, export_cia_data** out, u
     LightLock_Init(&data->pxiLock);
 
     Result res = 0;
-    if(R_FAILED(res = action_export_cia_control_service(0, &data->pxiHandle, "PxiFS0"))) {
+    if(action_export_cia_twl(data)) {
+        if(R_SUCCEEDED(res = action_export_cia_twl_prepare(data))) {
+            data->streamHeaderSize = PACKAGE_HEAD_SIZE + data->contentCount * PACKAGE_ENTRY_SIZE;
+            if((data->streamHeader = (u8*) calloc(1, data->streamHeaderSize)) == NULL) {
+                res = R_APP_OUT_OF_MEMORY;
+            }
+        }
+    } else if(R_FAILED(res = action_export_cia_control_service(0, &data->pxiHandle, "PxiFS0"))) {
         data->pxiHandle = 0;
     } else if(R_SUCCEEDED(res = action_export_cia_list_contents(data))) {
         u32 archivePath[4] = {(u32) title->titleId, (u32) (title->titleId >> 32), title->mediaType, 0};
@@ -1052,6 +1323,22 @@ u64 action_export_cia_stream_content_size(export_cia_data* data, u32 index) {
 Result action_export_cia_stream_read(export_cia_data* data, u32 index, u64 offset, void* buffer, u32 size) {
     if(selftest_fault("title.read")) {
         return R_APP_IO_ERROR;
+    }
+
+    if(data->twlArchive != 0) {
+        Handle twlFile = 0;
+        Result twlRes = action_export_cia_twl_open(data, index, &twlFile);
+        if(R_SUCCEEDED(twlRes)) {
+            u32 twlRead = 0;
+            twlRes = FSFILE_Read(twlFile, &twlRead, offset, buffer, size);
+            if(R_SUCCEEDED(twlRes) && twlRead != size) {
+                twlRes = R_APP_IO_ERROR;
+            }
+
+            FSFILE_Close(twlFile);
+        }
+
+        return twlRes;
     }
 
     u32 filePath[5] = {2, data->contents[index].index, 0, 0, 0};
@@ -1134,7 +1421,7 @@ Result action_export_cia_ordered_make(export_cia_data* data, u64* size) {
         contentSize += data->contents[i].size;
     }
 
-    bool hasMeta = data->title->hasMeta;
+    bool hasMeta = action_export_cia_has_meta(data);
     data->tmdSize = TMD_HEADER_SIZE + data->contentCount * TMD_CHUNK_SIZE;
     u64 certOffset = CIA_ALIGN(CIA_HEADER_SIZE);
     u64 ticketOffset = CIA_ALIGN(certOffset + CIA_CERT_SIZE);
@@ -1177,6 +1464,11 @@ Result action_export_cia_ordered_make(export_cia_data* data, u64* size) {
 
     *size = data->orderedHeadSize + contentSize + data->orderedTailSize;
     return 0;
+}
+
+const u8* action_export_cia_ordered_head(export_cia_data* data, u32* size) {
+    *size = data->orderedHead != NULL ? data->orderedHeadSize : 0;
+    return data->orderedHead;
 }
 
 u32 action_export_cia_ordered_segments(export_cia_data* data, u64* segments) {

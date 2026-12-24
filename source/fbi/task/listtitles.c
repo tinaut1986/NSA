@@ -770,8 +770,11 @@ Result task_titles_sync_card(linked_list* items, void* userData, bool (*filter)(
 }
 
 list_item* task_title_item(FS_MediaType mediaType, u64 titleId) {
-    list_item* item = task_populate_titles_placeholder(mediaType, titleId, false);
-    if(item != NULL) {
+    bool dsiWare = mediaType == MEDIATYPE_NAND && ((titleId >> 32) & 0x8000) != 0;
+    list_item* item = task_populate_titles_placeholder(mediaType, titleId, dsiWare);
+    if(item != NULL && dsiWare) {
+        task_populate_titles_load_twl(item);
+    } else if(item != NULL) {
         task_populate_titles_load_ctr(item, NULL);
     }
 

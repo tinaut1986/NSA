@@ -835,7 +835,7 @@ static Result transfer_send_begin_engine(transfer_send_session* session, u32 id)
     transfer_chunk* chunks = transfer_chunks_build(segments, segmentCount, session->start, session->head > 0 && session->start > 0, &count);
 
     // A CIA installed as it arrives: the receiver may stop reading for a while (AM checking a content).
-    transfer_conn_set_timeout(session->ordered ? TRANSFER_IO_TIMEOUT_ORDERED : TRANSFER_IO_TIMEOUT);
+    transfer_conn_set_timeout(session->kind == TRANSFER_KIND_CIA_ORDERED ? TRANSFER_IO_TIMEOUT_ORDERED : TRANSFER_IO_TIMEOUT);
     free(segments);
     if(chunks == NULL) {
         return R_APP_OUT_OF_MEMORY;
@@ -1080,8 +1080,9 @@ static void transfer_send_update(ui_view* view, void* data, float* progress, cha
                 return;
             }
 
-            // A CIA in order always starts at its beginning: the install that a cut stopped starts again.
-            session->start = !session->ordered && start < session->size && (session->head == 0 || start >= session->head) ? start : 0;
+            // A CIA in order always starts at its beginning: the install that a cut stopped starts again. Not one that
+            // goes as a file (a DSiWare title): the other console keeps what it had.
+            session->start = session->kind != TRANSFER_KIND_CIA_ORDERED && start < session->size && (session->head == 0 || start >= session->head) ? start : 0;
 
             transfer_log("send: accepted, going on from byte %llu\n", session->start);
             Result res = transfer_send_begin_engine(session, id);
@@ -1266,6 +1267,7 @@ static void transfer_send_to(transfer_send_data* source, const transfer_peer* pe
     session->stream = source->stream;
     session->folder = source->folder;
     string_copy(session->origin, source->origin, sizeof(session->origin));
+    u32 orderedSize = 0;
     session->kind = source->folder != NULL ? TRANSFER_KIND_FOLDER : source->stream != NULL ? TRANSFER_KIND_TITLE : TRANSFER_KIND_FILE;
     if(source->batch != NULL) {
         // The question for all the titles first; each one is sent once it is answered.
@@ -1290,6 +1292,12 @@ static void transfer_send_to(transfer_send_data* source, const transfer_peer* pe
         const u8* manifest = transfer_folder_send_manifest(source->folder, &manifestSize);
         session->head = manifestSize;
         session->check = transfer_crc32(0, manifest, manifestSize < TRANSFER_CHECK_BYTES ? manifestSize : TRANSFER_CHECK_BYTES);
+    } else if(source->stream != NULL && action_export_cia_ordered_head(source->stream, &orderedSize) != NULL) {
+        // A DSiWare title: its CIA, made as it is read. The other console takes it as any CIA file.
+        const u8* head = action_export_cia_ordered_head(source->stream, &orderedSize);
+        session->ordered = true;
+        session->kind = TRANSFER_KIND_FILE;
+        session->check = transfer_crc32(0, head, orderedSize < TRANSFER_CHECK_BYTES ? orderedSize : TRANSFER_CHECK_BYTES);
     } else if(source->stream != NULL) {
         u32 headerSize = 0;
         const u8* header = action_export_cia_stream_header(source->stream, &headerSize);
@@ -1840,6 +1848,15 @@ static void transfer_batch_free(transfer_batch_send* batch) {
 }
 
 void transfer_send_titles(title_info* titles, u32 count) {
+    // The web page can tick them; the receiver installs a batch's titles on the SD card.
+    for(u32 i = 0; i < count; i++) {
+        if(action_export_cia_is_dsiware(titles[i].titleId)) {
+            free(titles);
+            prompt_display_notify("Failure", "DSiWare titles are sent one at a time, from each one's own actions.", COLOR_TEXT, NULL, NULL, NULL);
+            return;
+        }
+    }
+
     if(count > TRANSFER_BATCH_MAX) {
         free(titles);
         char text[128];

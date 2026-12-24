@@ -136,6 +136,7 @@ static const coach_step console_steps[] = {
         OPEN("menu.remote", "Open Remote install.", "v:Remote install"),
         INFO("remote.3ds", "Here you receive what another console running NSA sends: a title, a file, a folder or a save."),
         INFO(NULL, "To send, choose Send to another 3DS in the actions of a title, a file or a save. Same Wi-Fi or none: \uE002 switches to the local wireless."),
+        INFO_SINCE(GUIDE_VERSION(0, 22), NULL, "DSiWare titles can be sent too, or exported as a CIA, from their actions in Titles. Their save does not go with them."),
         DO("back", "\uE001 goes back to the menu.", KEY_B, true, "v:Main menu"),
 };
 

@@ -178,13 +178,18 @@ main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-wi
 .places{width:184px;flex:none;overflow:auto;padding:0 0 14px 14px}
 .places .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}
 .places .top{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px 10px}
-.places.strip{width:42px;overflow:hidden}
+.places.strip{width:50px;scrollbar-width:none}
+.places.strip .top{padding:0;justify-content:center}
+.places.strip .pl{justify-content:center;padding:8px 0}
+.places.strip .pl span:not(.ic){display:none}
+.places.strip hr{border:0;border-top:var(--bw) solid var(--line);margin:6px 4px}
 .places .pinbox{color:var(--muted);font-size:12.5px;margin:2px 0 6px;padding:8px 10px;border:1.5px dashed var(--line);border-radius:var(--rs)}
 .places .pinbox.spare{display:none}
 .places.pinning .pinbox{display:block;border-color:var(--accent);color:var(--accent)}
 .places.pinning.drop .pinbox{background:var(--soft);box-shadow:0 0 0 1px var(--accent) inset}
-.places.strip.pinning{border-radius:var(--rs);box-shadow:0 0 0 2px var(--accent) inset}
-.places.strip.pinning.drop{background:var(--soft)}
+.places.strip.pinning .pinbox{display:grid;place-items:center;padding:8px 0}
+/* the name of an icon in a folded bar, at once and beside it */
+.tip{position:fixed;z-index:60;pointer-events:none;padding:5px 10px;border-radius:var(--rs);background:var(--ink);color:var(--bg);font-size:13px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:var(--shadow);transform:translateY(-50%)}
 .pl{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border-radius:var(--rs);text-align:left;transition:background-color var(--fast),color var(--fast)}
 .pl span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl:hover,.pl.drop{background:var(--soft)}
@@ -901,6 +906,18 @@ function closeMenu(){ if(openMenu){ openMenu.remove(); openMenu = null; } }
 addEventListener('mousedown', e => { if(openMenu && !openMenu.contains(e.target)) closeMenu(); }, true);
 addEventListener('keydown', e => { if(e.key==='Escape') closeMenu(); });
 addEventListener('blur', closeMenu);
+// The name of what has data-tip, beside it: the browser's own title takes its time. Dragging over it shows it too.
+let tipEl = null, tipOf = null;
+function hideTip(){ if(tipEl) tipEl.remove(); tipEl = tipOf = null; }
+function showTip(e){
+  const b = e.target.closest && e.target.closest('[data-tip]');
+  if(b===tipOf && (!b || tipEl.isConnected)) return;
+  hideTip(); if(!b || (e.type==='pointerover' && e.pointerType==='touch') || (e.type==='focusin' && !b.matches(':focus-visible'))) return;
+  const r = b.getBoundingClientRect(); tipOf = b; tipEl = h('div', {class:'tip', text:b.dataset.tip}); tipEl.style.left = r.right+8+'px'; tipEl.style.top = r.top+r.height/2+'px'; document.body.append(tipEl);
+}
+for(const n of ['pointerover','focusin','dragover']) addEventListener(n, showTip, true);
+for(const n of ['pointerdown','focusout','dragend','drop','scroll','hashchange','blur']) addEventListener(n, hideTip, true);
+document.documentElement.addEventListener('pointerleave', hideTip);
 const menuAt = (btn, items) => { const r = btn.getBoundingClientRect(); menu(r.left, r.bottom+6, items); };
 // The console's languages, each in its own name; the page follows the one chosen (its words from /lang/ but English and Spanish).
 function langSelect(value){
@@ -1132,7 +1149,7 @@ function foldRail(){
   const on = store.get('slim', false), b = $('navfold'), name = on ? T.unfold : T.fold;
   $('app').classList.toggle('slim', on);
   setIcon(b.firstChild, on ? 'chevron-right' : 'chevron-left'); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', String(!on));
-  document.querySelectorAll('.navi[data-s]').forEach(n => { n.setAttribute('aria-label', T[n.dataset.s]); if(on) n.title = T[n.dataset.s]; else n.removeAttribute('title'); });
+  document.querySelectorAll('.navi[data-s]').forEach(n => { n.setAttribute('aria-label', T[n.dataset.s]); if(on) n.dataset.tip = T[n.dataset.s]; else delete n.dataset.tip; });
 }
 function markRail(){
   document.querySelectorAll('.navi[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s===current));
@@ -1610,13 +1627,17 @@ function drawPlaces(){
   const el = $('places'); if(!el) return; el.hidden = !midsize.matches; el.textContent = ''; el.classList.toggle('strip', !FV.places);
   const name = FV.places ? T.hideplaces : T.showplaces;
   const fold = h('button', {class:'foldbtn', id:'plfold', title:name, 'aria-label':name, 'aria-expanded':String(FV.places), onclick:() => { FV.places = !FV.places; store.set('f.places', FV.places); drawPlaces(); $('plfold').focus(); sfx('tick'); }}, ic(FV.places ? 'chevron-left' : 'chevron-right'));
-  // Folded there is only the arrow, not a strip of icons: the pinned folders share one.
-  if(!FV.places){ el.append(fold); return; }
   const item = (path, icon, mine) => {
-    const b = h('button', {class:'pl'+(path===cwd ? ' on' : ''), title:path, onclick:() => { sfx('click'); goTo(path); }}, ic(icon), h('span', {text:lastName(path)}));
+    const b = h('button', {class:'pl'+(path===cwd ? ' on' : ''), 'aria-label':lastName(path), ...(FV.places ? {title:path} : {'data-tip':path==='/' ? 'SD' : path.slice(1, -1)}), onclick:() => { sfx('click'); goTo(path); }}, ic(icon), h('span', {text:lastName(path)}));
     if(mine) b.oncontextmenu = e => { e.preventDefault(); menu(e.clientX, e.clientY, [pinAction(path)]); };
     dropTarget(b, path); return b;
   };
+  // Folded: the icons, and a star to drop a folder on while one is dragged.
+  if(!FV.places){
+    el.append(h('div', {class:'top'}, fold), ...placeList().map(([p, i]) => item(p, i)), pins.length ? h('hr') : '', h('div', {class:'pinbox spare'}, ic('star')),
+      ...pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)));
+    return;
+  }
   el.append(h('div', {class:'lbl top'}, h('span', {text:T.places}), fold), ...placeList().map(([p, i]) => item(p, i)), h('div', {class:'lbl', text:T.pinned}),
     h('div', {class:'pinbox'+(pins.length ? ' spare' : ''), text:T.pinhint}), ...pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)));
 }

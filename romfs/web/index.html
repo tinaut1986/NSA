@@ -64,15 +64,17 @@ body.pixel .brand .logo{border-radius:0}
 .navi.on{background:var(--accent);color:var(--onaccent)}
 .navi .cnt{margin-left:auto;font-size:12px;opacity:.75}
 .navi.more{display:none}
-.navi.fold{margin-top:auto;color:var(--muted);position:sticky;bottom:-10px;background:var(--card)}
-.navi.fold:hover{color:var(--accent);background:var(--soft)}
+.foldbtn{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--rs);color:var(--muted);transition:background-color var(--fast),color var(--fast)}
+.foldbtn:hover{background:var(--soft);color:var(--accent)}
 /* folded, only the icons are left (a computer's: on a phone it is the bar at the bottom) */
 @media (min-width:761px){
+  .rail .grp.top{display:flex;align-items:center;justify-content:space-between;padding:0 2px 2px 10px}
   .app.slim{grid-template-columns:62px 1fr}
   .app.slim .navi{justify-content:center;padding:9px 0}
   .app.slim .navi span:not(.ic){display:none}
   .app.slim .rail .grp{height:0;margin:6px 6px;padding:0;overflow:hidden;border-top:var(--bw) solid var(--line);flex:none}
-  .app.slim .rail .grp:first-child{display:none}
+  .app.slim .rail .grp.top{height:auto;margin:0 0 4px;padding:0;border:0;justify-content:center}
+  .app.slim .rail .grp.top span:not(.ic){display:none}
 }
 main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-width:0}
 .screen{display:flex;flex-direction:column;min-height:0;flex:1;animation:screenIn var(--mid) var(--ease)}
@@ -175,7 +177,14 @@ main{overflow:hidden;position:relative;display:flex;flex-direction:column;min-wi
 #flist:not(.picking) .chk{display:none}
 .places{width:184px;flex:none;overflow:auto;padding:0 0 14px 14px}
 .places .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px 4px}
-.places .none{color:var(--muted);font-size:12.5px;padding:2px 10px}
+.places .top{display:flex;align-items:center;justify-content:space-between;padding:0 0 2px 10px}
+.places.strip{width:42px;overflow:hidden}
+.places .pinbox{color:var(--muted);font-size:12.5px;margin:2px 0 6px;padding:8px 10px;border:1.5px dashed var(--line);border-radius:var(--rs)}
+.places .pinbox.spare{display:none}
+.places.pinning .pinbox{display:block;border-color:var(--accent);color:var(--accent)}
+.places.pinning.drop .pinbox{background:var(--soft);box-shadow:0 0 0 1px var(--accent) inset}
+.places.strip.pinning{border-radius:var(--rs);box-shadow:0 0 0 2px var(--accent) inset}
+.places.strip.pinning.drop{background:var(--soft)}
 .pl{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border-radius:var(--rs);text-align:left;transition:background-color var(--fast),color var(--fast)}
 .pl span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl:hover,.pl.drop{background:var(--soft)}
@@ -459,7 +468,7 @@ textarea.code{width:100%;height:56vh;font:13px/1.45 ui-monospace,Consolas,monosp
   .navi{flex-direction:column;gap:2px;font-size:10px;padding:6px 2px;flex:1;min-width:0;align-items:center;text-align:center}
   .navi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #console{display:none}
-  .navi .cnt,.navi.fold{display:none}
+  .navi .cnt{display:none}
   .status .opt-wide{display:none}
   .search input{width:130px}.search input:focus{width:170px}
   .scroll{padding:0 10px}.titlebar{padding:10px}
@@ -508,7 +517,7 @@ textarea.code{width:100%;height:56vh;font:13px/1.45 ui-monospace,Consolas,monosp
 const WORDS = {
 en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wrong PIN.',locked:'Too many wrong PINs: wait a minute.',lost:'Cannot reach the console.',failed:'Failed: ',done:'Done.',
   g_manage:'Manage',g_tools:'Tools',system:'System',sy_console:'Console',sy_network:'Network',sy_storage:'Storage',sy_battery:'Battery',sy_region:'Region',sy_country:'Country',sy_lang:'Language',sy_serial:'Serial number',sy_devid:'Device ID',sy_screens:'Screens',sy_sysver:'System version',sy_kernel:'Kernel',sy_mcu:'MCU firmware',sy_runas:'Running as',sy_uptime:'Up for',sy_netmask:'Netmask',sy_gateway:'Gateway',sy_signal:'Signal',sy_mac:'MAC address',sy_lease:'DHCP lease',sy_ftp:'FTP server',sy_web:'Web server',sy_conn:'Connected',sy_notconn:'Not connected',sy_port:'Port %n',sy_made:'Made',sy_speed:'Speed',sy_writable:'Writable',sy_cluster:'Cluster size',sy_freeof:'%a free of %b',sy_sd:'SD card',sy_voltage:'Voltage',sy_temp:'Temperature',sy_charger:'Charger',sy_plugged:'Plugged in',sy_unplugged:'Unplugged',sy_charging:'Charging',sy_onadapter:'On the charger, not charging',sy_onbat:'On battery',sy_chrate:'Charging rate',sy_drrate:'Draining rate',sy_fullin:'Full in',sy_emptyin:'Empty in',sy_level:'Level (0-5)',sy_measuring:'Measuring…',sy_watched:'Watched for',titles:'Titles',files:'Files',tickets:'Tickets',extdata:'Extra data',install:'Install',screen:'Screen',settings:'Settings',
-  fold:'Fold the menu',unfold:'Unfold the menu',forward:'Forward',upfolder:'Up one folder',places:'Shortcuts',pinned:'Yours',pinhint:'Right-click a folder to add it here.',pinit:'Add to the shortcuts',unpin:'Remove from the shortcuts',preview:'Preview',taken1:'"%s" is already on the console',takenn:'%n files are already on the console',onconsole:'On the console',newone:'The new one',replace:'Replace',keepboth:'Keep both',skip:'Skip',
+  fold:'Fold the menu',unfold:'Unfold the menu',forward:'Forward',upfolder:'Up one folder',places:'Shortcuts',pinned:'Yours',pinhint:'Drag a folder here, or right-click it, to add it.',hideplaces:'Hide the shortcuts',showplaces:'Show the shortcuts',pinit:'Add to the shortcuts',unpin:'Remove from the shortcuts',preview:'Preview',taken1:'"%s" is already on the console',takenn:'%n files are already on the console',onconsole:'On the console',newone:'The new one',replace:'Replace',keepboth:'Keep both',skip:'Skip',
   search:'Search',filter:'Filter',sort:'Sort',view:'View',list:'List',grid:'Grid',more:'More',reload:'Reload',close:'Close',cancel:'Cancel',ok:'OK',save:'Save',
   k_game:'Games',k_update:'Updates',k_dlc:'DLC',k_system:'System',k_all:'All',group:'Group updates and DLC',yes:'Yes',no:'No',chain:'Updates and DLC',kg1:'Game',back:'Back',ku1:'Update',media:'Medium',s_name:'Name',s_size:'Size',s_id:'Title ID',s_date:'Modified',kind:'Kind',
   loaded:'%a of %b',notitles:'Nothing matches.',loading:'Loading…',version:'Version',size:'Size',code:'Product code',publisher:'Publisher',id:'Title ID',type:'Type',path:'Path',modified:'Modified',
@@ -573,7 +582,7 @@ en:{pin:'Type the PIN shown on the console (Settings → Web server).',wrong:'Wr
   r_saved:'Remapping saved.',r_savedrestart:'Remapping saved: it changes when the console restarts.'},
 es:{pin:'Escribe el PIN que muestra la consola (Ajustes → Servidor web).',wrong:'PIN incorrecto.',locked:'Demasiados PIN incorrectos: espera un minuto.',lost:'No se puede contactar con la consola.',failed:'Error: ',done:'Hecho.',
   g_manage:'Gestionar',g_tools:'Herramientas',system:'Sistema',sy_console:'Consola',sy_network:'Red',sy_storage:'Almacenamiento',sy_battery:'Batería',sy_region:'Región',sy_country:'País',sy_lang:'Idioma',sy_serial:'Número de serie',sy_devid:'ID de dispositivo',sy_screens:'Pantallas',sy_sysver:'Versión del sistema',sy_kernel:'Kernel',sy_mcu:'Firmware MCU',sy_runas:'Se ejecuta como',sy_uptime:'Encendida desde hace',sy_netmask:'Máscara',sy_gateway:'Puerta de enlace',sy_signal:'Señal',sy_mac:'Dirección MAC',sy_lease:'Concesión DHCP',sy_ftp:'Servidor FTP',sy_web:'Servidor web',sy_conn:'Conectada',sy_notconn:'Sin conexión',sy_port:'Puerto %n',sy_made:'Fabricada',sy_speed:'Velocidad',sy_writable:'Escritura',sy_cluster:'Tamaño de clúster',sy_freeof:'%a libres de %b',sy_sd:'Tarjeta SD',sy_voltage:'Voltaje',sy_temp:'Temperatura',sy_charger:'Cargador',sy_plugged:'Conectado',sy_unplugged:'Desconectado',sy_charging:'Cargando',sy_onadapter:'En el cargador, sin cargar',sy_onbat:'Con batería',sy_chrate:'Ritmo de carga',sy_drrate:'Ritmo de descarga',sy_fullin:'Llena en',sy_emptyin:'Vacía en',sy_level:'Nivel (0-5)',sy_measuring:'Midiendo…',sy_watched:'Observada durante',titles:'Títulos',files:'Archivos',tickets:'Tickets',extdata:'Datos extra',install:'Instalar',screen:'Pantalla',settings:'Ajustes',
-  fold:'Plegar el menú',unfold:'Desplegar el menú',forward:'Adelante',upfolder:'Subir una carpeta',places:'Accesos',pinned:'Tuyos',pinhint:'Haz clic derecho en una carpeta para añadirla aquí.',pinit:'Añadir a los accesos',unpin:'Quitar de los accesos',preview:'Vista previa',taken1:'"%s" ya está en la consola',takenn:'%n archivos ya están en la consola',onconsole:'En la consola',newone:'El nuevo',replace:'Sustituir',keepboth:'Conservar los dos',skip:'Omitir',
+  fold:'Plegar el menú',unfold:'Desplegar el menú',forward:'Adelante',upfolder:'Subir una carpeta',places:'Accesos',pinned:'Tuyos',pinhint:'Arrastra una carpeta aquí, o haz clic derecho en ella, para añadirla.',hideplaces:'Ocultar los accesos',showplaces:'Mostrar los accesos',pinit:'Añadir a los accesos',unpin:'Quitar de los accesos',preview:'Vista previa',taken1:'"%s" ya está en la consola',takenn:'%n archivos ya están en la consola',onconsole:'En la consola',newone:'El nuevo',replace:'Sustituir',keepboth:'Conservar los dos',skip:'Omitir',
   search:'Buscar',filter:'Filtrar',sort:'Ordenar',view:'Vista',list:'Lista',grid:'Cuadrícula',more:'Más',reload:'Recargar',close:'Cerrar',cancel:'Cancelar',ok:'Aceptar',save:'Guardar',
   k_game:'Juegos',k_update:'Actualizaciones',k_dlc:'DLC',k_system:'Sistema',k_all:'Todos',group:'Agrupar actualizaciones y DLC',yes:'Sí',no:'No',chain:'Actualizaciones y DLC',kg1:'Juego',back:'Volver',ku1:'Actualización',media:'Soporte',s_name:'Nombre',s_size:'Tamaño',s_id:'ID de título',s_date:'Modificado',kind:'Tipo',
   loaded:'%a de %b',notitles:'No hay nada que coincida.',loading:'Cargando…',version:'Versión',size:'Tamaño',code:'Código de producto',publisher:'Editor',id:'ID de título',type:'Tipo',path:'Ruta',modified:'Modificado',
@@ -1114,18 +1123,16 @@ const SCREENS = [['g_manage'], ['titles','apps'], ['files','folder'], ['tickets'
 let current = '';
 function buildRail(){
   const r = $('rail'); r.textContent = ''; const favs = favScreens();
-  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi'+(favs.includes(k) ? ' prim' : ''), 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp', text:T[k]}));
+  for(const [k, icon] of SCREENS) r.append(icon ? h('button', {class:'navi'+(favs.includes(k) ? ' prim' : ''), 'data-s':k, onclick:() => { if(k===current && k==='files') location.hash = '#files'; else location.hash = '#'+(k==='files' && lastDir!=='/' ? 'files'+lastDir : k); }}, ic(icon), h('span', {text:T[k]}), h('span', {class:'cnt', id:'cnt_'+k})) : h('div', {class:'grp'+(r.children.length ? '' : ' top')}, h('span', {text:T[k]}), r.children.length ? null : h('button', {class:'foldbtn', id:'navfold', onclick:() => { store.set('slim', !store.get('slim', false)); sfx('tick'); foldRail(); }}, ic('chevron-left'))));
   r.append(h('button', {class:'navi more', id:'navmore', onclick:moreScreens}, h('span', {class:'ic'}), h('span')));
-  r.append(h('button', {class:'navi fold', id:'navfold', onclick:() => { store.set('slim', !store.get('slim', false)); sfx('tick'); foldRail(); }}, ic('chevron-left'), h('span')));
   foldRail(); markRail();
 }
 // Folded, the menu keeps only its icons, and their names show on hover.
 function foldRail(){
   const on = store.get('slim', false), b = $('navfold'), name = on ? T.unfold : T.fold;
   $('app').classList.toggle('slim', on);
-  setIcon(b.firstChild, on ? 'chevron-right' : 'chevron-left'); b.lastChild.textContent = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', String(!on));
+  setIcon(b.firstChild, on ? 'chevron-right' : 'chevron-left'); b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-expanded', String(!on));
   document.querySelectorAll('.navi[data-s]').forEach(n => { n.setAttribute('aria-label', T[n.dataset.s]); if(on) n.title = T[n.dataset.s]; else n.removeAttribute('title'); });
-  if(on) b.title = name; else b.removeAttribute('title');
 }
 function markRail(){
   document.querySelectorAll('.navi[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s===current));
@@ -1566,7 +1573,7 @@ function filesChrome(){
     h('div', {class:'fx'}, h('nav', {class:'places', id:'places', 'aria-label':T.places}), h('div', {class:'fmid'}, scroll, h('div', {class:'fstat', id:'fstat'}), zone), h('aside', {class:'fprev', id:'fprev', 'aria-label':T.preview})));
   scroll.oncontextmenu = e => { if(e.target.closest('.row')) return; e.preventDefault(); menu(e.clientX, e.clientY, folderMenu()); };
   scroll.onclick = e => { if(swallow){ swallow = false; return; } if(!e.target.closest('.row,.fhead') && sel.size){ sel.clear(); drawSel(); } };
-  setupDrop(scroll); setupMarquee(scroll);
+  setupDrop(scroll); setupMarquee(scroll); setupPinDrop($('places'));
   drawPlaces(); loadPlaces();
 }
 // ---- shortcuts: the usual folders that are there, and those pinned (kept on the console, so every browser shows them) ----
@@ -1587,11 +1594,12 @@ async function loadPlaces(){
   drawPlaces();
 }
 function usualFrom(files){ usual = USUAL.map(n => files.find(f => f.dir && f.name.toLowerCase()===n)).filter(Boolean).map(f => '/'+f.name+'/'); }
-function setPin(path, on){
+function setPin(paths, on){
+  paths = [].concat(paths); const same = (a, b) => a.toLowerCase()===b.toLowerCase();
   run(async () => {
     // What was not read is not written over.
     if(!placesAsked){ await loadPlaces(); if(!placesAsked) throw new ApiError(T.lost); }
-    const next = on ? [...pins, path] : pins.filter(p => p.toLowerCase()!==path.toLowerCase());
+    const next = on ? [...pins, ...paths.filter(p => !pinned(p))] : pins.filter(p => !paths.some(x => same(x, p)));
     await api('PUT', 'file', {path:PLACES_FILE}, new Blob([JSON.stringify(next, null, 1)], {type:'application/json'}));
     pins = next; drawPlaces(); drawPanel(); sfx('success');
   });
@@ -1599,14 +1607,29 @@ function setPin(path, on){
 const pinAction = path => pinned(path) ? ['x', T.unpin, () => setPin(path, false)] : ['star', T.pinit, () => setPin(path, true)];
 function placeList(){ return [['/', 'device-sd-card'], ...usual.map(p => [p, iconOf({dir:true, name:lastName(p)})])]; }
 function drawPlaces(){
-  const el = $('places'); if(!el) return; el.hidden = !(FV.places && midsize.matches); el.textContent = '';
+  const el = $('places'); if(!el) return; el.hidden = !midsize.matches; el.textContent = ''; el.classList.toggle('strip', !FV.places);
+  const name = FV.places ? T.hideplaces : T.showplaces;
+  const fold = h('button', {class:'foldbtn', id:'plfold', title:name, 'aria-label':name, 'aria-expanded':String(FV.places), onclick:() => { FV.places = !FV.places; store.set('f.places', FV.places); drawPlaces(); $('plfold').focus(); sfx('tick'); }}, ic(FV.places ? 'chevron-left' : 'chevron-right'));
+  // Folded there is only the arrow, not a strip of icons: the pinned folders share one.
+  if(!FV.places){ el.append(fold); return; }
   const item = (path, icon, mine) => {
     const b = h('button', {class:'pl'+(path===cwd ? ' on' : ''), title:path, onclick:() => { sfx('click'); goTo(path); }}, ic(icon), h('span', {text:lastName(path)}));
     if(mine) b.oncontextmenu = e => { e.preventDefault(); menu(e.clientX, e.clientY, [pinAction(path)]); };
     dropTarget(b, path); return b;
   };
-  el.append(h('div', {class:'lbl', text:T.places}), ...placeList().map(([p, i]) => item(p, i)), h('div', {class:'lbl', text:T.pinned}),
-    ...(pins.length ? pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)) : [h('div', {class:'none', text:T.pinhint})]));
+  el.append(h('div', {class:'lbl top'}, h('span', {text:T.places}), fold), ...placeList().map(([p, i]) => item(p, i)), h('div', {class:'lbl', text:T.pinned}),
+    h('div', {class:'pinbox'+(pins.length ? ' spare' : ''), text:T.pinhint}), ...pins.map(p => item(p, iconOf({dir:true, name:lastName(p)}), true)));
+}
+// A folder dragged here, anywhere but on a shortcut (there it moves into it), is pinned. What is dragged cannot be read
+// before the drop, so the rows leave their folders here.
+let dragDirs = [];
+function dragFolders(dirs){ dragDirs = dirs.filter(p => !pinned(p)); const el = $('places'); if(el){ el.classList.toggle('pinning', dragDirs.length>0); el.classList.remove('drop'); } }
+function setupPinDrop(el){
+  el.addEventListener('dragover', e => { if(!dragDirs.length) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if(!el.classList.contains('drop')){ el.classList.add('drop'); sfx('tick'); } });
+  // Over a shortcut its own drop shows instead.
+  el.addEventListener('dragover', e => { if(e.target.closest('.pl')) el.classList.remove('drop'); }, true);
+  el.addEventListener('dragleave', e => { if(!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
+  el.addEventListener('drop', e => { if(!dragDirs.length) return; e.preventDefault(); e.stopPropagation(); const dirs = dragDirs; dragFolders([]); setPin(dirs, true); });
 }
 const placesMenu = () => [...placeList().map(([p, i]) => [i, lastName(p), () => goTo(p)]), pins.length && '-', ...pins.map(p => ['star', lastName(p), () => goTo(p)])];
 // ---- a box drawn with the mouse selects what it touches (with Ctrl or Shift, besides what was) ----
@@ -1659,9 +1682,7 @@ function drawTools(){
     tool('arrows-sort', T.sort, e => menuAt(e.currentTarget, SORTS().map(([v,l,i]) => [FV.sort===v ? (FV.desc ? 'chevron-down' : 'chevron-up') : i, l, () => sortBy(v)]))),
     tool(FV.view==='grid' ? 'list' : 'layout-grid', T.view, e => { FV.view = FV.view==='grid' ? 'list' : 'grid'; store.set('f.view', FV.view); drawFiles(); drawTools(); sfx('tick'); }),
     roomy.matches && tool('info-circle', T.preview, () => { FV.panel = !FV.panel; store.set('f.panel', FV.panel); drawTools(); drawPanel(); sfx('tick'); }, FV.panel ? 'on' : ''),
-    // The pinned folders share one icon, so the shortcuts are not folded to a strip: they hide whole.
-    midsize.matches ? tool('star', T.places, () => { FV.places = !FV.places; store.set('f.places', FV.places); drawTools(); drawPlaces(); sfx('tick'); }, FV.places ? 'on' : '')
-      : tool('star', T.places, e => menuAt(e.currentTarget, placesMenu())),
+    !midsize.matches && tool('star', T.places, e => menuAt(e.currentTarget, placesMenu())),
     tool('dots', T.more, e => menuAt(e.currentTarget, folderMenu())),
     h('button', {class:'btn primary', onclick:e => menuAt(e.currentTarget, [['file', T.upload, () => pick(null, true, files => enqueue([...files].map(f => ({file:f, path:cwd+f.name}))))], ['folder', T.uploadFolder, pickFolder]])}, ic('upload', 16), T.upload)].filter(Boolean));
 }
@@ -1747,9 +1768,11 @@ function fileRow(f){
     if(!f.dir && names.length===1) e.dataTransfer.setData('DownloadURL', 'application/octet-stream:'+f.name+':'+location.origin+fileUrl(path));
     e.dataTransfer.effectAllowed = 'copyMove';
     names.forEach(n => fileRows.get(n) && fileRows.get(n).classList.add('dragging'));
+    // After this event: Chrome drops a drag whose page changes in it.
+    const dirs = entries.filter(x => x.dir && names.includes(x.name)).map(x => join(cwd, x.name)+'/'); setTimeout(() => dragFolders(dirs));
     toast(T.dropHint);
   };
-  r.ondragend = () => document.querySelectorAll('.row.dragging').forEach(x => x.classList.remove('dragging'));
+  r.ondragend = () => { setTimeout(() => dragFolders([])); document.querySelectorAll('.row.dragging').forEach(x => x.classList.remove('dragging')); };
   if(f.dir) dropTarget(r, path+'/');
   if(clip && clip.mode==='cut' && clip.paths.includes(path)) r.classList.add('cut');
   return r;

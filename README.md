@@ -87,6 +87,7 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 - Export, import and erase the save data of DS cartridges.
 - **Web page** (off until you turn it on in Settings): manage the console from your computer's browser (the SD card, titles with icons, saves,
   installing from files or URLs, saves and their backups to download, restore or delete, and the console's screens live with its buttons), in the console's own theme, protected by a PIN shown on the console. Plain HTTP, for your own network only.
+  Its Files work like a computer's file explorer: shortcuts on the left, columns to sort by, a preview on the right, drag and drop.
 
 <p align="center">
   <img src="docs/images/web-titles.png" width="560" alt="The web page: titles with their icons">
@@ -96,7 +97,6 @@ channel. Some tools need Luma3DS, as FBI's did (listed below).
 
 ### Files
 
-  Its Files work like a computer's file explorer: shortcuts on the left, columns to sort by, a preview on the right, drag and drop.
 - Browse the SD card (and the NAND under Advanced) with a file card on the top screen: size, type,
   dates, a CIA's contents. Copy, cut (move), rename, delete, new folder.
 - **Picture viewer** (PNG, JPEG, BMP, GIF, TGA, and the 3DS camera's 3D photos), **text viewer and

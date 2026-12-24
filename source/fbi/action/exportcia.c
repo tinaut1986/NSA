@@ -164,7 +164,7 @@ static bool action_export_cia_has_meta(export_cia_data* data) {
 }
 
 static void action_export_cia_twl_dir(export_cia_data* data, char* out, size_t size) {
-    snprintf(out, size, "/title/%08lx/%08lx/content/", (u32) (data->title->titleId >> 32), (u32) data->title->titleId);
+    fs_make_twl_content_dir(out, data->title->titleId, size);
 }
 
 static Result action_export_cia_twl_open(export_cia_data* data, u32 index, Handle* file) {

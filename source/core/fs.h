@@ -36,5 +36,9 @@ int fs_make_smdh_path(char* out, const char* name, size_t size);
 
 FS_MediaType fs_get_title_destination(u64 titleId);
 
+// The content folder of a DSi title in ARCHIVE_NAND_TWL_FS ("/title/00030004/<low>/content/"), from the title ID that AM
+// gives it: that memory keeps the DSi's own IDs, 00030004 for what AM calls 00048004.
+void fs_make_twl_content_dir(char* out, u64 titleId, size_t size);
+
 bool fs_filter_cias(void* data, const char* name, u32 attributes);
 bool fs_filter_tickets(void* data, const char* name, u32 attributes);

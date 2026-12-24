@@ -180,9 +180,14 @@ What `release` holds, in the order it was built:
   only says the archive is missing. The rest was tried in it with a made-up 5 MB title and a build that read the same folder
   from the SD card: the exported CIA and the one `fake_peer.py receive` got are what a separate script expects, byte for byte
   (contents, hashes, both save sizes, flag). Azahar does not list DSi programs either: the two actions were not seen in
-  Titles. **To try on the consoles**: reading the TWL NAND, the name in the file, installing the exported CIA (after deleting
-  the title, or on the other console) and starting the game, sending it to the other console with Install, one cut halfway
-  and retried, a receiver with an older NSA, no room for DSiWare there.
+  Titles. The 2DS (2026-12-25, `fix/dsiware-path`) showed that the folder was wrong: the TWL NAND keeps its titles under the DSi's
+  IDs (/title/00030004/<low>), not AM's 00048004, so every export failed (C8804478). With `fs_make_twl_content_dir` a real
+  DSiWare game exports with its name in the file, and its program's SHA-256 is the one in Nintendo's own TMD; a copy of it
+  under another ID installed from NSA, and exported again it is the same file byte for byte; both actions show in Titles.
+  The TMD's SRL flag (0x1A6) is the header's 0x1C (3 there), as the DS forwarder writes it; Nintendo's TMD has 0.
+  **To try on the consoles**: starting the installed copy, sending it to the other console with Install (on the 2DS the
+  title was read and offered, with no receiver to take it), one cut halfway and retried, a receiver with an older NSA, no
+  room for DSiWare there.
   Left for later: its saves (public.sav, private.sav), and several DSiWare titles in one batch (a batch installs on the SD card;
   the web page can tick them, and the console says they go one at a time).
 - [ ] System -> Hardware tests: **Microphone and speakers** and **LEDs** (2026-12-24, `feat/mic-test`; a user asked for the
@@ -468,10 +473,13 @@ What `release` holds, in the order it was built:
 - [x] DS forwarder that replaces another (2026-11-26, `fix/nds-forwarder-replace`; issue #56: two .nds, one icon). The
   forwarder's title ID comes from the game code, so two files with the same code (a copy, a patched game, a romhack) share
   it and the second replaced the first, while the question only said "This game already has an icon". Now, when a title
-  with that ID is installed, NSA reads which file it starts (its SRL in TWL NAND, /title/00048004/<low>/content/*.app, at
+  with that ID is installed, NSA reads which file it starts (its SRL in TWL NAND, /title/00030004/<low>/content/*.app, at
   the template's gamepath_location): the same file keeps that question; another one says which and that its icon goes;
   unknown (no template yet, a forwarder made by another tool) says one with the game's code exists, maybe for another
   file. The owner tried it on the New 3DS XL (2026-11-26): it works.
+- [ ] That question again (2026-12-25, `fix/dsiware-path`): it looked in /title/00048004, which the TWL NAND does not have, so
+  the installed forwarder's file was never read and the question was always the "unknown" one. **To try**: a forwarder of the
+  same .nds again ("already has an icon") and of another .nds with the same code (says which one its icon replaces).
 - [ ] A folder's size and what takes the room (2026-11-25, `feat/folder-size`, cut from `feat/menu-grid`; issue #55,
   "Calculate folder size" and 3dsDirStat). "Calculate size" in a folder's actions (an item of the list, or the folder
   shown, with X) counts everything in it on a thread (`foldersize.c`, below the UI's priority, 32 levels at most): the
@@ -1970,7 +1978,7 @@ is asked as the loader asks: the loader's `PxiPM` session (shared the same way) 
 gives the exheader, then it is unregistered. An application or demo whose size can not be read is not exported.
 
 **DSiWare** (00048004...): its program (an SRL, no NCCH) lies as it is in the TWL NAND,
-`/title/00048004/<low>/content/<id>.app`, and fs:USER opens that archive, so no borrowed session is needed. The one .app of
+`/title/00030004/<low>/content/<id>.app` (the DSi's own title ID, `fs_make_twl_content_dir`), and fs:USER opens that archive, so no borrowed session is needed. The one .app of
 the folder is content 0; with several, AM's list says which is which. The TMD takes both save sizes (0x238, 0x23C) and the
 flag (0x1C) from the SRL's header, and there is no meta (no SMDH). To another console it goes as **its CIA, made while it is
 sent** (the ordered CIA of a batch, but `TRANSFER_KIND_FILE` for the receiver), after reading it once for the hashes: a title

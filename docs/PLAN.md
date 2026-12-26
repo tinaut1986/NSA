@@ -174,6 +174,14 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] The web page and the game card (2026-12-26, `fix/web-card-titles`, #79: a New 2DS XL on v1.1.13 had an **ARM9** data
+  abort, PC 0807760C, right after the PIN, as the page listed the titles). **The cause is not confirmed**: asked in the issue
+  for the card in the slot, DSiWare and the dump (`/luma/dumps/arm9/`). The page asked AM for the card's titles without looking
+  at the slot, and for a DSiWare title's icon as if it were a 3DS one; the Titles screen does neither. Now the page, its bulk
+  actions and Button remapping's list ask AM about the card only when it is a 3DS one, and DSiWare's SMDH is not opened.
+  **To try, in this order** (a crash of the ARM9 needs the console restarted by hand): the page's Titles with the slot empty,
+  with a 3DS card (listed, with its icon), with a DS card or flashcart (nothing listed for it, no crash); Button remapping's
+  list with each; a DSiWare title in the page.
 - [ ] DSiWare titles exported as a CIA and sent to another 3DS (2026-12-24, `feat/dsiware-export`; asked by a user). Both are
   in a DSiWare title's actions in Titles (00048004... only, not the console's own DSi programs) and work from the web page
   too, which offered them before and could not. See "Export an installed title as a CIA". Azahar has no TWL NAND: there it

@@ -1271,6 +1271,11 @@ typedef struct {
 static bool rv_title_installed(u64 titleId, FS_MediaType* media) {
     static const FS_MediaType medias[] = {MEDIATYPE_SD, MEDIATYPE_NAND, MEDIATYPE_GAME_CARD};
     for(u32 i = 0; i < COUNT_OF(medias); i++) {
+        // AM is only asked about a card that is there and is a 3DS one.
+        if(medias[i] == MEDIATYPE_GAME_CARD && task_titles_card_state() != TASK_CARD_CTR) {
+            continue;
+        }
+
         AM_TitleEntry entry;
         if(R_SUCCEEDED(AM_GetTitleInfo(medias[i], 1, &titleId, &entry))) {
             *media = medias[i];

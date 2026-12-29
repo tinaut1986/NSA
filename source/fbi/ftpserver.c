@@ -69,7 +69,7 @@ static u32 ftp_send_chunk = FTP_SEND_CHUNK;
 // dropped, and its system tries again 1 s later, then 3 and 7 (ten at the same instant with a queue of 4: four connected
 // in 0.1 s, four in 1 s, two in 3 s): the seconds of issue #36. So clients must not wait here (FTP_MAX_SESSIONS); a
 // longer queue is no way out: with 10 (ftpd's), some bursts left the console's whole network without an answer, other
-// programs' included, until a restart (New 3DS XL, 2026-12-29).
+// programs' included, until a restart (New 3DS XL, 2026-12-29; the cause is not proven).
 #define FTP_LISTEN_QUEUE 6
 #define FTP_RESERVE_MS 3000
 #define FTP_LIST_BUFFER (8 * 1024)

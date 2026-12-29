@@ -21,7 +21,7 @@
 //                               ZR, START, SELECT, UP, DOWN, LEFT, RIGHT; "A+R")
 //   SITE TAP <x> <y> [n]     -> touches the bottom screen
 //
-// Port 5021 by default, passive data ports 5022-5085 whatever the port: clear of Remote Install's "Receive
+// Port 5021 by default, passive data ports 5041-5085 whatever the port: clear of Remote Install's "Receive
 // URLs" (5000, where FBI's PC tools send) and of the console to console ports (5001 discovery, 5002 transfers).
 // Settings -> FTP port also offers 5000 (ftpd's, issue #57: a client's saved connection works as it is) and 21 (FTP's
 // own). On 5000 the server pauses while "Receive from a computer" is open and comes back when it closes.

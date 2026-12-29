@@ -1056,8 +1056,16 @@ What `release` holds, in the order it was built:
   show on their consoles): `sdmc:/nsa/ftp-log.txt`, a line for each command with the time of each step, for each client that
   comes or goes, and every 5 s for the console (`source/core/ftplog.h`). Kept in memory (256 KB) and written by a thread of its
   own after 3 s without commands or transfers; 1 MB, then `ftp-log-old.txt`. File names are codes, no addresses, no
-  passwords. On with `make FTPLOG=1` (for a beta made for this), else while `sdmc:/nsa/ftplog.flag` exists. To do: measure Dolphin with
-  the log and without it on both consoles; publish only when the owner says so.
+  passwords. On with `make FTPLOG=1` (for a beta made for this), else while `sdmc:/nsa/ftplog.flag` exists. Claude, 2026-12-29,
+  Dolphin on Kubuntu: refresh about 0.5 s with it and without it on the New 3DS XL, 1.3-1.5 s with and 1.5-1.7 s without on
+  the 2DS (two slow ones there without it, below). To publish as a beta only when the owner says so.
+- [ ] What that log found on the 2DS (2026-12-29, issue #36): (1) **the background music**, on by default: some 15 s after NSA
+  starts, the next song is ready and went to the card in one write, and the FTP got no answer from the card meanwhile (1.6 s, twice in
+  DEBUG, which also keeps a WAV; 3 starts of 3). Now in 32 KB pieces with a pause (`bg_cache_write`): 0.74 s at most in 3 starts. Not
+  measured on the New 3DS. NSA starts again after a 3dsx, so this fits the report, but it is not confirmed that it is its cause. (2) At
+  times, with five clients at once, one data connection takes 3 s to open (the client's SYN goes unanswered twice) while the others go
+  on: 3 in some 8000. Not the passive port coming back soon (six ports, `SITE PASVPORTS`: none in 542), nor shown to be the
+  sockets' buffers. Cause not known. On an Old 3DS it takes one of the two data connections for those 3 s.
 - [ ] FTP with Dolphin, measured against ftpd (2026-12-29, `fix/ftp-dolphin-like-ftpd`; issue #36). Changes: ten sessions on a
   New 3DS (an Old one keeps five, and two data connections at once); a session waits for free sockets before it opens a
   data port; listings take type and size from the directory entry and go out in 8 KB sends; the 226 goes before the gentle

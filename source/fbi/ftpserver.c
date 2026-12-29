@@ -119,6 +119,9 @@ static u32 ftp_ip = 0;
 static char ftp_status[48] = "Off";
 static u16 ftp_port = FTP_SERVER_PORT;   // The port bound by the last start.
 static unsigned ftp_next_pasv = 0;
+// The passive ports in use (SITE PASVPORTS, DEBUG, to compare).
+static volatile unsigned ftp_pasv_first = FTP_PASV_FIRST;
+static volatile unsigned ftp_pasv_count = FTP_PASV_COUNT;
 
 // The sessions' list, the data counters and the PASV ports; installs (SITE INSTALL, the web page) one at a time; the
 // main thread's errands (SITE SCREENSHOT, SITE TEST) one at a time.
@@ -556,9 +559,9 @@ static int ftp_open_pasv(ftp_session* s) {
     s->step.reserved = svcGetSystemTick() - asked;
 
     u64 start = osGetTime();
-    for(unsigned attempt = 0; attempt < FTP_PASV_COUNT; attempt++) {
+    for(unsigned attempt = 0; attempt < 64; attempt++) {
         LightLock_Lock(&ftp_lock);
-        unsigned port = FTP_PASV_FIRST + (ftp_next_pasv++ % FTP_PASV_COUNT);
+        unsigned port = ftp_pasv_first + (ftp_next_pasv++ % ftp_pasv_count);
         LightLock_Unlock(&ftp_lock);
 
         // The app's sockets may be all taken for a moment (the web page, a download).
@@ -1707,6 +1710,17 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
         }
 
         ftp_reply(s, "200 The passive socket's buffers: %lu KB (0: the system's) (SITE PASVBUF <KB>).", ftp_pasv_buffer_kb);
+        return;
+    }
+
+    if(NSA_DEBUG && strcmp(sub, "PASVPORTS") == 0) {
+        unsigned first = 0, count = 0;
+        if(sscanf(path != NULL ? path : "", "%u %u", &first, &count) == 2 && first >= 1024 && count > 0 && first + count <= 65536) {
+            ftp_pasv_first = first;
+            ftp_pasv_count = count;
+        }
+
+        ftp_reply(s, "200 Passive ports %u-%u (SITE PASVPORTS <first> <count>).", ftp_pasv_first, ftp_pasv_first + ftp_pasv_count - 1);
         return;
     }
 

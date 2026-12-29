@@ -83,8 +83,10 @@ static u32 ftp_send_chunk = FTP_SEND_CHUNK;
 #define FTP_EVICT_WAIT_MS 1000
 // How long a session looks for its client's next command itself before it parks (ftp_wait_command_poll).
 #define FTP_SPIN_MS 50
-#define FTP_PASV_FIRST 5022   // Whatever the control port: none of the choices falls in 5022-5085.
-#define FTP_PASV_COUNT 64
+// Whatever the control port: none of the choices falls in 5022-5085. Not 5040: the owner's Luma fork listens there
+// (Rosalina's remote control), bind() does not fail, and the client gets that server instead of its data.
+#define FTP_PASV_FIRST 5041
+#define FTP_PASV_COUNT 45
 
 #define NSA_TITLE_ID (0x0004000000000000ULL | ((u64) APP_UNIQUE_ID << 8))
 

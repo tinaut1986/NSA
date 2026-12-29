@@ -18,6 +18,7 @@ typedef enum {
 } backdrop_style;
 
 void backdrop_set(backdrop_style style);
+backdrop_style backdrop_get();
 // A style is chosen (moving or not).
 bool backdrop_enabled();
 // True while it moves: the UI then draws every frame.

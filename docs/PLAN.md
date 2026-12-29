@@ -46,6 +46,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | Branch / tag | State |
 |---|---|
 | `staging` | **Untested work** (since 2026-11-07): topic branches merge here until the owner tries them on a console, then `staging` goes into `release`. Holds `release` plus what is under "Pending tests" from that date. |
+| `feat/animated-battery` | The charging battery moves like the chosen background (`widget_battery_charging`; no background: a band of light). Merged into `staging` 2026-12-29. Seen in Azahar, day and night, and at 100 % on the New 3DS XL; the animation (below 100 %, plugged in) still to be seen on a console. |
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |

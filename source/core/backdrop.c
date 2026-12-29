@@ -231,6 +231,10 @@ void backdrop_set(backdrop_style style) {
     backdrop_last = 0;
 }
 
+backdrop_style backdrop_get() {
+    return backdrop_style_now;
+}
+
 bool backdrop_enabled() {
     return backdrop_style_now != BACKDROP_OFF;
 }

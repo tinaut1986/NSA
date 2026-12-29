@@ -1005,6 +1005,12 @@ static bool web_parse_title(web_request* r, title_info* title) {
     title->titleId = strtoull(id, NULL, 16);
     title->mediaType = strcmp(media, "nand") == 0 ? MEDIATYPE_NAND : strcmp(media, "card") == 0 ? MEDIATYPE_GAME_CARD : MEDIATYPE_SD;
 
+    // As in web_api_titles: AM is only asked about a card that is there and is a 3DS one.
+    if(title->mediaType == MEDIATYPE_GAME_CARD && task_titles_card_state() != TASK_CARD_CTR) {
+        web_send_error(r, 404, "no such title");
+        return false;
+    }
+
     AM_TitleEntry entry;
     if(R_FAILED(AM_GetTitleInfo(title->mediaType, 1, &title->titleId, &entry))) {
         web_send_error(r, 404, "no such title");
@@ -1038,10 +1044,16 @@ static int web_compare_ids(const void* a, const void* b) {
 }
 
 // Fast: ids, kind, version and size only. The names and icons come title by title.
+// The game card only when it is a 3DS one, as the Titles screen does: a DS card has no titles for AM to list, and asking
+// anyway is the suspect of a Process9 (ARM9) crash (#79).
 static void web_api_titles(web_request* r) {
     json_t* list = json_array();
     static const FS_MediaType media[3] = {MEDIATYPE_SD, MEDIATYPE_NAND, MEDIATYPE_GAME_CARD};
     for(u32 m = 0; m < 3; m++) {
+        if(media[m] == MEDIATYPE_GAME_CARD && task_titles_card_state() != TASK_CARD_CTR) {
+            continue;
+        }
+
         u32 count = 0;
         if(R_FAILED(AM_GetTitleCount(media[m], &count)) || count == 0) {
             continue;
@@ -1073,8 +1085,12 @@ static void web_api_titles(web_request* r) {
     web_send_json(r, 200, json_pack("{s:b,s:o}", "ok", 1, "titles", list));
 }
 
-// The title's SMDH, or NULL.
+// The title's SMDH, or NULL (a DSiWare title has none: it is not opened as a 3DS title).
 static SMDH* web_read_smdh(title_info* title) {
+    if(title_kind_of(title->titleId) == TITLE_KIND_DSIWARE) {
+        return NULL;
+    }
+
     static const u32 filePath[5] = {0x00000000, 0x00000000, 0x00000002, 0x6E6F6369, 0x00000000};
     u32 archivePath[4] = {(u32) (title->titleId & 0xFFFFFFFF), (u32) ((title->titleId >> 32) & 0xFFFFFFFF), title->mediaType, 0x00000000};
 

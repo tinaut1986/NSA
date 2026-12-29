@@ -1052,6 +1052,18 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- [ ] FTP with Dolphin, measured against ftpd (2026-12-29, `fix/ftp-dolphin-like-ftpd`; issue #36). Changes: ten sessions on a
+  New 3DS (an Old one keeps five, and two data connections at once); a session waits for free sockets before it opens a
+  data port; listings take type and size from the directory entry and go out in 8 KB sends; the 226 goes before the gentle
+  close; path resolving no longer shares a static buffer between the sessions' threads (it could mix two paths); the
+  passive ports are 5041-5085, clear of 5040 (the owner's Luma remote control: one listing in 64 hung for 15 s there, only
+  on the owner's consoles). DEBUG: `SITE FTPLIMITS`. Real Dolphin (Kubuntu, through a logging relay): New 3DS XL, refresh of
+  ~16 files about 0.5 s before and after, 1.2-2.5 s with the original ftpd 3.2.2. 2DS, ~20 files: 1.4-2.8 s before,
+  1.6-2.9 s now; a 2 MB upload 6.1-6.7 s (one of four failed) before, 3.0-5.4 s now; four replies with an error before,
+  none now. **The slowness of the report was not reproduced**, so #36 stays open. Seen once: after NSA restarts, Dolphin
+  (KIO) logs in again and lists without its CWD, so it gets the SD's root and the folder's new file does not show until
+  the next refresh. Not tried: closing idle sessions over five on a New 3DS while Dolphin still uses them (the same could
+  happen), ftpd on the 2DS, the web page during transfers on the 2DS.
 - [ ] FTP sessions on Linux and the Old 3DS (2026-12-11, `fix/ftp-more-sessions`; issue #36, Phibonacci: on Linux
   Dolphin's actions took a few seconds half the time). Seen through a logging proxy with Dolphin on Linux (KIO 6.6): KIO
   opens five connections per host in each process, Dolphin's own (which stat every file for the previews) and the

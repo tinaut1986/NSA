@@ -26,6 +26,7 @@
 #include "settings.h"
 #include "../core/backdrop.h"
 #include "../core/core.h"
+#include "../core/ftplog.h"
 #include "../core/minire.h"
 #include "../core/speedlog.h"
 #include "../core/unarchive.h"
@@ -174,9 +175,47 @@ typedef struct {
     volatile bool parked;
     volatile bool woken;
     LightEvent wake;
+    // For the log (ftplog.h): which client, when its last answer ended, and the command under way. Ticks, 0 for a step it did not have.
+    u32 id;
+    u64 answered;
+    struct {
+        u64 start;
+        u64 reserved;     // Waited for free sockets (ftp_reserve_data).
+        u64 accepting;    // When it began to wait for the data connection,
+        u64 accepted;     // and when that came.
+        u64 closing;      // When the data was all sent or received.
+        u64 replied;      // When the last answer was sent.
+        u64 disk;         // Inside the card's calls of a RETR or STOR, in all
+        u64 diskMax;      // and the longest.
+        u64 waitMax;      // The longest wait for the network of a RETR or STOR.
+        u64 bytes;
+        u32 entries;
+        int code;         // The last answer.
+    } step;
 } ftp_session;
 
 static ftp_session* ftp_sessions[FTP_MAX_SESSIONS];
+
+// For the log's line about the console (ftp_log_state): since the last one.
+static u32 ftp_next_id = 0;
+static volatile u32 ftp_log_commands = 0;
+static u64 ftp_log_state_at = 0;
+static u64 ftp_log_looked = 0;     // When the server's thread last looked at the sockets,
+static u64 ftp_log_gap = 0;        // the longest it took to look again
+static u64 ftp_log_poll = 0;       // and its longest poll().
+
+static void ftp_log_disk(ftp_session* s, u64 ticks) {
+    s->step.disk += ticks;
+    if(ticks > s->step.diskMax) {
+        s->step.diskMax = ticks;
+    }
+}
+
+static void ftp_log_wait(ftp_session* s, u64 ticks) {
+    if(ticks > s->step.waitMax) {
+        s->step.waitMax = ticks;
+    }
+}
 
 // ---- sockets ----
 
@@ -290,7 +329,10 @@ static bool ftp_reply(ftp_session* s, const char* fmt, ...) {
 
     line[n++] = '\r';
     line[n++] = '\n';
-    return ftp_send_all(s->ctrl, line, (size_t) n);
+    bool ok = ftp_send_all(s->ctrl, line, (size_t) n);
+    s->step.code = atoi(line);
+    s->step.replied = svcGetSystemTick();
+    return ok;
 }
 
 // The session's transfer buffer, allocated the first time one needs it; false (and 451 sent) when there is no memory.
@@ -509,7 +551,9 @@ static u32 ftp_pasv_buffer_kb = 32;
 
 static int ftp_open_pasv(ftp_session* s) {
     ftp_close_pasv(s);
+    u64 asked = svcGetSystemTick();
     ftp_reserve_data(s);
+    s->step.reserved = svcGetSystemTick() - asked;
 
     u64 start = osGetTime();
     for(unsigned attempt = 0; attempt < FTP_PASV_COUNT; attempt++) {
@@ -565,6 +609,7 @@ static int ftp_accept_data(ftp_session* s) {
     // the listening socket and reset the connection that was coming in (425 to the client): keep at it until the time
     // is up instead.
     int fd = -1;
+    s->step.accepting = svcGetSystemTick();
     u64 deadline = osGetTime() + FTP_DATA_ACCEPT_MS;
     while(fd < 0 && ftp_run) {
         u64 now = osGetTime();
@@ -582,6 +627,7 @@ static int ftp_accept_data(ftp_session* s) {
         }
     }
 
+    s->step.accepted = svcGetSystemTick();
     ftp_close_socket(&s->pasv);
     if(fd < 0) {
         s->reserved = false;
@@ -605,6 +651,7 @@ static int ftp_accept_data(ftp_session* s) {
 // close its side, as ftpd does: that wait costs a trip over the Wi-Fi, and up to 2 s with a client that closes only
 // once it has the answer.
 static void ftp_close_data(ftp_session* s, int* fd, const char* reply) {
+    s->step.closing = svcGetSystemTick();
     shutdown(*fd, SHUT_WR);
     ftp_reply(s, "%s", reply);
     net_close_gently(*fd);
@@ -878,6 +925,8 @@ static void ftp_cmd_list(ftp_session* s, const char* arg, list_kind kind) {
 
         memcpy(out + used, line, n);
         used += n;
+        s->step.bytes += n;
+        s->step.entries++;
     }
 
     ok = ok && ftp_send_all(data, out, used);
@@ -929,6 +978,11 @@ static void ftp_cmd_retr(ftp_session* s, const char* arg) {
     ftp_resolve_path(s, arg, vpath, sizeof(vpath));
     ftp_real_path(vpath, rpath, sizeof(rpath));
 
+    // The log with its last lines.
+    if(strcmp(vpath, FTPLOG_PATH + 5) == 0) {
+        ftplog_flush();
+    }
+
     bool zero = strncmp(vpath, FTP_DEV_ZERO, strlen(FTP_DEV_ZERO)) == 0;
     u64 size = 0;
     FILE* f = NULL;
@@ -965,7 +1019,7 @@ static void ftp_cmd_retr(ftp_session* s, const char* arg) {
     size -= rest;
 
     // NSA's own speed traces are read while something transfers (tools/speed_tests.py): never the turn for them.
-    bool traces = strcmp(vpath, APP_DATA_DIR "speed-log.txt") == 0;
+    bool traces = strcmp(vpath, APP_DATA_DIR "speed-log.txt") == 0 || strcmp(vpath, FTPLOG_PATH + 5) == 0;
     if(!traces && (zero || size >= FTP_TURN_MIN_RETR) && !ftp_take_turn(s, vpath, size, false)) {
         if(f != NULL) {
             fclose(f);
@@ -1003,15 +1057,20 @@ static void ftp_cmd_retr(ftp_session* s, const char* arg) {
         } else {
             u64 start = speedlog_ticks();
             n = fread(s->io, 1, FTP_IO_SIZE, f);
-            speedlog_disk(log, n, speedlog_ticks() - start);
+            start = speedlog_ticks() - start;
+            speedlog_disk(log, n, start);
+            ftp_log_disk(s, start);
         }
 
         if(n == 0) {
             break;
         }
 
+        u64 start = speedlog_ticks();
         ok = ftp_send_logged(data, s->io, n, log);
+        ftp_log_wait(s, speedlog_ticks() - start);
         sent += n;
+        s->step.bytes = sent;
         xferturn_progress(s->turn, sent);
     }
 
@@ -1119,7 +1178,9 @@ static void ftp_cmd_stor(ftp_session* s, const char* arg, bool append) {
     for(;;) {
         u64 start = speedlog_ticks();
         bool ready = ftp_wait_data(data, POLLIN, 30000);
-        speedlog_wait(log, speedlog_ticks() - start);
+        start = speedlog_ticks() - start;
+        speedlog_wait(log, start);
+        ftp_log_wait(s, start);
         if(!ready) {
             ok = false;
             break;
@@ -1158,7 +1219,9 @@ static void ftp_cmd_stor(ftp_session* s, const char* arg, bool append) {
                 written = fwrite(from, 1, n, f) == n;
             }
 
-            speedlog_disk(log, (u64) r, speedlog_ticks() - start);
+            start = speedlog_ticks() - start;
+            speedlog_disk(log, (u64) r, start);
+            ftp_log_disk(s, start);
             if(!written) {
                 ok = false;
                 break;
@@ -1167,6 +1230,7 @@ static void ftp_cmd_stor(ftp_session* s, const char* arg, bool append) {
 
         ftp_done += (u64) r;
         received += (u64) r;
+        s->step.bytes = received;
         xferturn_progress(s->turn, received);
     }
 
@@ -1179,7 +1243,9 @@ static void ftp_cmd_stor(ftp_session* s, const char* arg, bool append) {
         ok = false;
     }
 
-    speedlog_disk(log, 0, speedlog_ticks() - start);
+    start = speedlog_ticks() - start;
+    speedlog_disk(log, 0, start);
+    ftp_log_disk(s, start);
     ftp_release_turn(s);
     speedlog_end(log, ok);
     if(cia) {
@@ -2256,11 +2322,105 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
     }
 }
 
+// The command's line in the log: "#<client> <command> <path> <code> <ms>", then only the steps that took any time. "after"
+// is how long the client took to send it since its last answer; "open" is what came before the data connection (the card,
+// mostly), "accept" how long the client took to connect to it, "data" the sending or receiving, "answer" the last answer
+// and "close" the wait for the client to close its side (it already has its answer).
+static void ftp_log_command(ftp_session* s, const char* command, const char* arg, const char* cwd) {
+    u64 now = svcGetSystemTick();
+    u64 answered = s->answered;
+    s->answered = s->step.replied != 0 ? s->step.replied : now;
+    ftplog_busy();
+    if(!ftplog_on()) {
+        return;
+    }
+
+    ftp_log_commands++;
+
+    // Names become codes; what is not a name the server knows is not written (a password is never either).
+    static const char* const paths[] = {"CWD", "LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "SIZE", "MDTM", "DELE", "RMD", "XRMD", "MKD", "XMKD",
+                                        "RNFR", "RNTO"};
+    static const char* const plain[] = {"USER", "PASS", "SYST", "FEAT", "OPTS", "TYPE", "MODE", "STRU", "NOOP", "REST", "ALLO", "PWD", "XPWD", "CDUP",
+                                        "PASV", "EPSV", "SITE", "QUIT"};
+    char what[200] = "";
+    bool known = false;
+    for(size_t i = 0; i < sizeof(plain) / sizeof(*plain); i++) {
+        known = known || strcmp(command, plain[i]) == 0;
+    }
+
+    for(size_t i = 0; i < sizeof(paths) / sizeof(*paths); i++) {
+        if(strcmp(command, paths[i]) != 0) {
+            continue;
+        }
+
+        known = true;
+        const char* name = arg;
+        char options[16] = "";
+        if(name[0] == '-' && (command[0] == 'L' || command[0] == 'N' || command[0] == 'M')) {
+            const char* space = strchr(name, ' ');
+            snprintf(options, sizeof(options), "%.*s ", (int) strcspn(name, " "), name);
+            name = space != NULL ? space + 1 : "";
+        }
+
+        // From the folder the command found: a CWD has already changed it.
+        char joined[FTP_PATH_MAX + FTP_LINE_MAX];
+        if(name[0] == '/') {
+            snprintf(joined, sizeof(joined), "%s", name);
+        } else {
+            snprintf(joined, sizeof(joined), "%s/%s", strcmp(cwd, "/") == 0 ? "" : cwd, name);
+        }
+
+        size_t n = (size_t) snprintf(what, sizeof(what), " %s", options);
+        ftplog_path(joined, what + n, sizeof(what) - n);
+    }
+
+    char steps[200];
+    size_t n = 0;
+    steps[0] = '\0';
+    u64 data = s->step.accepted != 0 ? s->step.accepted : 0;
+    const struct {
+        const char* name;
+        u32 ms;
+    } parts[] = {
+            {"after", answered != 0 ? ftplog_ms(s->step.start - answered) : 0},
+            {"sockets", ftplog_ms(s->step.reserved)},
+            {"open", s->step.accepting != 0 ? ftplog_ms(s->step.accepting - s->step.start) : 0},
+            {"accept", data != 0 ? ftplog_ms(data - s->step.accepting) : 0},
+            {"data", data != 0 && s->step.closing != 0 ? ftplog_ms(s->step.closing - data) : 0},
+            {"answer", s->step.closing != 0 ? ftplog_ms(s->step.replied - s->step.closing) : 0},
+            {"close", s->step.closing != 0 ? ftplog_ms(now - s->step.replied) : 0},
+            {"card", ftplog_ms(s->step.disk)},
+            {"card-max", ftplog_ms(s->step.diskMax)},
+            {"net-max", ftplog_ms(s->step.waitMax)},
+            {"entries", s->step.entries}
+    };
+
+    for(size_t i = 0; i < sizeof(parts) / sizeof(*parts) && n < sizeof(steps); i++) {
+        if(parts[i].ms > 0) {
+            n += (size_t) snprintf(steps + n, sizeof(steps) - n, " %s=%lu", parts[i].name, parts[i].ms);
+        }
+    }
+
+    if(s->step.bytes > 0 && n < sizeof(steps)) {
+        snprintf(steps + n, sizeof(steps) - n, " bytes=%llu", s->step.bytes);
+    }
+
+    u32 total = ftplog_ms((s->step.replied > s->step.start ? s->step.replied : now) - s->step.start);
+    ftplog_line("#%lu %s%s %d %lums%s", s->id, known ? command : "(unknown)", what, s->step.code, total, steps);
+}
+
 static void ftp_handle_session(ftp_session* s) {
     ftp_reply(s, "220 " APP_NAME " FTP. SD card root; " APP_NAME "'s files are in " APP_DATA_DIR);
 
     char line[FTP_LINE_MAX];
+    char cwd[FTP_PATH_MAX];
+    s->answered = svcGetSystemTick();
     while(ftp_run && ftp_read_line(s, line, sizeof(line))) {
+        memset(&s->step, 0, sizeof(s->step));
+        s->step.start = svcGetSystemTick();
+        ftplog_busy();
+        string_copy(cwd, s->cwd, sizeof(cwd));
+
         char* arg = strchr(line, ' ');
         if(arg != NULL) {
             *arg++ = '\0';
@@ -2386,10 +2546,13 @@ static void ftp_handle_session(ftp_session* s) {
             ftp_cmd_site(s, arg);
         } else if(strcmp(line, "QUIT") == 0) {
             ftp_reply(s, "221 Bye.");
+            ftp_log_command(s, line, arg, cwd);
             break;
         } else {
             ftp_reply(s, "502 Not implemented.");
         }
+
+        ftp_log_command(s, line, arg, cwd);
     }
 
     ftp_close_pasv(s);
@@ -2404,6 +2567,8 @@ static void ftp_session_free(ftp_session* s) {
 static void ftp_session_thread(void* arg) {
     ftp_session* s = (ftp_session*) arg;
     ftp_handle_session(s);
+    ftplog_line("#%lu gone: %s, silent for %lu ms", s->id, s->evict ? "sent away to make room" : !ftp_run ? "server stopping" : "left or timed out",
+                s->answered != 0 ? ftplog_ms(svcGetSystemTick() - s->answered) : 0);
     if(s->evict) {
         // Idle, nothing unsent: closing gently would wait (up to 2 s) for a client that has left its side open,
         // and the new client is waiting for this place. The 421 tells the client why (RFC 959: the service closes the
@@ -2467,7 +2632,13 @@ static bool ftp_watch(bool* listen) {
 
     LightLock_Unlock(&ftp_lock);
     // A session may have left between the list and the poll() (its socket closed): the next call goes without it.
-    if(n == 0 || poll(fds, n, 0) <= 0) {
+    u64 looked = svcGetSystemTick();
+    int ready = n > 0 ? poll(fds, n, 0) : 0;
+    u64 took = svcGetSystemTick() - looked;
+    ftp_log_poll = took > ftp_log_poll ? took : ftp_log_poll;
+    ftp_log_gap = ftp_log_looked != 0 && looked - ftp_log_looked > ftp_log_gap ? looked - ftp_log_looked : ftp_log_gap;
+    ftp_log_looked = looked;
+    if(ready <= 0) {
         return active;
     }
 
@@ -2598,16 +2769,51 @@ static u32 ftp_trim_sessions() {
     return count;
 }
 
+// Every few seconds with commands, how the console was doing: the clients and data connections open, the Wi-Fi, and how long
+// the server's thread took to look at the sockets again ("gap": a parked client's command waits that long) and inside one
+// poll() (the network service, busy or stuck).
+static void ftp_log_state() {
+    u64 now = svcGetSystemTick();
+    if(!ftplog_on() || ftplog_ms(now - ftp_log_state_at) < 5000) {
+        return;
+    }
+
+    ftp_log_state_at = now;
+    if(ftp_log_commands > 0 || ftplog_ms(ftp_log_gap) >= 500) {
+        u32 count = 0;
+        LightLock_Lock(&ftp_lock);
+        for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+            count += ftp_sessions[i] != NULL ? 1 : 0;
+        }
+
+        LightLock_Unlock(&ftp_lock);
+        xferturn_status turn;
+        xferturn_get(&turn);
+        ftplog_line("console: commands=%lu clients=%lu data=%lu wifi=%u/3 gap=%lu poll=%lu%s", ftp_log_commands, count, ftp_data_open,
+                    osGetWifiStrength(), ftplog_ms(ftp_log_gap), ftplog_ms(ftp_log_poll),
+                    turn.busy ? turn.kind == XFER_FTP ? " transfer" : " other-transfer" : "");
+    }
+
+    ftp_log_commands = 0;
+    ftp_log_gap = ftp_log_poll = 0;
+}
+
 // Watches for new clients and for the parked sessions' commands (ftp_watch), napping as long as nothing happens.
 static void ftp_main(void* arg) {
     u32 waited = 0;
+    u64 queued = 0;   // Since when a client waits for a place (for the log).
     while(ftp_run) {
+        ftp_log_state();
         bool incoming = false;
         if(ftp_watch(&incoming)) {
             waited = 0;
         }
 
         int slot = -1;
+        if(incoming && queued == 0) {
+            queued = svcGetSystemTick();
+        }
+
         ftp_session* s = incoming ? ftp_reserve_session(&slot) : NULL;
         if(s == NULL) {
             // A client left waiting in the queue: look for a free place often, but not in a loop.
@@ -2632,6 +2838,9 @@ static void ftp_main(void* arg) {
 
         net_set_nonblocking(fd);
         s->ctrl = fd;
+        s->id = ++ftp_next_id;
+        ftplog_line("#%lu connected, place %d, waited %lu ms for it", s->id, slot + 1, ftplog_ms(svcGetSystemTick() - queued));
+        queued = 0;
         if(!ftp_start_session_thread(s)) {
             ftp_release_slot(slot);
             ftp_session_free(s);
@@ -2686,6 +2895,13 @@ bool ftpserver_start() {
     }
 
     ftp_ip = (u32) gethostid();
+    char setup[96];
+    snprintf(setup, sizeof(setup), "%s, port %d, up to %lu clients and %lu data connections", isNew ? "New 3DS" : "Old 3DS", ftp_port,
+             ftp_most_sessions, ftp_most_data);
+    ftp_log_state_at = svcGetSystemTick();
+    ftp_log_looked = ftp_log_gap = ftp_log_poll = 0;
+    ftp_log_commands = 0;
+    ftplog_start(setup);
     ftp_run = true;
 
     ftp_thread = net_server_thread(ftp_main, 0x10000);
@@ -2744,6 +2960,7 @@ static void ftp_shutdown() {
     }
 
     ftp_close_socket(&ftp_listen);
+    ftplog_stop();
     ftp_set_phase(PHASE_NONE, NULL);
     snprintf(ftp_status, sizeof(ftp_status), "%s", _("Off"));
 }

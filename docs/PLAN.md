@@ -1052,6 +1052,12 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- [ ] FTP log for a user to send (2026-12-29, `feat/ftp-diagnostic-log`; issue #36; the owner's idea, as the slowness does not
+  show on their consoles): `sdmc:/nsa/ftp-log.txt`, a line for each command with the time of each step, for each client that
+  comes or goes, and every 5 s for the console (`source/core/ftplog.h`). Kept in memory (256 KB) and written by a thread of its
+  own after 3 s without commands or transfers; 1 MB, then `ftp-log-old.txt`. File names are codes, no addresses, no
+  passwords. On with `make FTPLOG=1` (for a beta made for this), else while `sdmc:/nsa/ftplog.flag` exists. To do: measure Dolphin with
+  the log and without it on both consoles; publish only when the owner says so.
 - [ ] FTP with Dolphin, measured against ftpd (2026-12-29, `fix/ftp-dolphin-like-ftpd`; issue #36). Changes: ten sessions on a
   New 3DS (an Old one keeps five, and two data connections at once); a session waits for free sockets before it opens a
   data port; listings take type and size from the directory entry and go out in 8 KB sends; the 226 goes before the gentle

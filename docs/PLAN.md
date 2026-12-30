@@ -176,6 +176,15 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] C-Stick rules in Circle Pad Pro games, and HOME (2026-12-30, `fix/cpp-home-return`, #68, Vaikzard: Luigi's Mansion).
+  Games that read ZL, ZR and the C-Stick through the emulated Circle Pad Pro gave the rules ZL and ZR only: a rule that
+  takes the C-Stick did nothing until HOME Menu was opened and closed, which left ir:rst sampling beside the game
+  (`ir_shutdown_gate` never stopped it). `ir_cpp_keys` works out the C-Stick's directions too, and Shutdown stops ir:rst as
+  stock when the Circle Pad Pro is in use. Emulator tests pass (68). Tried by Claude on the New 3DS XL, with the input
+  sent by the Luma fork: Luigi's Mansion with C-Stick up -> A (before: only after HOME; now: at once and after HOME) and
+  Majora's Mask 3D (camera and ZL, before and after HOME). Not reproduced: "ZL, ZR and the C-Stick stop working after HOME"
+  (with the old patch ZL and ZR still worked). To try: real presses, in a game. Users must open Button remapping once and
+  restart the console for the new patch.
 - [x] The install log (2026-12-30, `feat/install-log`, #81): every CIA install from a URL or the SD card writes to `/nsa/transfer-log.txt` what the CIA's
   ticket, TMD and certificates are, what the console had of the title (version, tickets), each step's result, and how many
   bytes the console took with their CRC-32. **A changed byte in a content gives the user's D8E0806A**, so it is not only about

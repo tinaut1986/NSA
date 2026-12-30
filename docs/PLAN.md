@@ -50,6 +50,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
 | tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
 | tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
 | tag `v1.1.11` | **Stable** (straight away on the owner's word, 2026-12-17), published 2026-12-17 (notes: `docs/release-notes/v1.1.11.md`): `fix/cpp-cstick-zones`, the C-Stick's dead zone and full reach in Circle Pad Pro games (asked on GBAtemp by Diego Liberal). Tested by the owner on the New 3DS XL. |
@@ -1052,6 +1053,11 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- FTP, #36, 2026-12-30 (Claude, the 2DS with the official Luma and with the owner's, real Dolphin, about 20 files): NSA refreshes in
+  1.3-2.1 s and the original ftpd (8cd5e10) in 2.5-3.3 s; closing and opening the app again with Dolphin open does not change
+  that order. The reporter's slowness is not reproduced. One connection in some 1500-3000 takes 3 s to open on **both** servers and on Luma's own port (SYN
+  unanswered; cause unknown). Tried and dropped: locking ndm as ftpd does (the system already suspends StreetPass with NSA in
+  front). An idle session sent away to make room does not delay Dolphin.
 - [ ] FTP log for a user to send (2026-12-29, `feat/ftp-diagnostic-log`; issue #36; the owner's idea, as the slowness does not
   show on their consoles): `sdmc:/nsa/ftp-log.txt`, a line for each command with the time of each step, for each client that
   comes or goes, and every 5 s for the console (`source/core/ftplog.h`). Kept in memory (256 KB) and written by a thread of its

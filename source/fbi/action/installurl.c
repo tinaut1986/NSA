@@ -10,8 +10,10 @@
 #include <3ds.h>
 
 #include "action.h"
+#include "installlog.h"
 #include "../resources.h"
 #include "../task/uitask.h"
+#include "../udslink.h"
 #include "../../core/core.h"
 #include "../../core/unarchive.h"
 #include "../dlqueue.h"
@@ -580,6 +582,7 @@ static Result action_install_url_open_dst(void* data, u32 index, void* initialRe
             u16 version = 0;
             cia_get_title_version(&version, (u8*) initialReadBlock, installData->installInfo.bufferSize);
 
+            installlog_cia((const u8*) initialReadBlock, installData->installInfo.bufferSize);
             if(R_SUCCEEDED(res = action_install_cia_start(dest, titleId, version, handle))) {
                 installData->currTitleId = titleId;
                 cia_seed_watch_start(&installData->seedWatch, (u8*) initialReadBlock, installData->installInfo.bufferSize);
@@ -663,7 +666,8 @@ static Result action_install_url_close_dst(void* data, u32 index, bool succeeded
 
     if(succeeded) {
         if(installData->contentType == CONTENT_CIA) {
-            if(R_SUCCEEDED(res = AM_FinishCiaInstall(handle))) {
+            if(R_SUCCEEDED(res = installlog_finish(installData->currTitleId, handle))) {
+                installlog_data(&installData->seedWatch);
                 if(cia_seed_watch_needed(&installData->seedWatch)) {
                     http_download_seed(installData->currTitleId);
                 }
@@ -770,6 +774,8 @@ static void action_install_url_file_name(const char* url, char* out, size_t size
 static bool action_install_url_error(void* data, u32 index, Result res, ui_view** errorView) {
     install_url_data* installData = (install_url_data*) data;
     installData->states[index] = URL_FAILED;
+    udslink_log("install: from a URL, failed: %08lX\n", res);
+    installlog_data(&installData->seedWatch);
 
     // The queue shows it on its item, and goes on with the next one.
     if(installData->queueItem != NULL) {

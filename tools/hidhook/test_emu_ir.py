@@ -20,6 +20,7 @@ PLACES = 0x114568             # ir:rst's two places {session, state}
 START_SESSION = 0x1FF80030    # NSA's "session": APPMEMTYPE's address, in no place
 CPP_CONNECT_SITE = 0x105A24    # ldr r4, =0x1132D8 in the emulated Circle Pad Pro's connection
 CPP_KEYS_SITE = 0x105724       # ldrb r0, [sp, #0x61] after a Circle Pad Pro packet is read
+HARDWARE_MODE = 0x114140      # what uses the hardware: bit 0 the emulated Circle Pad Pro, bit 1 ir:rst
 INIT_SITE = 0x104208          # cmp r0, #2 in Initialize (places sampling)
 SHUTDOWN_SITE = 0x103FA0      # cmp r0, #1 in Shutdown
 SHUTDOWN = 0x103F5C           # ir:rst's Shutdown (session)
@@ -297,9 +298,14 @@ packet, r0, kept = cpp_packet(0x00, (0x94, 0x6C))   # a = +20, b = -20: x = 34, 
 check("Circle Pad Pro: C-Stick inside the dead zone, centred (the raw one kept)", packet == bytes([0x81, 0x00, 0x80, 0x80, 0xFF, 0x55, 0x94, 0x6C]) and kept, (packet.hex(), kept))
 packet, r0, kept = cpp_packet(0x00, (0xDA, 0x26))   # a = +90, b = -90: x = 154, (154-40)*156/116 -> 153
 check("Circle Pad Pro: C-Stick past the dead zone, scaled", packet == bytes([0x81, 0x00, 0xD8, 0x27, 0xFF, 0x55, 0xDA, 0x26]) and kept, (packet.hex(), kept))
+packet, r0, kept = cpp_packet(0x00, (0xB0, 0xB0))
+check("Circle Pad Pro: C-Stick up -> ZL, the C-Stick hidden (#68)", packet == bytes([0x81, 0x04, 0x80, 0x80, 0xFF, 0x55, 0xB0, 0xB0]) and r0 == 0 and kept, (packet.hex(), r0, kept))
+packet, r0, kept = cpp_packet(0x00, (0x80, 0x80))
+check("Circle Pad Pro: C-Stick let go, nothing pressed", packet == bytes([0x81, 0x00, 0x80, 0x80, 0xFF, 0x55, 0x80, 0x80]) and kept, (packet.hex(), kept))
+mu.mem_write(CFG, table([(ZL, ZR), (ZR, ZL)], deadzone=40))   # no C-Stick rule: the zones alone
 packet, r0, kept = cpp_packet(0x00, (0xB0, 0xB0))   # a = b = +48: x = 0, y = 82 -> (82-40)*156/116 = 56
 check("Circle Pad Pro: C-Stick up, scaled", packet == bytes([0x81, 0x00, 0xA0, 0xA0, 0xFF, 0x55, 0xB0, 0xB0]) and kept, (packet.hex(), kept))
-mu.mem_write(CFG, table([(ZL, ZR), (ZR, ZL), (CUP, ZL)], deadzone=40 | (56 << 8)))   # full reach at 100
+mu.mem_write(CFG, table([(ZL, ZR), (ZR, ZL)], deadzone=40 | (56 << 8)))   # full reach at 100
 packet, r0, kept = cpp_packet(0x00, (0xB0, 0xB0))   # y = 82 -> (82-40)*156/60 = 109, raw 63
 check("Circle Pad Pro: C-Stick with a full reach at 100, scaled", packet == bytes([0x81, 0x00, 0xBF, 0xBF, 0xFF, 0x55, 0xB0, 0xB0]) and kept, (packet.hex(), kept))
 packet, r0, kept = cpp_packet(0x00, (0xC8, 0xC8))   # a = b = +72: y = 123, past the full reach: 156, pushed all the way
@@ -323,8 +329,10 @@ INIT_EXITS = {0x104220: "get in", 0x104268: "start sampling", 0x104278: "refused
 SHUTDOWN_EXITS = {0x103FAC: "keep sampling", 0x103FE4: "stop sampling"}
 
 
-def run_to(site, exits, memtype, count, session=0x12345678):
+def run_to(site, exits, memtype, count, session=0x12345678, mode=2):
     mu.mem_write(0x1FF80030, bytes([memtype]))
+    mu.mem_write(HARDWARE_MODE, bytes([mode]))
+    mu.reg_write(UC_ARM_REG_R4, PLACES)   # as both functions have it there
     mu.reg_write(UC_ARM_REG_R0, count)
     mu.reg_write(UC_ARM_REG_R5, session)
     mu.reg_write(UC_ARM_REG_SP, STACK + 0x8000)
@@ -356,6 +364,13 @@ for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
     for count in (0, 1, 2):
         got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count, session=START_SESSION)
         check(f"Shutdown, {kind}, the start's session, {count} sampling: stop sampling", got == "stop sampling", got)
+
+# A game connected to the emulated Circle Pad Pro, back from HOME Menu (which used ir:rst meanwhile): as stock, or the
+# module never gives the hardware back to the game's Circle Pad Pro (#68).
+for memtype, kind in ((7, "New 3DS"), (2, "Old 3DS")):
+    for count, expected in ((0, "stop sampling"), (1, "stop sampling"), (2, "keep sampling")):
+        got = run_to(SHUTDOWN_SITE, SHUTDOWN_EXITS, memtype, count, mode=3)
+        check(f"Shutdown, {kind}, with a Circle Pad Pro game, {count} sampling: {expected}", got == expected, got)
 
 # Leaving the main loop (the console turns off): Shutdown with the start's session, then the module's own free, with the
 # registers the stock call would have (r4-r11 and sp as they were).

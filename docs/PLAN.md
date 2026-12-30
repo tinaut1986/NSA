@@ -176,6 +176,15 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [x] The install log (2026-12-30, `feat/install-log`, #81): every CIA install from a URL or the SD card writes to `/nsa/transfer-log.txt` what the CIA's
+  ticket, TMD and certificates are, what the console had of the title (version, tickets), each step's result, and how many
+  bytes the console took with their CRC-32. **A changed byte in a content gives the user's D8E0806A**, so it is not only about
+  certificates: damaged data, or a ticket whose key is not the CIA's, look the same. Claude on the Old 2DS: from a URL, new,
+  over itself and with a changed byte; from the SD card, with a changed byte.
+  Not covered: FTP `SITE INSTALL`, which answers with its error, and a batch from another 3DS, which has its own lines.
+- [x] Remote install's small boxes on the top screen (2026-12-30, `fix/remote-install-cells`, #80): the value touched the
+  box's bottom edge. They are the shared `widget_cell` now, 4 px taller. Look at each entry, FTP and Web (server on too).
+  Claude on the Old 2DS, 2026-12-30: the receive entries, FTP and Web with the server on, all inside their boxes.
 - [ ] The web page and the game card (2026-12-26, `fix/web-card-titles`, #79: a New 2DS XL on v1.1.13 had an **ARM9** data
   abort, PC 0807760C, right after the PIN, as the page listed the titles). **The cause is not confirmed**: asked in the issue
   for the card in the slot, DSiWare and the dump (`/luma/dumps/arm9/`). The page asked AM for the card's titles without looking

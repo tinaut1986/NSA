@@ -1844,15 +1844,6 @@ static void remoteinstall_update(ui_view* view, void* data, float bx1, float by1
     }
 }
 
-// A cell under the top card: a label over its value.
-static void remoteinstall_draw_cell(float x, float y, float w, const char* label, const char* value) {
-    const theme_current* t = theme();
-    float h = 30;
-    screen_fill_round_rect(x, y, w, h, t->def->radiusSmall, t->palette->surface);
-    widget_text_fit(label, x + 8, y + 3, WIDGET_SMALL_SCALE, t->palette->textMuted, w - 16);
-    widget_text_fit(value, x + 8, y + 4 + widget_text_height(WIDGET_SMALL_SCALE), WIDGET_TEXT_SCALE, t->palette->text, w - 16);
-}
-
 // `text` wrapped up to `right`: the lines above `belowY` start at `x` (beside the icon), the rest at `leftX` (under it).
 static void remoteinstall_draw_flow(const char* text, float x, float y, float scale, u32 color, float right, float belowY, float leftX) {
     // Broken as screen_draw_text_wrap breaks it (between Chinese and Japanese characters too), each line as wide as
@@ -1965,8 +1956,8 @@ static void remoteinstall_draw_card(remoteinstall_data* menu, u32 index, float x
     char value[64];
     if(index < ENTRY_COUNT && entry == 0) {
         transfer_local_name(value, sizeof(value));
-        remoteinstall_draw_cell(cardX, cellY, cellW, _("This console"), value);
-        remoteinstall_draw_cell(cardX + cellW + 6, cellY, cellW, _("Saved to"), "/nsa/received/");
+        widget_cell(cardX, cellY, cellW, _("This console"), value);
+        widget_cell(cardX + cellW + 6, cellY, cellW, _("Saved to"), "/nsa/received/");
     } else if(index < ENTRY_COUNT && entry == 1) {
         if(wifi) {
             snprintf(value, sizeof(value), "%s:5000", inet_ntoa(addr));
@@ -1974,20 +1965,20 @@ static void remoteinstall_draw_card(remoteinstall_data* menu, u32 index, float x
             string_copy(value, _("No Wi-Fi"), sizeof(value));
         }
 
-        remoteinstall_draw_cell(cardX, cellY, cellW, _("Send to"), value);
-        remoteinstall_draw_cell(cardX + cellW + 6, cellY, cellW, _("FTP server"), ftpserver_running() ? _("Keeps running") : _("Off"));
+        widget_cell(cardX, cellY, cellW, _("Send to"), value);
+        widget_cell(cardX + cellW + 6, cellY, cellW, _("FTP server"), ftpserver_running() ? _("Keeps running") : _("Off"));
     } else if(index == FTP_BUTTON) {
         ftpserver_address(value, sizeof(value));
-        remoteinstall_draw_cell(cardX, cellY, cellW, _("Address"), value);
-        remoteinstall_draw_cell(cardX + cellW + 6, cellY, cellW, _("Status"), ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : _("Off"));
+        widget_cell(cardX, cellY, cellW, _("Address"), value);
+        widget_cell(cardX + cellW + 6, cellY, cellW, _("Status"), ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : _("Off"));
     } else if(index == WEB_BUTTON) {
         char pin[16];
         webserver_address(value, sizeof(value));
         webserver_pin(pin, sizeof(pin));
         // The address is the long one: the PIN's cell is narrow.
         float pinW = 96;
-        remoteinstall_draw_cell(cardX, cellY, cardW - pinW - 6, _("Address"), value);
-        remoteinstall_draw_cell(cardX + cardW - pinW, cellY, pinW, _("PIN"), pin[0] != '\0' ? pin : webserver_running() ? _("None") : "-");
+        widget_cell(cardX, cellY, cardW - pinW - 6, _("Address"), value);
+        widget_cell(cardX + cardW - pinW, cellY, pinW, _("PIN"), pin[0] != '\0' ? pin : webserver_running() ? _("None") : "-");
     }
 }
 

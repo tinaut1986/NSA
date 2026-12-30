@@ -115,7 +115,7 @@ const char remote_help_text[] =
         "\n"
         "== FTP: ftp://<console IP>:5021 ==\n"
         "- Port 5021 unless Settings -> FTP port says 5000 (paused while Receive from a computer is open) or 21.\n"
-        "  Any user name and password. \"/\" is the SD card. Up to 5 sessions; passive ports 5022-5085. ALLO <bytes> before STOR\n"
+        "  Any user name and password. \"/\" is the SD card. Up to 5 sessions; passive ports 5041-5085. ALLO <bytes> before STOR\n"
         "  gives the console the size for its progress bar.\n"
         "- SITE commands drive the console. They work in DEBUG builds, and in release builds only while the file\n"
         "  sdmc:/nsa/remote.flag exists (create it to allow remote control, delete it to stop). SITE HELP always answers.\n"

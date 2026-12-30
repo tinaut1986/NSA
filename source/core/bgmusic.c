@@ -509,6 +509,40 @@ typedef struct {
     u32 rate;
 } bg_cache_header;
 
+// A song goes to and from the card in pieces, with a pause after each. In one call, the card serves nobody else until it is
+// all done: 1.6 s on an Old 3DS some 15 s after NSA starts, when the next song is ready, and an FTP client browsing the
+// card waited that long (issue #36).
+#define BG_CACHE_PIECE (32 * 1024)
+#define BG_CACHE_PAUSE_MS 10
+
+static bool bg_cache_write(FILE* f, const void* data, size_t size) {
+    for(size_t at = 0; at < size;) {
+        size_t n = size - at < BG_CACHE_PIECE ? size - at : BG_CACHE_PIECE;
+        if(fwrite((const u8*) data + at, 1, n, f) != n) {
+            return false;
+        }
+
+        at += n;
+        svcSleepThread(BG_CACHE_PAUSE_MS * 1000000LL);
+    }
+
+    return true;
+}
+
+static bool bg_cache_read(FILE* f, void* data, size_t size) {
+    for(size_t at = 0; at < size;) {
+        size_t n = size - at < BG_CACHE_PIECE ? size - at : BG_CACHE_PIECE;
+        if(fread((u8*) data + at, 1, n, f) != n) {
+            return false;
+        }
+
+        at += n;
+        svcSleepThread(1000000LL);
+    }
+
+    return true;
+}
+
 static void bg_cache_path(bgmusic_style style, char* out, size_t size) {
     snprintf(out, size, "sdmc:/nsa/music-cache-%d.pcm", (int) style);
 }
@@ -522,7 +556,7 @@ static void bg_cache_save(bgmusic_style style, const s16* data, u32 frames) {
     }
 
     bg_cache_header header = {BG_CACHE_MAGIC, 1, (u32) style, frames, BG_RATE};
-    bool ok = fwrite(&header, sizeof(header), 1, f) == 1 && fwrite(data, sizeof(s16), frames, f) == frames;
+    bool ok = fwrite(&header, sizeof(header), 1, f) == 1 && bg_cache_write(f, data, frames * sizeof(s16));
     fclose(f);
     if(!ok) {
         remove(path);
@@ -544,7 +578,7 @@ static bool bg_cache_load(bgmusic_style style, s16** outData, u32* outFrames) {
     s16* data = NULL;
     if(ok) {
         data = (s16*) linearAlloc(header.frames * sizeof(s16));
-        ok = data != NULL && fread(data, sizeof(s16), header.frames, f) == header.frames;
+        ok = data != NULL && bg_cache_read(f, data, header.frames * sizeof(s16));
     }
 
     fclose(f);
@@ -591,7 +625,7 @@ static void bg_render_thread(void* arg) {
             u32 bytes = frames * 2;
             u32 header[11] = {0x46464952u, 36 + bytes, 0x45564157u, 0x20746D66u, 16, 0x00010001u, BG_RATE, BG_RATE * 2, 0x00100002u, 0x61746164u, bytes};
             fwrite(header, sizeof(header), 1, wav);
-            fwrite(data, 2, frames, wav);
+            bg_cache_write(wav, data, bytes);
             fclose(wav);
         }
     }

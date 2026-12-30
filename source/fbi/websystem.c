@@ -245,7 +245,9 @@ static title_info* ws_titles(const char* body, u32* count) {
         int used = 0;
         if(sscanf(p, "%17s %7s%n", id, media, &used) == 2) {
             FS_MediaType type = strcmp(media, "nand") == 0 ? MEDIATYPE_NAND : strcmp(media, "card") == 0 ? MEDIATYPE_GAME_CARD : MEDIATYPE_SD;
-            list_item* item = task_title_item(type, strtoull(id, NULL, 16));
+            // AM is only asked about a card that is there and is a 3DS one.
+            bool there = type != MEDIATYPE_GAME_CARD || task_titles_card_state() == TASK_CARD_CTR;
+            list_item* item = there ? task_title_item(type, strtoull(id, NULL, 16)) : NULL;
             if(item != NULL) {
                 title_info* info = (title_info*) item->data;
                 titles[*count] = *info;

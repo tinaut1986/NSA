@@ -233,7 +233,8 @@ void widget_storage(FS_SystemMediaType media, float x, float y, float width);
 // `percent` is -1 when only the 0..5 `level` is known.
 void widget_battery_state(int* percent, u8* level, bool* charging);
 // A battery drawn with its percentage inside, coloured by how much is left,
-// and a bolt on its left while charging. Right-aligned at `right`; returns
+// and moving while it charges: lights like the animated
+// background's come in by its terminal. Right-aligned at `right`; returns
 // the width used.
 float widget_battery(float right, float y, float height);
 // Wi-Fi strength as three bars rising left to right. Returns the width used.

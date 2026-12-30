@@ -46,9 +46,11 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | Branch / tag | State |
 |---|---|
 | `staging` | **Untested work** (since 2026-11-07): topic branches merge here until the owner tries them on a console, then `staging` goes into `release`. Holds `release` plus what is under "Pending tests" from that date. |
+| `feat/animated-battery` | The charging battery moves like the chosen background (`widget_battery_charging`; no background: a band of light). Merged into `staging` 2026-12-29. Seen in Azahar, day and night, and at 100 % on the New 3DS XL; the animation (below 100 %, plugged in) still to be seen on a console. |
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
 | tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
 | tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
 | tag `v1.1.11` | **Stable** (straight away on the owner's word, 2026-12-17), published 2026-12-17 (notes: `docs/release-notes/v1.1.11.md`): `fix/cpp-cstick-zones`, the C-Stick's dead zone and full reach in Circle Pad Pro games (asked on GBAtemp by Diego Liberal). Tested by the owner on the New 3DS XL. |
@@ -174,6 +176,30 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] The web page and the game card (2026-12-26, `fix/web-card-titles`, #79: a New 2DS XL on v1.1.13 had an **ARM9** data
+  abort, PC 0807760C, right after the PIN, as the page listed the titles). **The cause is not confirmed**: asked in the issue
+  for the card in the slot, DSiWare and the dump (`/luma/dumps/arm9/`). The page asked AM for the card's titles without looking
+  at the slot, and for a DSiWare title's icon as if it were a 3DS one; the Titles screen does neither. Now the page, its bulk
+  actions and Button remapping's list ask AM about the card only when it is a 3DS one, and DSiWare's SMDH is not opened.
+  **To try, in this order** (a crash of the ARM9 needs the console restarted by hand): the page's Titles with the slot empty,
+  with a 3DS card (listed, with its icon), with a DS card or flashcart (nothing listed for it, no crash); Button remapping's
+  list with each; a DSiWare title in the page.
+- [ ] DSiWare titles exported as a CIA and sent to another 3DS (2026-12-24, `feat/dsiware-export`; asked by a user). Both are
+  in a DSiWare title's actions in Titles (00048004... only, not the console's own DSi programs) and work from the web page
+  too, which offered them before and could not. See "Export an installed title as a CIA". Azahar has no TWL NAND: there it
+  only says the archive is missing. The rest was tried in it with a made-up 5 MB title and a build that read the same folder
+  from the SD card: the exported CIA and the one `fake_peer.py receive` got are what a separate script expects, byte for byte
+  (contents, hashes, both save sizes, flag). Azahar does not list DSi programs either: the two actions were not seen in
+  Titles. The 2DS (2026-12-25, `fix/dsiware-path`) showed that the folder was wrong: the TWL NAND keeps its titles under the DSi's
+  IDs (/title/00030004/<low>), not AM's 00048004, so every export failed (C8804478). With `fs_make_twl_content_dir` a real
+  DSiWare game exports with its name in the file, and its program's SHA-256 is the one in Nintendo's own TMD; a copy of it
+  under another ID installed from NSA, and exported again it is the same file byte for byte; both actions show in Titles.
+  The TMD's SRL flag (0x1A6) is the header's 0x1C (3 there), as the DS forwarder writes it; Nintendo's TMD has 0.
+  **To try on the consoles**: starting the installed copy, sending it to the other console with Install (on the 2DS the
+  title was read and offered, with no receiver to take it), one cut halfway and retried, a receiver with an older NSA, no
+  room for DSiWare there.
+  Left for later: its saves (public.sav, private.sav), and several DSiWare titles in one batch (a batch installs on the SD card;
+  the web page can tick them, and the console says they go one at a time).
 - [ ] System -> Hardware tests: **Microphone and speakers** and **LEDs** (2026-12-24, `feat/mic-test`; a user asked for the
   microphone, the owner for the LEDs). `source/fbi/hwsound.c`: a live graph and level of what the microphone hears, "The
   microphone works" once a sound stands out of the silence for 0.13 s (or a steady one stops), a warning after 8 s; A records
@@ -457,10 +483,13 @@ What `release` holds, in the order it was built:
 - [x] DS forwarder that replaces another (2026-11-26, `fix/nds-forwarder-replace`; issue #56: two .nds, one icon). The
   forwarder's title ID comes from the game code, so two files with the same code (a copy, a patched game, a romhack) share
   it and the second replaced the first, while the question only said "This game already has an icon". Now, when a title
-  with that ID is installed, NSA reads which file it starts (its SRL in TWL NAND, /title/00048004/<low>/content/*.app, at
+  with that ID is installed, NSA reads which file it starts (its SRL in TWL NAND, /title/00030004/<low>/content/*.app, at
   the template's gamepath_location): the same file keeps that question; another one says which and that its icon goes;
   unknown (no template yet, a forwarder made by another tool) says one with the game's code exists, maybe for another
   file. The owner tried it on the New 3DS XL (2026-11-26): it works.
+- [ ] That question again (2026-12-25, `fix/dsiware-path`): it looked in /title/00048004, which the TWL NAND does not have, so
+  the installed forwarder's file was never read and the question was always the "unknown" one. **To try**: a forwarder of the
+  same .nds again ("already has an icon") and of another .nds with the same code (says which one its icon replaces).
 - [ ] A folder's size and what takes the room (2026-11-25, `feat/folder-size`, cut from `feat/menu-grid`; issue #55,
   "Calculate folder size" and 3dsDirStat). "Calculate size" in a folder's actions (an item of the list, or the folder
   shown, with X) counts everything in it on a thread (`foldersize.c`, below the UI's priority, 32 levels at most): the
@@ -546,7 +575,7 @@ What `release` holds, in the order it was built:
   drop touches a button makes up. Rehid: the mode row says so, nothing to edit; NSA offers to move its global and games'
   remappings (what has nothing like it, turbo, HOME combo, ZL/ZR/C-Stick..., is listed first) and uninstall it (its IR
   patch only when its SHA-256 is one Rehid writes). `SITE REMAP [OFF]` replaces `SITE REHID`; DEBUG `SITE HIDMEM`.
-  Research and hook tests (Unicorn, real HID code with faked services): `../hidpatch-work/README.md` on the owner's PC.
+  Research and hook tests (Unicorn, real HID code with faked services): `docs/hid-remapper.md`.
   The owner on the 2DS: buttons, combos, dead zone + swap, touch <-> buttons (2026-11-27), NSA reads physical buttons
   (also hwtest), SELECT not touching inside NSA, the HID experiment (pm:dbg and the SD from inside HID), games' own
   remappings applied and changed without restart (2026-11-28). The owner on the New 3DS XL (2026-11-28): moving from
@@ -563,7 +592,7 @@ What `release` holds, in the order it was built:
   sample; ir:rst has two sessions, the games'); HOME Menu uses a suspended game's remapping (pm:dbg reports the app);
   touch zones hide touches from NSA's own screens too. Not done (the owner did not want it): Rehid's HOME combo.
 - [ ] The web page catches up with the app (2026-11-28, `feat/web-catchup`, cut from `feat/nsa-remapper`; tried with
-  `../hidpatch-work/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
+  `tools/webtests/console_web.py` on the New 3DS XL, Azahar and a mock server): button remapping (list,
   editor with a picture of the screen and the Circle Pad, `remapweb.c`), deleting tickets, extra data, pending titles
   and mods (new screens; the console asks, `webmanage.c`), the rest of the settings and the clock's, a title's tools
   (CIA export and send, icon, ExeFS, seed, secure value, mods), a save's backup now and sends, Files' actions (run,
@@ -576,7 +605,7 @@ What `release` holds, in the order it was built:
   remapping saved and deleted, the Store's question. Later (2026-11-28): the phone's bar is up to four favourite
   screens and More (all of them in a sheet, stars), the page's own dropdowns for every select and the settings' choices,
   a Wi-Fi connection deleted from the page, Settings read again every 5 s, songs sent to /nsa/music/ and chosen there,
-  Add a game on Titles' screen. Tried on the console with answers "Yes" (`../hidpatch-work/webtests/console_yes.py`,
+  Add a game on Titles' screen. Tried on the console with answers "Yes" (`tools/webtests/console_yes.py`,
   test data only, all deleted): a copy of a connection written into an empty one and that one deleted, the icon, the
   ExeFS and a CIA of a game, a save backed up now, a zip extracted here, a song chosen, a damaged remapping file, the
   global remapping saved again (same patch), NSA's CIA installed from the SD card. The console's own page in a headless
@@ -1024,6 +1053,37 @@ What `release` holds, in the order it was built:
 - [ ] "Extract ExeFS" in a title's sheet (2026-11-10, `feat/extract-exefs`): files in `sdmc:/nsa/exefs/<title ID>/`.
   Claude, 2026-11-10: the HOME menu's `.code` (1393164 bytes) through `SITE EXEFS` on the 2DS; the sheet's action and a
   game (with icon, banner and logo) not tried after the fix (one whole read per file).
+- FTP, #36, 2026-12-30 (Claude, the 2DS with the official Luma and with the owner's, real Dolphin, about 20 files): NSA refreshes in
+  1.3-2.1 s and the original ftpd (8cd5e10) in 2.5-3.3 s; closing and opening the app again with Dolphin open does not change
+  that order. The reporter's slowness is not reproduced. One connection in some 1500-3000 takes 3 s to open on **both** servers and on Luma's own port (SYN
+  unanswered; cause unknown). Tried and dropped: locking ndm as ftpd does (the system already suspends StreetPass with NSA in
+  front). An idle session sent away to make room does not delay Dolphin.
+- [ ] FTP log for a user to send (2026-12-29, `feat/ftp-diagnostic-log`; issue #36; the owner's idea, as the slowness does not
+  show on their consoles): `sdmc:/nsa/ftp-log.txt`, a line for each command with the time of each step, for each client that
+  comes or goes, and every 5 s for the console (`source/core/ftplog.h`). Kept in memory (256 KB) and written by a thread of its
+  own after 3 s without commands or transfers; 1 MB, then `ftp-log-old.txt`. File names are codes, no addresses, no
+  passwords. On with `make FTPLOG=1` (for a beta made for this), else while `sdmc:/nsa/ftplog.flag` exists. Claude, 2026-12-29,
+  Dolphin on Kubuntu: refresh about 0.5 s with it and without it on the New 3DS XL, 1.3-1.5 s with and 1.5-1.7 s without on
+  the 2DS (two slow ones there without it, below). To publish as a beta only when the owner says so.
+- [ ] What that log found on the 2DS (2026-12-29, issue #36): (1) **the background music**, on by default: some 15 s after NSA
+  starts, the next song is ready and went to the card in one write, and the FTP got no answer from the card meanwhile (1.6 s, twice in
+  DEBUG, which also keeps a WAV; 3 starts of 3). Now in 32 KB pieces with a pause (`bg_cache_write`): 0.74 s at most in 3 starts. Not
+  measured on the New 3DS. NSA starts again after a 3dsx, so this fits the report, but it is not confirmed that it is its cause. (2) At
+  times, with five clients at once, one data connection takes 3 s to open (the client's SYN goes unanswered twice) while the others go
+  on: 3 in some 8000. Not the passive port coming back soon (six ports, `SITE PASVPORTS`: none in 542), nor shown to be the
+  sockets' buffers. Cause not known. On an Old 3DS it takes one of the two data connections for those 3 s.
+- [ ] FTP with Dolphin, measured against ftpd (2026-12-29, `fix/ftp-dolphin-like-ftpd`; issue #36). Changes: ten sessions on a
+  New 3DS (an Old one keeps five, and two data connections at once); a session waits for free sockets before it opens a
+  data port; listings take type and size from the directory entry and go out in 8 KB sends; the 226 goes before the gentle
+  close; path resolving no longer shares a static buffer between the sessions' threads (it could mix two paths); the
+  passive ports are 5041-5085, clear of 5040 (the owner's Luma remote control: one listing in 64 hung for 15 s there, only
+  on the owner's consoles). DEBUG: `SITE FTPLIMITS`. Real Dolphin (Kubuntu, through a logging relay): New 3DS XL, refresh of
+  ~16 files about 0.5 s before and after, 1.2-2.5 s with the original ftpd 3.2.2. 2DS, ~20 files: 1.4-2.8 s before,
+  1.6-2.9 s now; a 2 MB upload 6.1-6.7 s (one of four failed) before, 3.0-5.4 s now; four replies with an error before,
+  none now. **The slowness of the report was not reproduced**, so #36 stays open. Seen once: after NSA restarts, Dolphin
+  (KIO) logs in again and lists without its CWD, so it gets the SD's root and the folder's new file does not show until
+  the next refresh. Not tried: closing idle sessions over five on a New 3DS while Dolphin still uses them (the same could
+  happen), ftpd on the 2DS, the web page during transfers on the 2DS.
 - [ ] FTP sessions on Linux and the Old 3DS (2026-12-11, `fix/ftp-more-sessions`; issue #36, Phibonacci: on Linux
   Dolphin's actions took a few seconds half the time). Seen through a logging proxy with Dolphin on Linux (KIO 6.6): KIO
   opens five connections per host in each process, Dolphin's own (which stat every file for the previews) and the
@@ -1939,7 +1999,7 @@ the owner: folder icons, the CIA size cell and the Modified cell)
 
 ## Export an installed title as a CIA (`source/fbi/action/exportcia.c`)
 
-Titles' sheet has "Export as CIA" (CTR titles on SD or NAND, not cards or DSiWare); the
+Titles' sheet has "Export as CIA" (CTR titles on SD or NAND and DSiWare, not cards); the
 file goes to `sdmc:/nsa/cias/<name> [<title ID>] v<version>.cia`. fs:USER does not give a
 title's raw contents, so it borrows fs's own `PxiFS0` session through Luma3DS's
 `svcControlService` (0xB0) and reads each content with FSPXI on archive `0x2345678A`,
@@ -1957,6 +2017,13 @@ The TMD's **save data size** comes from the exheader (HOME Menu makes the save f
 Process9 refuses the exheader through `0x2345678A` (high-level NCCH, header access: `E0E046BE`, as for `.code`), so it
 is asked as the loader asks: the loader's `PxiPM` session (shared the same way) registers the title, `GetProgramInfo`
 gives the exheader, then it is unregistered. An application or demo whose size can not be read is not exported.
+
+**DSiWare** (00048004...): its program (an SRL, no NCCH) lies as it is in the TWL NAND,
+`/title/00030004/<low>/content/<id>.app` (the DSi's own title ID, `fs_make_twl_content_dir`), and fs:USER opens that archive, so no borrowed session is needed. The one .app of
+the folder is content 0; with several, AM's list says which is which. The TMD takes both save sizes (0x238, 0x23C) and the
+flag (0x1C) from the SRL's header, and there is no meta (no SMDH). To another console it goes as **its CIA, made while it is
+sent** (the ordered CIA of a batch, but `TRANSFER_KIND_FILE` for the receiver), after reading it once for the hashes: a title
+package says one save size only, and an older receiver would build a wrong TMD from it.
 
 ## Console to console
 

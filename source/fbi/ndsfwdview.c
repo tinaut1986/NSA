@@ -346,9 +346,9 @@ static bool nf_installed_path(u64 titleId, char* out, size_t size) {
         return false;
     }
 
-    // Its one content, /title/<high>/<low>/content/<id>.app.
+    // Its one content, /title/00030004/<low>/content/<id>.app.
     char dirPath[64];
-    snprintf(dirPath, sizeof(dirPath), "/title/%08lx/%08lx/content/", (u32) (titleId >> 32), (u32) titleId);
+    fs_make_twl_content_dir(dirPath, titleId, sizeof(dirPath));
     char appPath[96] = {'\0'};
     Handle dir = 0;
     if(R_SUCCEEDED(FSUSER_OpenDirectory(&dir, archive, fsMakePath(PATH_ASCII, dirPath)))) {

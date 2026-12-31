@@ -50,6 +50,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.18` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.18.md`): faster installs and the CRC that had slowed the Old 3DS down (#72), and the question before replacing another app with the same title ID (#78). Tried on both consoles. |
 | tag `v1.1.17` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.17.md`): the faster interface (#83), Universal-DB's new categories, the Store's pictures in 3D and the info button's sound, and the network that does not answer (#75). Tried on both consoles; the owner saw the pictures in 3D on the New 3DS XL. |
 | tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
 | tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
@@ -195,6 +196,31 @@ What `release` holds, in the order it was built:
   titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
+- [x] Faster installs (2026-12-31, `feat/faster-install`, #72). Every install now writes 1 MB at a time (`INSTALL_CIA_BUFFER`; it was
+  256 KB from Files, 64 KB from FTP and the web page, 128 KB from a link over one connection), and a download over one connection
+  keeps up to 8 MB ahead (it was 512 KB), so the network goes on while the system makes room for the title at the first write.
+  New 3DS XL, a 49 MB CIA, before and after, alternated: `SITE INSTALL` 34.6 -> 23.4 s; a link over one connection 53 -> 39 s
+  (the Wi-Fi varies); from Files (`SITE INSTALLBENCH`, a new title) about 5% faster, 8% on the 2DS. **No gain**: a higher FS
+  priority (-16), 2 MB blocks, a bigger SOC buffer (4 MB), 24-32 KB socket buffers (64 KB stops the transfer); reading ahead on
+  another core gave 1-3%, not worth a thread. The Wi-Fi here tops at 1.1-1.3 MB/s with nothing installed, so the reporter's
+  2.2 MB/s could not be repeated. Cancel and small HTTPS downloads tried.
+  **The 2DS had got three times slower from links**: the CRC-32 of every byte for the install log (v1.1.15 to v1.1.17) ran on the
+  system core, of which the app keeps 5% while it downloads. Taken out: 147-157 -> 59-61 s (137-139 s with only the bigger
+  blocks). `SITE INSTALL` there 53 -> 43 s. Nothing that works on each byte may run in an install's or a download's callback.
+  **Against the reporter's apps** (New 3DS XL, same CIA, same evening, uneven Wi-Fi): over the network NSA 34-44 s (3 tries), his
+  3DSDrop 41-55 s (5), FBI-cia-bridge 2.7.6 42-48 s (2); from the card NSA 29.1-30.2 s, 3DSDrop 28.4-28.7 s (3 each). 3DSDrop's own
+  timers show it waiting for the network, never for the card, so the Wi-Fi is the limit here; whether NSA reaches his 2.2 MB/s on a faster one, only he can tell.
+- [x] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78; in `release`, not published yet). Installing went over it without a word. Now an
+  app or demo whose title ID is in use is compared with the installed one (`source/core/data/titlematch.c`: the names in every
+  language, the publisher and the product code), and when it looks like another app, not another version, NSA shows both and asks
+  (`source/fbi/action/installconflict.c`): replace (its save copied to `/nsa/saves/` first), save the CIA (from a link) or don't
+  install. From a link the CIA's icon data is asked for on its own (one more request, only when the ID is in use); a server with no
+  ranges leaves only the product code to tell. The installs with no screen (FTP, web page, several titles from another 3DS) refuse
+  it and say why. Checked with the clashes in Universal-DB and old and new versions of nine apps (only ftpd, once named
+  "Super ftpd II Turbo", is asked about). Tried on both consoles with 3DS Button Tester and IP-Cam Viewer (0xFF3FF): link, SD
+  card, FTP, batch in both ways, a higher version replaced. With a save (a test app that writes one): the
+  copy is identical; installed over it the new app got the old save, so an app with a save is now deleted first, and an install cut
+  halfway then says where the copy is.
 - [x] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on

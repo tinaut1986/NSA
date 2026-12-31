@@ -26,6 +26,7 @@ static struct {
     u64 titleId;
     FS_MediaType media;
     char dir[FILE_PATH_MAX];   // The backup folder, "/nsa/saves/<ID>/<date>-before-install/" (empty: no save).
+    bool restore;              // Put back once installed (not when another app took the title's place).
 } install_save_pending;
 
 static FS_Path install_save_archive_path(u32* path, u64 titleId, FS_MediaType media) {
@@ -418,8 +419,17 @@ Result action_install_cia_lower(FS_MediaType dest, u64 titleId, u16 version, u16
     install_save_pending.active = true;
     install_save_pending.titleId = titleId;
     install_save_pending.media = dest;
+    install_save_pending.restore = true;
     string_copy(install_save_pending.dir, dir, sizeof(install_save_pending.dir));
     return 0;
+}
+
+void action_install_cia_replaces(u64 titleId, FS_MediaType media, const char* dir) {
+    install_save_pending.active = true;
+    install_save_pending.titleId = titleId;
+    install_save_pending.media = media;
+    install_save_pending.restore = false;
+    string_copy(install_save_pending.dir, dir, sizeof(install_save_pending.dir));
 }
 
 Result action_save_backup(u64 titleId, FS_MediaType media, u16 version, const char* why, char* dir, size_t size) {
@@ -455,6 +465,10 @@ void action_install_cia_ended(u64 titleId, bool installed) {
     if(!installed) {
         snprintf(text, sizeof(text), _("The install did not finish. The save data of the title that was deleted is kept in %s."), install_save_pending.dir);
         prompt_display_notify(_("Save data kept"), text, COLOR_TEXT, NULL, NULL, NULL);
+        return;
+    }
+
+    if(!install_save_pending.restore) {
         return;
     }
 

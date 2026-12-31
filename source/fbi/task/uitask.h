@@ -11,6 +11,9 @@ void task_version_text(char* out, size_t size, u16 version);
 // The card of a game's mods folder (mods.c).
 void task_draw_mod_info(ui_view* view, void* data, float x1, float y1, float x2, float y2);
 void task_draw_meta_info(ui_view* view, void* data, float x1, float y1, float x2, float y2);
+// Two titles one over the other, each under its label and with its version: the installed one and the one to install.
+void task_draw_meta_pair(const char* label1, meta_info* meta1, u16 version1, const char* label2, meta_info* meta2, u16 version2,
+                         float x1, float y1, float x2, float y2);
 void task_draw_ext_save_data_info(ui_view* view, void* data, float x1, float y1, float x2, float y2);
 void task_draw_file_info(ui_view* view, void* data, float x1, float y1, float x2, float y2);
 void task_draw_pending_title_info(ui_view* view, void* data, float x1, float y1, float x2, float y2);

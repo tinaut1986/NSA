@@ -1606,6 +1606,13 @@ const i18n_entry i18n_ja[] = {
         // Installing an older version (0.9.3)
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.\nIts save data is backed up and put back.", "%s はインストール済みです (v%s)。このCIAはv%sで、古いバージョンです。\nインストールするには、先にインストール済みのものを削除します。\nセーブデータはコピーして元に戻します。"},
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.", "%s はインストール済みです (v%s)。このCIAはv%sで、古いバージョンです。\nインストールするには、先にインストール済みのものを削除します。"},
+        {"Title ID in use", "タイトルIDが使用中"},
+        {"Replace", "置き換える"},
+        {"Don't install", "インストールしない"},
+        {"To install", "インストールするもの"},
+        {"Only one app can have each title ID.\nReplacing deletes %s. If it has save data, a copy is kept in /nsa/saves/.", "1つのタイトルIDに入れられるアプリは1つだけです。\n置き換えると %s は削除されます。セーブデータがあれば /nsa/saves/ にコピーします。"},
+        {"Another app has its title ID: install it from Files.", "別のアプリが同じタイトルIDを使っています：ファイルからインストールしてください。"},
+        {"Another app has its title ID.", "別のアプリが同じタイトルIDを使っています。"},
         {"Older version", "古いバージョン"},
         {"The install did not finish. The save data of the title that was deleted is kept in %s.", "インストールが完了しませんでした。削除したタイトルのセーブデータは %s に残っています。"},
         {"Save data kept", "セーブデータを保管"},

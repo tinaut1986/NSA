@@ -1594,6 +1594,13 @@ const i18n_entry i18n_tw[] = {
         // Installing an older version (0.9.3)
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.\nIts save data is backed up and put back.", "%s 已安裝 (v%s)；此 CIA 為 v%s，版本較舊。\n要安裝它，需先刪除已安裝的版本。\n存檔會先備份，安裝後再放回。"},
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.", "%s 已安裝 (v%s)；此 CIA 為 v%s，版本較舊。\n要安裝它，需先刪除已安裝的版本。"},
+        {"Title ID in use", "軟體ID已被使用"},
+        {"Replace", "取代"},
+        {"Don't install", "不安裝"},
+        {"To install", "待安裝"},
+        {"Only one app can have each title ID.\nReplacing deletes %s. If it has save data, a copy is kept in /nsa/saves/.", "每個軟體ID只能有一個應用程式。\n取代會刪除 %s。如果它有存檔，會複製到 /nsa/saves/。"},
+        {"Another app has its title ID: install it from Files.", "另一個應用程式使用了它的軟體ID：請從文件中安裝。"},
+        {"Another app has its title ID.", "另一個應用程式使用了它的軟體ID。"},
         {"Older version", "較舊的版本"},
         {"The install did not finish. The save data of the title that was deleted is kept in %s.", "安裝未完成。已刪除遊戲的存檔保存在 %s。"},
         {"Save data kept", "存檔已保留"},

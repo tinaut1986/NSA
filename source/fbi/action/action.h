@@ -6,6 +6,7 @@ typedef struct export_cia_data_s export_cia_data;
 typedef struct linked_list_s linked_list;
 typedef struct list_item_s list_item;
 typedef struct ui_view_s ui_view;
+typedef struct SMDH_s SMDH;
 
 #define INSTALL_URLS_MAX 128
 
@@ -43,8 +44,27 @@ void action_install_cia_paths_now(const char* paths, bool delete);
 // translate on the UI thread: i18n's cache is not for other threads) and the error code.
 bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u64* total, const char** reason, Result* result);
 // Starts installing a CIA of `titleId` / `version` on `dest`: over the installed title when this is the same version or
-// a higher one (nothing deleted, the save kept), else deleting the installed one first.
-Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, Handle* handle);
+// a higher one (nothing deleted, the save kept), else deleting the installed one first. `replace`: another app is
+// installed there and the user said yes to replacing it: its save is copied to /nsa/saves/ first, and nothing else is asked.
+Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, bool replace, Handle* handle);
+// installconflict.c (issue #78): another app (not another version of the same one) installed with the title ID of the CIA
+// to install. `head` is the CIA's first bytes; `readSmdh` gets its SMDH, only when the title ID is in use.
+typedef bool (*action_install_read_smdh)(void* data, SMDH* smdh);
+bool action_install_read_smdh_file(void* data, SMDH* smdh);   // From an open CIA file: `data` is its Handle*.
+typedef enum {
+    INSTALL_CONFLICT_NONE,      // Nothing there, or the same app: install as always.
+    INSTALL_CONFLICT_REPLACE,
+    INSTALL_CONFLICT_SAVE,      // Keep the CIA on the SD card, not installed (only offered with `canSave`).
+    INSTALL_CONFLICT_CANCEL
+} install_conflict_choice;
+// Asks when it is another app, and waits for the answer (not on the UI thread).
+install_conflict_choice action_install_cia_conflict(FS_MediaType dest, u64 titleId, u16 version, const u8* head, u32 headSize,
+                                                    action_install_read_smdh readSmdh, void* data, bool canSave);
+// For the installs with no dialog, which do not go over another app: true when it is one, with its name in `name` (may be NULL).
+bool action_install_cia_is_other(FS_MediaType dest, u64 titleId, const u8* head, u32 headSize, action_install_read_smdh readSmdh, void* data,
+                                 char* name, size_t nameSize);
+// The same with only a name (UTF-8) to go by: what another console says of a title before it comes.
+bool action_install_name_is_other(FS_MediaType dest, u64 titleId, const char* name);
 // installsave.c: a lower version than the installed one. Asks, backs up the save (an error, or R_APP_SKIPPED when the
 // user says no: nothing deleted then); `ended` once the install is over puts the save back, or says where it is kept.
 Result action_install_cia_lower(FS_MediaType dest, u64 titleId, u16 version, u16 installedVersion);
@@ -52,9 +72,15 @@ void action_install_cia_ended(u64 titleId, bool installed);
 // How many CIAs have been installed since NSA started, and the last one's title ID: the Store learns from it which title
 // a CIA of an app with no unique ID in its catalogue installed.
 u32 action_install_cia_installed(u64* lastTitleId);
+// An install that takes another app's place deleted it, its save copied to `dir`: never put back (it is not the new app's),
+// but an install that fails says where it is.
+void action_install_cia_replaces(u64 titleId, FS_MediaType media, const char* dir);
 // Copies the title's save to sdmc:/nsa/saves/<ID>/<date>-<why>/ (a backup of NSA's, listed with the others) and puts that
 // folder in `dir`; `dir` is left empty when the title has no save (never started), which is no error.
 Result action_save_backup(u64 titleId, FS_MediaType media, u16 version, const char* why, char* dir, size_t size);
+// What an install from the SD card reads and writes at a time: the system takes 1 MB blocks faster than smaller ones (256 KB
+// by 5-10%, 64 KB by 40%); 2 MB gains nothing more.
+#define INSTALL_CIA_BUFFER (1024 * 1024)
 void action_install_cias(linked_list* items, list_item* selected, bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
 void action_install_cias_delete(linked_list* items, list_item* selected, bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
 // The CIAs of the folder `selected` that `filter` keeps (the Files screen's selection).

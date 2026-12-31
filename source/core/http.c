@@ -392,8 +392,15 @@ static Result http_httpc_download(const char* url, u32 bufferSize, void* userDat
 // buffers, while the caller's thread hands the full ones to `callback` (the SD
 // card, AM): the network and the card work at the same time.
 
-#define HTTP_RING 4
+//
+// A big download's buffers are as big as an install writes best (1 MB against 128 KB: the system takes it 10-40% faster),
+// and enough of them to keep the network busy while the system makes the room for a title, which takes some seconds at the
+// first write (issue #72).
+
+#define HTTP_RING 8
+#define HTTP_RING_MIN 3
 #define HTTP_CHUNK_MAX (128 * 1024)
+#define HTTP_CHUNK_BIG (1024 * 1024)
 #define HTTP_FETCH_STACK 0x20000
 #define HTTP_FETCH_PRIORITY 0x31   // Below the UI thread.
 
@@ -401,9 +408,10 @@ typedef struct {
     CURL* curl;
 
     u32 chunk;
+    u32 ring;              // Buffers there are, HTTP_RING at most.
     u8* bufs[HTTP_RING];
     u32 sizes[HTTP_RING];
-    u32 fill;              // Bytes in the buffer being filled (bufs[filled % HTTP_RING]).
+    u32 fill;              // Bytes in the buffer being filled (bufs[filled % ring]).
     volatile u32 filled;   // Buffers handed over, ever.
     volatile u32 taken;    // Buffers given back by the caller, ever.
 
@@ -417,14 +425,14 @@ typedef struct {
 } http_fetch;
 
 static void http_fetch_hand_over(http_fetch* f) {
-    f->sizes[f->filled % HTTP_RING] = f->fill;
+    f->sizes[f->filled % f->ring] = f->fill;
     f->fill = 0;
     __sync_synchronize();
     f->filled++;
 
     // Wait for a free buffer.
     u64 start = osGetTime();
-    while(f->filled - f->taken >= HTTP_RING && !f->abort) {
+    while(f->filled - f->taken >= f->ring && !f->abort) {
         svcSleepThread(1000000);
     }
 
@@ -459,7 +467,7 @@ static size_t http_fetch_write(char* ptr, size_t size, size_t nmemb, void* userd
     f->received += available;
     size_t pos = 0;
     while(available > 0 && !f->abort) {
-        u8* buf = f->bufs[f->filled % HTTP_RING];
+        u8* buf = f->bufs[f->filled % f->ring];
         size_t copy = f->chunk - f->fill < available ? f->chunk - f->fill : available;
         memcpy(buf + f->fill, ptr + pos, copy);
         f->fill += copy;
@@ -568,11 +576,26 @@ static Result http_curl_download(const char* url, u64 from, u32 bufferSize, void
     }
 
     Result res = 0;
-    f->chunk = bufferSize < HTTP_CHUNK_MAX ? bufferSize : HTTP_CHUNK_MAX;
-    for(u32 i = 0; i < HTTP_RING && R_SUCCEEDED(res); i++) {
-        if((f->bufs[i] = (u8*) malloc(f->chunk)) == NULL) {
-            res = R_APP_OUT_OF_MEMORY;
+    // Fewer big buffers when memory is short, then small ones.
+    f->chunk = bufferSize < HTTP_CHUNK_MAX ? bufferSize : HTTP_CHUNK_BIG;
+    while(f->ring < HTTP_RING && (f->bufs[f->ring] = (u8*) malloc(f->chunk)) != NULL) {
+        f->ring++;
+    }
+
+    if(f->ring < HTTP_RING_MIN && f->chunk > HTTP_CHUNK_MAX) {
+        while(f->ring > 0) {
+            free(f->bufs[--f->ring]);
+            f->bufs[f->ring] = NULL;
         }
+
+        f->chunk = HTTP_CHUNK_MAX;
+        while(f->ring < HTTP_RING && (f->bufs[f->ring] = (u8*) malloc(f->chunk)) != NULL) {
+            f->ring++;
+        }
+    }
+
+    if(f->ring < HTTP_RING_MIN) {
+        res = R_APP_OUT_OF_MEMORY;
     }
 
     if(R_SUCCEEDED(res) && (f->curl = curl_easy_init()) == NULL) {
@@ -640,7 +663,7 @@ static Result http_curl_download(const char* url, u64 from, u32 bufferSize, void
                 }
 
                 if(f->taken != f->filled) {
-                    u32 index = f->taken % HTTP_RING;
+                    u32 index = f->taken % f->ring;
                     speedlog_gauge(trace, f->filled - f->taken);
                     u64 start = speedlog_ticks();
                     res = callback(userData, f->bufs[index], f->sizes[index]);
@@ -1298,6 +1321,47 @@ static Result http_parallel_download(const char* url, const char* original, u64 
 // uc?id=ID (a "can't scan for viruses" warning for big files) become the download a browser gets past the warning
 // (drive.usercontent.google.com/download?id=ID&export=download&confirm=t), which serves ranges to several
 // connections. False for any other URL (drive.usercontent.google.com's own links are fetched as they are).
+static const char* http_direct_url(const char* url, char* buffer, size_t size);
+
+bool http_download_range(const char* givenUrl, u64 offset, void* buf, u32 size) {
+    char direct[256];
+    const char* url = http_direct_url(givenUrl, direct, sizeof(direct));
+
+    http_shared* shared = (http_shared*) calloc(1, sizeof(http_shared));
+    if(shared == NULL) {
+        return false;
+    }
+
+    http_shared_open(shared);
+
+    bool ok = false;
+    CURL* curl = curl_easy_init();
+    if(curl != NULL) {
+        http_probe_state state = {0, 0, (u8*) buf, size};
+        char range[48];
+        snprintf(range, sizeof(range), "%llu-%llu", offset, offset + size - 1);
+
+        http_curl_common(curl, url, shared);
+        curl_easy_setopt(curl, CURLOPT_RANGE, range);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, http_probe_write);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*) &state);
+
+        long code = 0;
+        u64 started = osGetTime();
+        CURLcode ret = http_perform_on_app_core(curl);
+        ok = ret == CURLE_OK && curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code) == CURLE_OK && code == 206 && state.body == size;
+        if(http_log != NULL) {
+            http_log("http: bytes %s of %s: %llu ms, curl %d, %s\n", range, url, osGetTime() - started, ret, ok ? "ok" : "not got");
+        }
+
+        curl_easy_cleanup(curl);
+    }
+
+    http_shared_close(shared);
+    free(shared);
+    return ok;
+}
+
 static bool http_rewrite_google_drive(const char* url, char* out, size_t size) {
     const char* host = strstr(url, "://");
     host = host != NULL ? host + 3 : url;

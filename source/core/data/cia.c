@@ -1,7 +1,6 @@
 #include <string.h>
 
 #include <3ds.h>
-#include <zlib.h>
 
 #include "cia.h"
 #include "smdh.h"
@@ -78,6 +77,30 @@ Result cia_file_get_smdh(SMDH* smdh, Handle handle) {
     return res;
 }
 
+void cia_get_product_code(char* out, size_t outSize, const u8* cia, size_t size) {
+    out[0] = '\0';
+    cia_seed_watch where;
+    cia_seed_watch_start(&where, cia, size);
+    if(outSize < 17 || where.content == 0 || where.content + 0x160 > size || memcmp(&cia[where.content + 0x100], "NCCH", 4) != 0) {
+        return;
+    }
+
+    memcpy(out, &cia[where.content + 0x150], 16);
+    out[16] = '\0';
+}
+
+bool cia_get_smdh_offset(u64* offset, const u8* cia, size_t size) {
+    cia_seed_watch where;
+    cia_seed_watch_start(&where, cia, size);
+    if(where.content == 0 || *(u32*) &cia[0x14] < 0x3AC0) {
+        return false;
+    }
+
+    u64 contentSize = (*(u32*) &cia[0x18] | ((u64) *(u32*) &cia[0x1C] << 32)) + 0x3F;
+    *offset = where.content + (contentSize & ~0x3FULL) + 0x400;
+    return true;
+}
+
 void cia_seed_watch_start(cia_seed_watch* watch, const u8* cia, size_t size) {
     memset(watch, 0, sizeof(*watch));
     if(cia != NULL && size >= 0x20) {
@@ -91,7 +114,8 @@ void cia_seed_watch_start(cia_seed_watch* watch, const u8* cia, size_t size) {
 
 void cia_seed_watch_feed(cia_seed_watch* watch, const void* buffer, u64 offset, u32 size) {
     if(buffer != NULL && offset == watch->bytes) {
-        watch->crc = (u32) crc32(watch->crc, (const Bytef*) buffer, size);
+        // Only counted. A CRC of every byte here (v1.1.15 to v1.1.17) ran on the system core, of which a download leaves the
+        // app 5% on an Old 3DS: an install from a link took three times as long on a 2DS (issue #72).
         watch->bytes += size;
     }
 

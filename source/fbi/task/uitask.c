@@ -176,6 +176,30 @@ static void task_draw_meta_card(meta_info* meta, float x, float y, float w) {
     task_draw_card(x, y, w, meta->texture, ICON_APPS, meta->shortDescription, meta->longDescription, meta->publisher);
 }
 
+static float task_draw_meta_labelled(const char* label, meta_info* meta, u16 version, float x, float y, float w) {
+    char versionText[32];
+    char line[64];
+    task_version_text(versionText, sizeof(versionText), version);
+    snprintf(line, sizeof(line), "v%s", versionText);
+
+    float width = 0;
+    screen_get_string_size(&width, NULL, line, WIDGET_SMALL_SCALE, WIDGET_SMALL_SCALE);
+    u32 color = theme()->palette->textMuted;
+    widget_text_fit(label, x + 2, y, WIDGET_SMALL_SCALE, color, w - width - 12);
+    widget_text_fit(line, x + w - 2 - width, y, WIDGET_SMALL_SCALE, color, width + 2);
+    y += widget_text_height(WIDGET_SMALL_SCALE) + 2;
+    task_draw_meta_card(meta, x, y, w);
+    return y + CARD_HEIGHT;
+}
+
+void task_draw_meta_pair(const char* label1, meta_info* meta1, u16 version1, const char* label2, meta_info* meta2, u16 version2,
+                         float x1, float y1, float x2, float y2) {
+    float height = 2 * (CARD_HEIGHT + widget_text_height(WIDGET_SMALL_SCALE) + 2);
+    float gap = (y2 - y1 - height) / 3;
+    float y = task_draw_meta_labelled(label1, meta1, version1, x1 + 10, y1 + gap, x2 - x1 - 20);
+    task_draw_meta_labelled(label2, meta2, version2, x1 + 10, y + gap, x2 - x1 - 20);
+}
+
 void task_draw_meta_info(ui_view* view, void* data, float x1, float y1, float x2, float y2) {
     task_draw_meta_card((meta_info*) data, x1 + 10, y1 + 10, x2 - x1 - 20);
 }

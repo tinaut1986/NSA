@@ -3315,6 +3315,24 @@ static void transfer_ordered_finish_thread(void* arg) {
     data->finalDone = true;
 }
 
+// The entry's name is the CIA's file name on the sender, "<title> [<ID>].cia": what is before the bracket.
+static bool transfer_entry_is_other(const transfer_batch_entry* entry) {
+    char name[FILE_NAME_MAX];
+    string_copy(name, entry->name, sizeof(name));
+    char* end = strrchr(name, '[');
+    if(end == NULL || end == name) {
+        return false;
+    }
+
+    *end = '\0';
+    // A title with no name goes by its product code: nothing to compare.
+    if(strncmp(name, "CTR-", 4) == 0) {
+        return false;
+    }
+
+    return action_install_name_is_other(MEDIATYPE_SD, entry->titleId, name);
+}
+
 static void transfer_receive_start_ordered(transfer_receive_data* data) {
     transfer_batch_entry* entry = &data->batch.entries[data->batchIndex];
     Result res = 0;
@@ -3331,6 +3349,12 @@ static void transfer_receive_start_ordered(transfer_receive_data* data) {
     bool isInstalled = R_SUCCEEDED(AM_GetTitleInfo(MEDIATYPE_SD, 1, &titleId, &installed)) && installed.titleID == titleId;
     bool newer = isInstalled && entry->version < installed.version;
     if(R_SUCCEEDED(res) && newer) {
+        res = R_APP_SKIPPED;
+    }
+
+    // Nor over another app with its title ID (issue #78): only the name the sender gave tells here.
+    bool other = R_SUCCEEDED(res) && isInstalled && transfer_entry_is_other(entry);
+    if(other) {
         res = R_APP_SKIPPED;
     }
 
@@ -3385,6 +3409,8 @@ static void transfer_receive_start_ordered(transfer_receive_data* data) {
     entry->state = BATCH_ENTRY_FAILED;
     if(newer) {
         string_copy(entry->error, _("A newer version is installed."), sizeof(entry->error));
+    } else if(other) {
+        string_copy(entry->error, _("Another app has its title ID."), sizeof(entry->error));
     } else {
         snprintf(entry->error, sizeof(entry->error), "%s (%08lX)", _("The install could not start."), res);
     }

@@ -181,7 +181,8 @@ What `release` holds, in the order it was built:
   focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now
   only in a folder's own sheet (hold A on it); to empty the open one, tick all with Y. The question shows the folder's path and how many files
   and folders its first level has, instead of "the current directory". Tried in Azahar: both options, the card checked
-  after each, and a path over 200 bytes. All languages.
+  after each, and a path over 200 bytes. All languages. Claude on the New 3DS XL, 2026-12-31: X has no delete, both
+  options removed only the folder with the focus (test folders, listed after each).
 - [ ] C-Stick rules in Circle Pad Pro games, and HOME (2026-12-30, `fix/cpp-home-return`, #68, Vaikzard: Luigi's Mansion).
   Games that read ZL, ZR and the C-Stick through the emulated Circle Pad Pro gave the rules ZL and ZR only: a rule that
   takes the C-Stick did nothing until HOME Menu was opened and closed, which left ir:rst sampling beside the game

@@ -1146,10 +1146,8 @@ static void files_folder_actions_open(files_data* data, linked_list* items) {
         actions[count++] = (sheet_action) {ICON_TRASH, _("Delete all tickets"), true, files_delete_tickets};
     }
 
-    actions[count++] = (sheet_action) {ICON_TRASH, _("Delete contents"), true, files_delete_contents};
-    if(!root) {
-        actions[count++] = (sheet_action) {ICON_TRASH_X, _("Delete folder"), true, files_delete_dir};
-    }
+    // No "Delete folder" or "Delete contents" here: people pressed X for the folder with the focus and lost the one they were
+    // in (#82). Both are in a folder's own sheet (a hold on it), in the folder that holds it.
 
     // Not an item of the list but the folder it shows: the header says so, with the folder's whole path, in a colour of
     // its own (an item's sheet has a plain header), and the list behind it shows no item selected.

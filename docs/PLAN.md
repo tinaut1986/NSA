@@ -195,7 +195,7 @@ What `release` holds, in the order it was built:
   titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
-- [ ] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78). Installing went over it without a word. Now an
+- [x] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78; in `release`, not published yet). Installing went over it without a word. Now an
   app or demo whose title ID is in use is compared with the installed one (`source/core/data/titlematch.c`: the names in every
   language, the publisher and the product code), and when it looks like another app, not another version, NSA shows both and asks
   (`source/fbi/action/installconflict.c`): replace (its save copied to `/nsa/saves/` first), save the CIA (from a link) or don't

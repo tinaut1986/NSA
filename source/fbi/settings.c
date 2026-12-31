@@ -37,7 +37,7 @@ static settings_data settings = {
         .extsave = {.sd = true, .nand = true, .byId = false, .grid = false, .tile = 1},
         .pending = {.sd = true, .nand = true},
         .mods = {.states = 3, .sort = 0, .grid = false, .tile = 1},
-        .store = {.kinds = 3, .others = true, .categories = 0xFF, .sort = 0, .grid = false, .tile = 2, .shown = 0}
+        .store = {.kinds = 3, .others = true, .categories = 0x1FFF, .sort = 0, .grid = false, .tile = 2, .shown = 0}
 };
 
 static const char* night_ids[] = {"off", "on", "auto"};
@@ -457,7 +457,7 @@ void settings_load() {
     json_t* store = json_object_get(json, "store");
     if(json_is_object(store)) {
         settings.store.kinds = settings_get_uint(store, "kinds", settings.store.kinds, 3);
-        settings.store.categories = settings_get_uint(store, "categories", settings.store.categories, 0xFF);
+        settings.store.categories = settings_get_uint(store, "categories_shown", settings.store.categories, 0x1FFF);
         settings.store.sort = settings_get_uint(store, "sort", settings.store.sort, 3);
         settings.store.grid = settings_get_bool(store, "grid", settings.store.grid);
         settings.store.tile = settings_get_uint(store, "tile", settings.store.tile, 3);
@@ -563,7 +563,7 @@ Result settings_save() {
         return R_APP_OUT_OF_MEMORY;
     }
 
-    json_object_set_new(json, "store", json_pack("{s:i,s:b,s:i,s:i,s:b,s:i,s:i,s:i,s:b}", "kinds", (int) settings.store.kinds, "others", settings.store.others, "categories", (int) settings.store.categories,
+    json_object_set_new(json, "store", json_pack("{s:i,s:b,s:i,s:i,s:b,s:i,s:i,s:i,s:b}", "kinds", (int) settings.store.kinds, "others", settings.store.others, "categories_shown", (int) settings.store.categories,
                                                   "sort", (int) settings.store.sort, "grid", settings.store.grid,
                                                   "tile", (int) settings.store.tile, "shown", (int) settings.store.shown,
                                                   "updated", (int) settings.store.updated, "sortReverse", settings.store.sortReverse));

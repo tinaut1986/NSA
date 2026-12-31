@@ -176,6 +176,11 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
+  game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
+  under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that
+  are also ports), and "app" of other stores counts as *Tools*. The copy on the SD card (format 11) is downloaded
+  again once, and the filter starts with everything on.
 - [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
   `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
   focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now

@@ -10,6 +10,7 @@
 #include "section.h"
 #include "action/action.h"
 #include "task/uitask.h"
+#include "../core/uiprof.h"
 #include "../core/core.h"
 #include "launch3dsx.h"
 #include "thumbs.h"
@@ -28,6 +29,8 @@ typedef enum {
     SORT_SIZE,
     SORT_KIND
 } files_sort;
+
+#define FILES_DIR_FRAMES 30
 
 typedef struct {
     populate_files_data populateData;
@@ -74,6 +77,7 @@ typedef struct {
     // Picking a picture for another screen (files_pick_picture): A on a picture hands its path to `pick` and closes.
     void (*pick)(void* data, const char* path);
     void* pickData;
+    u32 dirFrame;   // Updates since the folder was last seen to be there.
     bool pickClose;   // Picked: closes on the next update (the list is not touched while it handles a press).
 } files_data;
 
@@ -1639,14 +1643,24 @@ static void files_update(ui_view* view, void* data, linked_list* items, list_ite
         }
     }
 
-    while(!fs_is_dir(listData->archive, listData->currDir)) {
+    UIPROF_START(dirStart);
+    // Looked at now and then: opening the folder took an Old 2DS ~5 ms of every frame.
+    bool lookDir = !listData->populated || ++listData->dirFrame >= FILES_DIR_FRAMES;
+    if(lookDir) {
+        listData->dirFrame = 0;
+    }
+
+    while(lookDir && !fs_is_dir(listData->archive, listData->currDir)) {
         char parentDir[FILE_PATH_MAX] = {'\0'};
         string_get_parent_path(parentDir, listData->currDir, FILE_PATH_MAX);
 
         files_navigate(listData, items, parentDir);
     }
 
+    UIPROF_STOP(dirStart, UIPROF_DIR);
+    UIPROF_START(nameStart);
     files_update_title(listData);
+    UIPROF_STOP(nameStart, UIPROF_NAME);
     view->name = listData->title;
     if(listData->selecting) {
         snprintf(listData->selectTitle, sizeof(listData->selectTitle), i18n_translate_text("%lu selected"), files_marked_count(items, NULL, NULL));

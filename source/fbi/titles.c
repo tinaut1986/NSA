@@ -11,6 +11,7 @@
 #include "section.h"
 #include "action/action.h"
 #include "task/uitask.h"
+#include "../core/uiprof.h"
 #include "../core/core.h"
 #include "../core/data/smdh.h"
 #include "settings.h"
@@ -1339,10 +1340,14 @@ static void titles_update(ui_view* view, void* data, linked_list* items, list_it
     bool choosing = listData->chosen != NULL;
     view->name = choosing ? listData->chooseTitle : _("Titles");
     listData->items = items;
+    UIPROF_START(groupStart);
     titles_group(listData, items);
+    UIPROF_STOP(groupStart, UIPROF_NAME);
 
     // How many have loaded, for the title bar.
+    UIPROF_START(loadedStart);
     u32 loaded = list_count_progress(view, items, !listData->populateData.finished, titles_item_ready);
+    UIPROF_STOP(loadedStart, UIPROF_LOADED);
     view->info = choosing ? _(" choose    view    filter    search    back") : _(" actions    view    filter    search    back");
     if(listData->picking) {
         snprintf(listData->pickInfo, sizeof(listData->pickInfo), _(" mark (hold: options)   START send (%lu)    done"), (unsigned long) titles_picked_count(items));

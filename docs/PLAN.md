@@ -176,6 +176,22 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
+  `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
+  focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now
+  only in a folder's own sheet (hold A on it); to empty the open one, tick all with Y. The question shows the folder's path and how many files
+  and folders its first level has, instead of "the current directory". Tried in Azahar: both options, the card checked
+  after each, and a path over 200 bytes. All languages. Claude on the New 3DS XL, 2026-12-31: X has no delete, both
+  options removed only the folder with the focus (test folders, listed after each).
+- [ ] C-Stick rules in Circle Pad Pro games, and HOME (2026-12-30, `fix/cpp-home-return`, #68, Vaikzard: Luigi's Mansion).
+  Games that read ZL, ZR and the C-Stick through the emulated Circle Pad Pro gave the rules ZL and ZR only: a rule that
+  takes the C-Stick did nothing until HOME Menu was opened and closed, which left ir:rst sampling beside the game
+  (`ir_shutdown_gate` never stopped it). `ir_cpp_keys` works out the C-Stick's directions too, and Shutdown stops ir:rst as
+  stock when the Circle Pad Pro is in use. Emulator tests pass (68). Tried by Claude on the New 3DS XL, with the input
+  sent by the Luma fork: Luigi's Mansion with C-Stick up -> A (before: only after HOME; now: at once and after HOME) and
+  Majora's Mask 3D (camera and ZL, before and after HOME). Not reproduced: "ZL, ZR and the C-Stick stop working after HOME"
+  (with the old patch ZL and ZR still worked). To try: real presses, in a game. Users must open Button remapping once and
+  restart the console for the new patch.
 - [x] The install log (2026-12-30, `feat/install-log`, #81): every CIA install from a URL or the SD card writes to `/nsa/transfer-log.txt` what the CIA's
   ticket, TMD and certificates are, what the console had of the title (version, tickets), each step's result, and how many
   bytes the console took with their CRC-32. **A changed byte in a content gives the user's D8E0806A**, so it is not only about
@@ -409,7 +425,14 @@ What `release` holds, in the order it was built:
   by the owner (2026-11-27): the shown time right after each (RTC + offset), 0x30001 never moved. 0x30002 is rewritten
   by the system itself some seconds after a start (with NSA's sync at start off it went -7213 -> -7214 s; after RTC
   moves it jumped once by an hour): it says nothing about NSA, which no longer writes it (PTMSETS_SetSystemTime, the
-  old way, did). Not tried: a game with time events (Animal Crossing), an Old 3DS / 2DS.
+  old way, did). Animal Crossing: New Leaf (EUR 3.0.0, New 3DS XL, 2026-12-31) does not tell the two ways apart: with the
+  clock moved +1 h and then 2 h back the old way (0x30001 changed), Isabelle just said the new time and the town loaded with no notice
+  or anything reset that could be seen. Not tried: Team Kirby Clash Deluxe,
+  an Old 3DS / 2DS.
+  Tomodachi Life (EUR 2.3.0, same console, 2026-12-31) does: it asks "the console's time settings were changed" when it opens.
+  Old way: it asks after +1 h, after -1 h, and with the right time but the offset 1.3 s away from the one in its save. Way of
+  now: nothing after +1 h nor after -30 s; it asks after -1 h, which left the clock before the last save. So a sync goes unseen
+  unless it takes the clock back past the last save; nothing NSA can do there without a wrong time.
 - [ ] Your own songs as background music (2026-11-26, `feat/custom-music`; issue #63, asked on Reddit and GBAtemp).
   MP3, WAV, FLAC and Ogg files in `sdmc:/nsa/music/` show up in Settings -> Background music after the made styles:
   "My songs" (all of them, one after another in a random order, never the same twice in a row) and then each one by

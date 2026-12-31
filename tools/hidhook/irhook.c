@@ -203,7 +203,8 @@ u32 ir_keys(u8* frame) {
 // (5 bytes: 0x81, buttons with ZR in bit 1 and ZL in bit 2, the C-Stick's x and y, raw around 0x80) goes through the
 // rules too, as ir:rst's keys do; a C-Stick move a rule hides or gives is written back as a raw position, and so is
 // the C-Stick through its zones when no rule moves it (with no zones it stays as read).
-#define CPP_UNTOUCHED 1   // ir_keys writes 0, CPAD_DIAG or CPAD_MAX (either sign), never 1
+// The C-Stick's directions are worked out here too (ir_cstick, as ir:rst's), or a rule that takes them would do nothing in
+// these games (#68).
 // Returns the buttons byte as read, what the replaced `ldrb r0, [sp, #0x61]` loaded: the module keeps it (0x10572C) for the
 // packet of a period with nothing new (the patch at 0x105604 sends that through here too), so the rules see the buttons
 // as pressed again, not as they gave them.
@@ -214,30 +215,24 @@ __attribute__((used, noinline)) u32 ir_cpp_keys(u8* packet) {
         u32 keys;
     } frame;
     *(u16*) (packet + 6) = *(u16*) (packet + 2);   // the raw C-Stick, kept in the ring's spare bytes (0x105604)
-    frame.stick[0] = CPP_UNTOUCHED;
     u32 read = packet[1];
-    frame.keys = ((read & 6) * 0x5000) & 0xC000;   // bit 1 -> ZR 0x8000, bit 2 -> ZL 0x4000
+    // The raw axes a, b are the C-Stick's turned by 45 degrees: the module gives x = (a - b) / sqrt(2) and
+    // y = (a + b) / sqrt(2) (0x10A030); 55 / 64 ~ 16/13 / sqrt(2), in Circle Pad units.
+    s32 a = (s32) packet[2] - 0x80;
+    s32 b = (s32) packet[3] - 0x80;
+    s32 x = ((a - b) * 55) >> 6;
+    s32 y = ((a + b) * 55) >> 6;
+    frame.stick[0] = (s16) x;
+    frame.stick[1] = (s16) y;
+    frame.keys = (((read & 6) * 0x5000) & 0xC000)   // bit 1 -> ZR 0x8000, bit 2 -> ZL 0x4000
+            | ((ir_cstick(frame.stick, 0) >> 4) & CSTICK_BITS);
     ir_keys((u8*) &frame);
     packet[1] = (u8) ((read & ~6u) | ((((frame.keys >> 14) & 3) * 5) & 6));   // and back
-    if(frame.stick[0] == CPP_UNTOUCHED) {   // no rule moved it: the C-Stick's dead zone and full reach, as ir_cstick's
-        const config* c = active((state*) (STATE_ADDR));
-        if(c != 0 && c->deadzone != 0) {
-            // The inverse of the conversion below: x = (a - b) / sqrt(2), y = (a + b) / sqrt(2) in raw units, 55 / 64 ~
-            // 16/13 / sqrt(2) in Circle Pad units. With no zones the packet stays as read, to the raw unit.
-            s32 a = (s32) packet[2] - 0x80;
-            s32 b = (s32) packet[3] - 0x80;
-            frame.stick[0] = (s16) (((a - b) * 55) >> 6);
-            frame.stick[1] = (s16) (((a + b) * 55) >> 6);
-            apply_deadzone(frame.stick, c->deadzone);
-        }
-    }
-
-    if(frame.stick[0] != CPP_UNTOUCHED) {   // ir_keys wrote both: centred, or pushed (CPAD_MAX 156 -> 126 raw units)
-        // The raw axes a, b are the C-Stick's turned by 45 degrees: the module gives x = (a - b) / sqrt(2) and
-        // y = (a + b) / sqrt(2) (0x10A030), so a = (x + y) / sqrt(2), b = (y - x) / sqrt(2). 37 / 64 ~ 13/16 / sqrt(2)
-        // (no literal: the room is full); a diagonal's 2 * CPAD_DIAG gives +-127/128, still in a byte.
-        s32 x = frame.stick[0];
-        s32 y = frame.stick[1];
+    // Moved by the zones or by a rule: back to raw units, a = (x + y) / sqrt(2), b = (y - x) / sqrt(2), 37 / 64 ~ 13/16 /
+    // sqrt(2); a diagonal's 2 * CPAD_DIAG gives +-127/128, still in a byte. Else the packet stays as read, to the raw unit.
+    if(frame.stick[0] != x || frame.stick[1] != y) {
+        x = frame.stick[0];
+        y = frame.stick[1];
         packet[2] = (u8) (0x80 + (((x + y) * 37) >> 6));
         packet[3] = (u8) (0x80 + (((y - x) * 37) >> 6));
     }
@@ -277,6 +272,8 @@ void ir_gates(void) {
             "moveq r0, #0\n"
             "ldrneb r12, [r12]\n"
             "cmpne r12, #5\n"                              // a New 3DS: higher
+            "ldrhib r12, [r4, #-0x428]\n"                 // the hardware's mode (0x114140): bit 0 the Circle Pad Pro, bit 1
+            "eorhis r12, r12, #3\n"                       // ir:rst (set here); both: stop as stock, no longer higher
             "movhi r0, #2\n"
             "cmp r0, #1\n"                                 // the replaced instruction
             "bx lr\n"
@@ -295,8 +292,7 @@ void ir_gates(void) {
             ".global ir_cpp_entry\n"
             "ir_cpp_entry:\n"                              // a Circle Pad Pro packet read, at the caller's sp + 0x60
             "add r0, sp, #0x60\n"
-            "ldr r12, =ir_cpp_keys\n"                      // returns there itself; r0: the buttons byte
-            "bx r12\n"
+            "ldr pc, =ir_cpp_keys\n"                       // to Thumb; returns there itself; r0: the buttons byte
             ".ltorg\n"
             "9: .word " XSTR(APPMEMTYPE) "\n");
 }
@@ -308,8 +304,7 @@ __attribute__((naked, section(".text.entry"), used, target("arm")))
 void ir_keys_entry(void) {
     __asm__ volatile(
             "mov r0, sp\n"
-            "ldr r12, =ir_keys\n"
-            "bx r12\n"
+            "ldr pc, =ir_keys\n"
             ".ltorg\n");
 }
 #endif

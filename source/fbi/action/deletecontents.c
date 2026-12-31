@@ -9,6 +9,8 @@
 #include "../task/uitask.h"
 #include "../../core/core.h"
 
+#define DELETE_PATH_SHOWN 200   // Bytes of the folder's path in the question.
+
 typedef struct {
     linked_list* items;
 
@@ -161,7 +163,29 @@ static void action_delete_loading_update(ui_view* view, void* data, float* progr
             loadingData->deleteData->deleteInfo.total = linked_list_size(&loadingData->deleteData->contents);
             loadingData->deleteData->deleteInfo.processed = loadingData->deleteData->deleteInfo.total;
 
-            prompt_display_warning("Confirmation", loadingData->message, COLOR_TEXT, loadingData->deleteData, action_delete_draw_top, action_delete_onresponse);
+            // A folder: which one, by its whole path, and how much is in it. "This folder" alone was taken for another (#82).
+            char text[FILE_PATH_MAX + 160];
+            const char* message = loadingData->message;
+            if(loadingData->deleteData->wholeFolders && !loadingData->popData.filterTopOnly) {
+                u32 inside = loadingData->deleteData->deleteInfo.total - (loadingData->popData.includeBase ? 1 : 0);
+                // A long path keeps its end, which says the folder: the dialog holds 512 bytes and the count comes after it.
+                const char* path = loadingData->deleteData->target->path;
+                size_t length = strlen(path);
+                bool cut = length > DELETE_PATH_SHOWN;
+                if(cut) {
+                    path += length - DELETE_PATH_SHOWN;
+                    while((*path & 0xC0) == 0x80) {   // Not from the middle of a character.
+                        path++;
+                    }
+                }
+
+                snprintf(text, sizeof(text), "%s\n%s%s\n\n", i18n_translate_text(message), cut ? "..." : "", path);
+                size_t used = strlen(text);
+                snprintf(text + used, sizeof(text) - used, _("Files and folders in it: %lu"), inside);
+                message = text;
+            }
+
+            prompt_display_warning("Confirmation", message, COLOR_TEXT, loadingData->deleteData, action_delete_draw_top, action_delete_onresponse);
         } else {
             error_display_res(NULL, NULL, loadingData->popData.result, "Failed to populate content list.");
 
@@ -255,11 +279,11 @@ void action_delete_file(linked_list* items, list_item* selected) {
 }
 
 void action_delete_dir(linked_list* items, list_item* selected) {
-    action_delete_internal(items, selected, "Delete the current directory?", true, true, false, false, NULL, NULL);
+    action_delete_internal(items, selected, "Delete this folder and everything in it?", true, true, false, false, NULL, NULL);
 }
 
 void action_delete_dir_contents(linked_list* items, list_item* selected) {
-    action_delete_internal(items, selected, "Delete all contents of the current directory?", true, false, false, false, NULL, NULL);
+    action_delete_internal(items, selected, "Delete everything in this folder?", true, false, false, false, NULL, NULL);
 }
 
 void action_delete_dir_cias(linked_list* items, list_item* selected) {

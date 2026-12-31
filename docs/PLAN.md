@@ -206,6 +206,9 @@ What `release` holds, in the order it was built:
   **The 2DS had got three times slower from links**: the CRC-32 of every byte for the install log (v1.1.15 to v1.1.17) ran on the
   system core, of which the app keeps 5% while it downloads. Taken out: 147-157 -> 59-61 s (137-139 s with only the bigger
   blocks). `SITE INSTALL` there 53 -> 43 s. Nothing that works on each byte may run in an install's or a download's callback.
+  **Against the reporter's apps** (New 3DS XL, same CIA, same evening, uneven Wi-Fi): over the network NSA 34-44 s (3 tries), his
+  3DSDrop 41-55 s (5), FBI-cia-bridge 2.7.6 42-48 s (2); from the card NSA 29.1-30.2 s, 3DSDrop 28.4-28.7 s (3 each). 3DSDrop's own
+  timers show it waiting for the network, never for the card, so the Wi-Fi is the limit here; whether NSA reaches his 2.2 MB/s on a faster one, only he can tell.
 - [x] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78; in `release`, not published yet). Installing went over it without a word. Now an
   app or demo whose title ID is in use is compared with the installed one (`source/core/data/titlematch.c`: the names in every
   language, the publisher and the product code), and when it looks like another app, not another version, NSA shows both and asks

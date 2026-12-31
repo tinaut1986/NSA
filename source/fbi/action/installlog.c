@@ -95,9 +95,8 @@ void installlog_conflict(u64 titleId, const char* installedCode, const char* cod
 }
 
 void installlog_data(cia_seed_watch* watch) {
-    udslink_log("install: %llu bytes given to the console, crc32 %08lX\n", watch->bytes, watch->crc);
+    udslink_log("install: %llu bytes given to the console\n", watch->bytes);
     watch->bytes = 0;
-    watch->crc = 0;
 }
 
 Result installlog_finish(u64 titleId, Handle handle) {

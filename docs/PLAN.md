@@ -424,7 +424,10 @@ What `release` holds, in the order it was built:
   by the owner (2026-11-27): the shown time right after each (RTC + offset), 0x30001 never moved. 0x30002 is rewritten
   by the system itself some seconds after a start (with NSA's sync at start off it went -7213 -> -7214 s; after RTC
   moves it jumped once by an hour): it says nothing about NSA, which no longer writes it (PTMSETS_SetSystemTime, the
-  old way, did). Not tried: a game with time events (Animal Crossing), an Old 3DS / 2DS.
+  old way, did). Animal Crossing: New Leaf (EUR 3.0.0, New 3DS XL, 2026-12-31) does not tell the two ways apart: with the
+  clock moved +1 h and then 2 h back the old way (0x30001 changed), Isabelle just said the new time and the town loaded with no notice
+  or anything reset that could be seen. Not tried: a game that does complain (Team Kirby Clash Deluxe, maybe Tomodachi Life),
+  an Old 3DS / 2DS.
 - [ ] Your own songs as background music (2026-11-26, `feat/custom-music`; issue #63, asked on Reddit and GBAtemp).
   MP3, WAV, FLAC and Ogg files in `sdmc:/nsa/music/` show up in Settings -> Background music after the made styles:
   "My songs" (all of them, one after another in a random order, never the same twice in a row) and then each one by

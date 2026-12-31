@@ -5,6 +5,7 @@
 
 #include <3ds.h>
 
+#include "../core/netpoll.h"
 #include "../core/awake.h"
 #include "../core/clipboard.h"
 #include "../core/error.h"
@@ -104,6 +105,16 @@ static u32 exit_func_count = 0;
 
 static void* soc_buffer = NULL;
 
+// With the network service stuck, or a thread still in it, socExit() would wait for ever or pull the sockets from under
+// that thread: NSA leaves without it, and the system closes what is left with the process.
+static void soc_exit() {
+    if(net_watch_stop() && !http_busy() && !ftpserver_left_behind() && !webserver_left_behind() && !linkserver_left_behind()) {
+        socExit();
+    } else {
+        soc_buffer = NULL;
+    }
+}
+
 void cleanup_services() {
     for(u32 i = 0; i < exit_func_count; i++) {
         if(exit_funcs[i] != NULL) {
@@ -137,7 +148,7 @@ Result init_services() {
                && INIT_SERVICE(ptmuInit(), ptmuExit)
                && INIT_SERVICE(pxiDevInit(), pxiDevExit)
                && INIT_SERVICE(httpcInit(0), httpcExit)
-               && INIT_SERVICE(socInit(soc_buffer, SOC_BUFFER_SIZE), (void (*)()) socExit));
+               && INIT_SERVICE(socInit(soc_buffer, SOC_BUFFER_SIZE), soc_exit));
 
             // devkitPro's mbedTLS takes its randomness from sslcGenerateRandomData without checking
             // the result: without an SSLC session curl's HTTPS keys would come from stack garbage.
@@ -290,6 +301,7 @@ void init() {
     http_set_log(udslink_log);
     speedlog_init();
     xferturn_init();
+    net_watch_start();   // It asks for the turn.
     bool new3ds = false;
     APT_CheckNew3DS(&new3ds);
     if(!new3ds) {
@@ -339,6 +351,12 @@ void cleanup() {
 
 // The bottom screen's toast: a restart countdown wins over an FTP transfer.
 static bool main_notice(char* out, size_t size, float* progress) {
+    if(!relaunch_notice(out, size, progress) && net_stuck()) {
+        snprintf(out, size, "%s\n%s", _("The network does not respond."), _("If this goes on, restart the console."));
+        *progress = -1;
+        return true;
+    }
+
     // A transfer over FTP or the web page (with its speed) before the FTP server's own, which then only says it installs.
     return relaunch_notice(out, size, progress) || webserver_notice(out, size, progress) || xferturn_notice(out, size, progress)
            || action_install_url_notice(out, size, progress) || dlqueue_notice(out, size, progress) || ftpserver_notice(out, size, progress);
@@ -384,6 +402,7 @@ int main(int argc, const char* argv[]) {
         }
 
         update_poll();
+        net_poll_main();
         ftpserver_poll_main();
         webserver_poll_main();
         linkserver_poll_main();

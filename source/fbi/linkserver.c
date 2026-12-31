@@ -929,25 +929,43 @@ static void link_main(void* arg) {
             }
         }
     }
+
+    // Here and not on the main thread, which the network service would hold if it is stuck (see ftp_shutdown).
+    link_close_socket(&link_listen);
+    link_close_socket(&link_mdns);
 }
 
-static void link_shutdown() {
-    link_run = false;
-    int fd = link_client;
-    if(fd >= 0) {
-        shutdown(fd, SHUT_RDWR);
-    }
-
+static bool link_ended() {
     if(link_thread != NULL) {
-        threadJoin(link_thread, U64_MAX);
+        // Not R_SUCCEEDED: a timeout's code is a positive number.
+        if(threadJoin(link_thread, 0) != 0) {
+            return false;
+        }
+
         threadFree(link_thread);
         link_thread = NULL;
     }
 
-    link_close_socket(&link_listen);
-    link_close_socket(&link_mdns);
-    link_name_count = 0;
-    snprintf(link_status, sizeof(link_status), "%s", _("Off"));
+    return true;
+}
+
+static void link_shutdown() {
+    link_run = false;
+    net_wait_begin();
+    bool ended = link_ended();
+    for(u32 waited = 0; !ended && net_wait_more(waited); ended = link_ended()) {
+        svcSleepThread(10 * 1000000LL);
+        waited += 10;
+    }
+
+    if(ended) {
+        // Only when its thread could not be made: it closes them.
+        link_close_socket(&link_listen);
+        link_close_socket(&link_mdns);
+        link_name_count = 0;
+    }
+
+    snprintf(link_status, sizeof(link_status), "%s", ended ? _("Off") : _("Not responding"));
 }
 
 bool linkserver_start() {
@@ -962,7 +980,13 @@ bool linkserver_start() {
         return false;
     }
 
-    link_ip = (u32) gethostid();
+    if(net_held_ms() >= 500 || !link_ended()) {
+        snprintf(link_status, sizeof(link_status), "%s", _("Not responding"));
+        return false;
+    }
+
+    link_name_count = 0;
+    link_ip = net_host_id() != 0 ? net_host_id() : (u32) gethostid();
     link_listen = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if(link_listen >= 0) {
         int yes = 1;
@@ -1010,6 +1034,10 @@ void linkserver_stop() {
     link_retry = false;
     link_paused = false;
     link_shutdown();
+}
+
+bool linkserver_left_behind() {
+    return !link_ended();
 }
 
 bool linkserver_running() {

@@ -6,6 +6,7 @@
 
 #include <3ds.h>
 
+#include "../core/netpoll.h"
 #include "../core/awake.h"
 #include "ftpserver.h"
 #include "webserver.h"
@@ -151,12 +152,14 @@ bool udslink_enter() {
 
     // The Wi-Fi goes away with UDS: the FTP server with it, and then ndm's lock for the servers (UDS needs ndm's other
     // state; with the servers paused the main loop does not take it again).
+    net_watch_pause(true);
     ftpserver_pause();
     webserver_pause();
     linkserver_pause();
     awake_hold(AWAKE_SERVERS, false);
 
     if(R_FAILED(udsInit(UDS_SHARED_SIZE, NULL))) {
+        net_watch_pause(false);
         ftpserver_resume_later();
         webserver_resume_later();
         linkserver_resume_later();
@@ -184,6 +187,7 @@ void udslink_leave() {
 
     // The system brings the Wi-Fi back a few seconds after UDS closes: the FTP
     // server starts again once it has.
+    net_watch_pause(false);
     ftpserver_resume_later();
     webserver_resume_later();
     linkserver_resume_later();

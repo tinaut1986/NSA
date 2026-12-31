@@ -210,6 +210,9 @@ const i18n_entry i18n_it[] = {
         {"FTP: installing %s", "FTP: installazione di %s"},
         {"No Wi-Fi", "Nessun Wi-Fi"},
         {"Waiting for Wi-Fi", "In attesa del Wi-Fi"},
+        {"Not responding", "Non risponde"},
+        {"The network does not respond.", "La rete non risponde."},
+        {"If this goes on, restart the console.", "Se continua, riavvia la console."},
         {"Port %d busy", "Porta %d occupata"},
         {"No thread", "Nessun thread"},
 

@@ -5,6 +5,8 @@ void http_set_log(void (*log)(const char* format, ...));
 
 // Stops new transfers, aborts the running ones and waits (up to 10 s) for them; before the sockets close.
 void http_shutdown();
+// A transfer is still under way (after http_shutdown: one that did not end).
+bool http_busy();
 
 // Resumes: `*from` (in) where an earlier try's bytes end, `expected` the file's size then. When the server serves ranges and
 // the size is the same, it starts at the 1 MB segment `*from` falls in, else at 0; `*from` (out) is where, set before

@@ -14,6 +14,8 @@
 #include <unistd.h>
 
 #include <3ds.h>
+
+#include "../core/netpoll.h"
 #include <jansson.h>
 
 #include "datetime.h"
@@ -3490,6 +3492,7 @@ static void web_main(void* arg) {
 
     while(web_run) {
         if(!web_wait_fd(web_listen, POLLIN, 0)) {
+            svcSleepThread(50 * 1000000LL);
             continue;
         }
 
@@ -3509,11 +3512,33 @@ static void web_main(void* arg) {
     }
 
     free(r);
+    // Here and not on the main thread, which the network service would hold if it is stuck (see ftp_shutdown).
+    web_close_socket(&web_listen);
 }
 
 // ---- start and stop ----
 
 static void web_shutdown();
+
+// The server's thread has ended: what it used is freed.
+static bool web_ended() {
+    if(web_thread != NULL) {
+        // Not R_SUCCEEDED: a timeout's code is a positive number.
+        if(threadJoin(web_thread, 0) != 0) {
+            return false;
+        }
+
+        threadFree(web_thread);
+        web_thread = NULL;
+    }
+
+    free(web_io);
+    web_io = NULL;
+    free(web_frame);
+    web_frame = NULL;
+    web_frame_state = 0;
+    return true;
+}
 
 void webserver_random_pin(char* out, size_t size) {
     // Not secret-grade randomness, but unpredictable enough for a PIN that locks after ten tries.
@@ -3566,6 +3591,11 @@ bool webserver_start() {
         return false;
     }
 
+    if(net_held_ms() >= 500 || !web_ended()) {
+        snprintf(web_status, sizeof(web_status), "%s", _("Not responding"));
+        return false;
+    }
+
     web_io = (char*) malloc(WEB_IO_SIZE);
     web_listen = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if(web_listen >= 0) {
@@ -3593,7 +3623,7 @@ bool webserver_start() {
         return false;
     }
 
-    web_ip = (u32) gethostid();
+    web_ip = net_host_id() != 0 ? net_host_id() : (u32) gethostid();
     web_make_pin();
     web_fails = 0;
     web_locked_until = 0;
@@ -3621,25 +3651,20 @@ bool webserver_start() {
 static void web_shutdown() {
     web_run = false;
 
-    int fd = web_client;
-    if(fd >= 0) {
-        shutdown(fd, SHUT_RDWR);
+    // Never a socket call here, nor a wait with no end (see ftp_shutdown). An install under way is waited for.
+    net_wait_begin();
+    bool ended = web_ended();
+    for(u32 waited = 0; !ended && net_wait_more(waited); ended = web_ended()) {
+        svcSleepThread(10 * 1000000LL);
+        waited = ftpserver_installing() ? 0 : waited + 10;
     }
 
-    if(web_thread != NULL) {
-        threadJoin(web_thread, U64_MAX);
-        threadFree(web_thread);
-        web_thread = NULL;
+    if(ended) {
+        web_close_socket(&web_listen);   // Only when its thread could not be made: it closes it.
     }
 
-    web_close_socket(&web_listen);
-    free(web_io);
-    web_io = NULL;
-    free(web_frame);
-    web_frame = NULL;
-    web_frame_state = 0;
     web_pin[0] = '\0';
-    snprintf(web_status, sizeof(web_status), "%s", _("Off"));
+    snprintf(web_status, sizeof(web_status), "%s", ended ? _("Off") : _("Not responding"));
 }
 
 // Started now, or as soon as there is Wi-Fi (NSA opened without it): it tries every couple of seconds, with no end.
@@ -3661,6 +3686,10 @@ void webserver_stop() {
     web_retry = false;
     web_paused = false;
     web_shutdown();
+}
+
+bool webserver_left_behind() {
+    return !web_ended();
 }
 
 bool webserver_running() {

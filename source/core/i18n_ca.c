@@ -210,6 +210,9 @@ const i18n_entry i18n_ca[] = {
         {"FTP: installing %s", "FTP: instal·lant %s"},
         {"No Wi-Fi", "Sense Wi-Fi"},
         {"Waiting for Wi-Fi", "Esperant Wi-Fi"},
+        {"Not responding", "No respon"},
+        {"The network does not respond.", "La xarxa no respon."},
+        {"If this goes on, restart the console.", "Si continua així, reinicia la consola."},
         {"Port %d busy", "Port %d ocupat"},
         {"No thread", "Sense fil"},
 

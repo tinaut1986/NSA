@@ -198,6 +198,16 @@ What `release` holds, in the order it was built:
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on
   the 2DS). To look at: a picture with the 3D slider up.
+- [ ] The FTP server that hung and froze the console when it was turned off (#75): libctru sends every socket call of NSA's
+  through one SOC session, so one that does not return holds all the others, whatever their thread. The main thread made some
+  (the console's address for the screens, closing the servers' sockets) and waited for the servers' threads with no end: no
+  screen, no HOME. Now a small thread asks for the address (`net_watch_start`, `source/core/netpoll.h`), the sockets are closed
+  by the servers' own threads, and the main one waits a second at most when the network does not answer (`net_wait_more`);
+  after 8 s NSA says that the network does not respond, and the FTP log what each client was at. A server whose listening
+  socket breaks starts again. `SITE NETHANG <seconds>` (DEBUG) holds the session on purpose. Tried so on the Old 2DS
+  (2026-12-31): turning FTP and web off and on, HOME and back, leaving NSA. The real case (New 3DS XL, 2026-12-15) was not
+  reproduced, so what stopped the network then is not known. Not tried: the New 3DS XL, local wireless. Still on the main thread: starting a
+  server, and Receive URLs and the console to console screens while they are open.
 - [ ] A direction that stayed pressed (the owner, New 3DS XL, 2026-12-31, in the Store as its icons loaded): the list moved by itself
   until another button was pressed. Cause not found: no remote press at that time, the code that reads the buttons had not
   changed, and it did not happen on the 2DS (Down tapped while the Store loads, a dozen times; a new reading every 4 ms). Since then

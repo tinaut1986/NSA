@@ -191,7 +191,7 @@ What `release` holds, in the order it was built:
   the other), quads join earlier ones of the same texture when nothing in between is under them (`screen_flush`: ~280 calls
   to ~130 in Titles), textures let go are freed when the GPU is done with them, the texts' sizes are kept
   (`screen_measure`) and translations are found through an index. 2DS: main menu 60, Files 57, Titles 56. Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
-  titles' icons (they are scaled); the Pixel theme and Chinese look right. Not tried: the 3D depth, the banner viewer.
+  titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
 - [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added

@@ -987,7 +987,12 @@ bool screen_render_offscreen(u32 width, u32 height, void (*draw)(void* data), vo
 
     if(drawn) {
         GSPGPU_InvalidateDataCache(copy, tex.size);
-        C3D_SyncTextureCopy((u32*) tex.data, 0, (u32*) copy, 0, tex.size, 8);
+        // Twice: the wait inside ends at once if a transfer of an earlier frame left its signal behind, and the picture's
+        // first pixels were read before they were there. The second wait can only end with the first copy done.
+        for(u32 i = 0; i < 2; i++) {
+            C3D_SyncTextureCopy((u32*) tex.data, 0, (u32*) copy, 0, tex.size, 8);
+        }
+
         GSPGPU_InvalidateDataCache(copy, tex.size);
 
         // 8x8 tiles in Morton order, the picture's top row first (with this projection). Texels are A, B, G, R.

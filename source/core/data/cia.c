@@ -1,7 +1,6 @@
 #include <string.h>
 
 #include <3ds.h>
-#include <zlib.h>
 
 #include "cia.h"
 #include "smdh.h"
@@ -115,7 +114,8 @@ void cia_seed_watch_start(cia_seed_watch* watch, const u8* cia, size_t size) {
 
 void cia_seed_watch_feed(cia_seed_watch* watch, const void* buffer, u64 offset, u32 size) {
     if(buffer != NULL && offset == watch->bytes) {
-        watch->crc = (u32) crc32(watch->crc, (const Bytef*) buffer, size);
+        // Only counted. A CRC of every byte here (v1.1.15 to v1.1.17) ran on the system core, of which a download leaves the
+        // app 5% on an Old 3DS: an install from a link took three times as long on a 2DS (issue #72).
         watch->bytes += size;
     }
 

@@ -51,7 +51,7 @@
 #define STORE_ICON_SIDE 48   // The icons are kept as textures this many pixels square, for as long as the Store is open.
 #define STORE_PREFETCH_PAUSE 4000   // ms between the icons fetched in the background, when no row is waiting for one.
 #define STORE_RECORDS_MAX 512
-#define STORE_CACHE_FORMAT 10  // Raised when the copy on the SD card gains fields: the old one is downloaded again.
+#define STORE_CACHE_FORMAT 11  // Raised when the copy on the SD card gains fields: the old one is downloaded again.
 
 typedef enum {
     ICON_NONE,      // Not asked for yet.
@@ -76,7 +76,7 @@ typedef struct {
     char title[80];
     char author[48];
     char version[24];
-    char categoryId[24];   // As Universal-DB names it ("game", "utility"...).
+    char categoryId[24];   // The first, as Universal-DB names it ("game", "utility"...).
     char description[300];
     char slug[64];
     char* ciaUrl;
@@ -97,7 +97,7 @@ typedef struct {
     u32 stars;
     u32 uniqueId;       // The title's unique ID (a CIA's), or 0 when the catalogue has none.
     char updated[12];   // "2026-03-19".
-    u8 category;        // An index of store_categories.
+    u32 categories;     // One bit per store_category_ids entry; the last one, none of them.
     u8 iconState;
     u32 iconFileSize;
     u32 texture;        // The icon, once made (kept until the Store closes, so scrolling never loses it); 0 until then.
@@ -391,17 +391,30 @@ static int store_compare(const void* a, const void* b) {
 }
 
 // The categories of Universal-DB, as the filter groups them: the ones it has (in this order) and "Other" for the rest.
-#define STORE_CATEGORY_COUNT 8
-static const char* const store_category_ids[STORE_CATEGORY_COUNT - 1] = {"game", "app", "utility", "emulator", "media", "save-tool", "plugin"};
+#define STORE_CATEGORY_COUNT 13
+static const char* const store_category_ids[STORE_CATEGORY_COUNT - 1] = {"game", "game-port", "emulator", "utility", "tool", "save-tool", "plugin",
+                                                                         "media", "creative", "chat", "ai", "fun"};
 
-static u8 store_category_index(const char* id) {
-    for(u32 i = 0; i < STORE_CATEGORY_COUNT - 1; i++) {
-        if(strcmp(id, store_category_ids[i]) == 0) {
-            return (u8) i;
+// An app may be in several ("game" and "game-port"): it shows with any of them on.
+static u32 store_category_bits(json_t* list) {
+    u32 bits = 0;
+    size_t i;
+    json_t* value;
+    json_array_foreach(list, i, value) {
+        const char* id = json_is_string(value) ? json_string_value(value) : "";
+        // What Universal-DB called "app" until 2026-12-31 (other stores may still).
+        if(strcmp(id, "app") == 0) {
+            id = "tool";
+        }
+
+        for(u32 j = 0; j < STORE_CATEGORY_COUNT - 1; j++) {
+            if(strcmp(id, store_category_ids[j]) == 0) {
+                bits |= 1u << j;
+            }
         }
     }
 
-    return STORE_CATEGORY_COUNT - 1;
+    return bits != 0 ? bits : 1u << (STORE_CATEGORY_COUNT - 1);
 }
 
 static void store_make_slug(char* out, size_t size, const char* text) {
@@ -567,7 +580,7 @@ static int store_parse_full(const char* text, size_t size, const char* baseUrl, 
             string_copy(app->categoryId, json_string_value(json_array_get(categories, 0)), sizeof(app->categoryId));
         }
 
-        app->category = store_category_index(app->categoryId);
+        app->categories = store_category_bits(categories);
         json_t* stars = json_object_get(info, "stars");
         app->stars = json_is_integer(stars) && json_integer_value(stars) > 0 ? (u32) json_integer_value(stars) : 0;
         string_copy(app->updated, store_str(info, "last_updated"), 11);   // "2026-03-19 at 21:43 (UTC)".
@@ -653,6 +666,7 @@ static json_t* store_app_to_json(const store_app* app) {
     json_object_set_new(object, "a", json_string(app->author));
     json_object_set_new(object, "v", json_string(app->version));
     json_object_set_new(object, "c", json_string(app->categoryId));
+    json_object_set_new(object, "cb", json_integer(app->categories));
     json_object_set_new(object, "st", json_integer(app->stars));
     json_object_set_new(object, "id", json_integer(app->uniqueId));
     json_object_set_new(object, "u", json_string(app->updated));
@@ -778,7 +792,8 @@ static bool store_app_from_json(json_t* entry, store_app* app) {
     string_copy(app->author, store_str(entry, "a"), sizeof(app->author));
     string_copy(app->version, store_str(entry, "v"), sizeof(app->version));
     string_copy(app->categoryId, store_str(entry, "c"), sizeof(app->categoryId));
-    app->category = store_category_index(app->categoryId);
+    json_t* bits = json_object_get(entry, "cb");
+    app->categories = json_is_integer(bits) ? (u32) json_integer_value(bits) : 0;
     json_t* stars = json_object_get(entry, "st");
     app->stars = json_is_integer(stars) && json_integer_value(stars) > 0 ? (u32) json_integer_value(stars) : 0;
     string_copy(app->updated, store_str(entry, "u"), sizeof(app->updated));
@@ -3150,7 +3165,7 @@ static bool store_visible(void* data, list_item* item) {
     bool nothing = app->ciaUrl == NULL && app->dsxUrl == NULL && app->otherCount == 0;
     bool kind = ((store->kinds & 1) != 0 && app->ciaUrl != NULL) || ((store->kinds & 2) != 0 && app->dsxUrl != NULL)
                 || ((store->kinds & 4) != 0 && (app->otherCount > 0 || nothing));
-    if(!kind || ((store->categories >> app->category) & 1) == 0) {
+    if(!kind || (store->categories & app->categories) == 0) {
         return false;
     }
 
@@ -3236,9 +3251,11 @@ static void store_filter_open(ui_view* view, void* data) {
             .groupCount = 5,
             .groups = {
                     {_("Type"), true, 3, {"CIA", "3DSX", _("Other")}, {ICON_PACKAGE, ICON_APP_WINDOW, ICON_DOTS}},
-                    // Icons with the name in a tooltip, as Show and Sort by: eight names take three lines.
-                    {_("Category"), true, STORE_CATEGORY_COUNT, {_("Games"), _("Apps"), _("Utilities"), _("Emulators"), _("Media"), _("Save tools"), _("Plugins"), _("Other")},
-                     {ICON_DEVICE_GAMEPAD_2, ICON_APPS, ICON_SETTINGS, ICON_DEVICE_NINTENDO, ICON_MOVIE, ICON_DEVICE_FLOPPY, ICON_FILE_CODE, ICON_DOTS}, true},
+                    // Icons with the name in a tooltip, as Show and Sort by: the names would take five lines.
+                    {_("Category"), true, STORE_CATEGORY_COUNT, {_("Games"), _("Game ports"), _("Emulators"), _("Utilities"), _("Tools"), _("Save tools"), _("Plugins"),
+                                                                 _("Media"), _("Creative"), _("Chat"), _("AI"), _("Just for fun"), _("Other")},
+                     {ICON_DEVICE_GAMEPAD_2, ICON_DEVICE_GAMEPAD, ICON_DEVICE_NINTENDO, ICON_SETTINGS, ICON_TOOL, ICON_DEVICE_FLOPPY, ICON_FILE_CODE,
+                      ICON_MOVIE, ICON_PALETTE, ICON_MESSAGE, ICON_ROBOT, ICON_MOOD_SMILE, ICON_DOTS}, true},
                     {_("Show"), false, 3, {_("All"), _("Installed / downloaded"), _("Not installed / downloaded")}, {ICON_APPS, ICON_CHECK, ICON_X}, true},
                     {_("Updated"), false, 4, {_("All"), _("1 month"), _("6 months"), _("1 year")}, {ICON_INFINITY, ICON_HOURGLASS_LOW, ICON_HOURGLASS, ICON_HOURGLASS_HIGH}},
                     // Icons with the name in a tooltip: four names this long do not fit in one line.

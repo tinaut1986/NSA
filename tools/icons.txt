@@ -122,3 +122,8 @@ arrows-diagonal
 arrows-diagonal-minimize-2
 microphone
 bulb
+device-gamepad
+tool
+message
+robot
+mood-smile

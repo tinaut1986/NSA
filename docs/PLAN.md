@@ -186,10 +186,19 @@ What `release` holds, in the order it was built:
   (`font_glyph_of`), draws a text's glyphs texture by texture, cuts text in one pass (`screen_cut_line`) and looks for the
   folder every 30 updates. 2DS after: main menu 53, Files 39, Titles 36 (New 3DS XL: Files and Titles 59); ~150-290 draw calls. Of the issue's other causes,
   the Wi-Fi status (~0.25 ms a frame) and rebuilding the list (0.06-0.8 ms) hardly count, and without the animated
-  background it is only 3-7 frames more: no "performance mode" needed. What is left is about half the CPU and half the GPU
-  (~11 ms a frame). Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
+  background it is only 3-7 frames more: no "performance mode" needed. Second round the
+  same day: a frame is written down while the GPU draws the one before (`draw_step`, `screen_submit`; before, one waited for
+  the other), quads join earlier ones of the same texture when nothing in between is under them (`screen_flush`: ~280 calls
+  to ~130 in Titles), textures let go are freed when the GPU is done with them, the texts' sizes are kept
+  (`screen_measure`) and translations are found through an index. 2DS: main menu 60, Files 57, Titles 56. Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
   titles' icons (they are scaled); the Pixel theme and Chinese look right. Not tried: the 3D depth, the banner viewer.
 
+
+- [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
+  game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
+  under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that
+  are also ports), and "app" of other stores counts as *Tools*. The copy on the SD card (format 11) is downloaded
+  again once, and the filter starts with everything on.
 - [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
   `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
   focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now

@@ -83,6 +83,9 @@ typedef struct {
     // "Install" (or the queue) got something that is not installed (not a CIA, ticket, 3DSX or, in a remote install,
     // an archive): it went to INSTALL_URL_SAVE_DIR instead, and the end says so.
     bool savedInstead[INSTALL_URLS_MAX];
+    u64 smdhOffset;    // Where the CIA has its SMDH (action_install_url_read_smdh), and whose URL it is.
+    u32 smdhIndex;
+    bool currKept;     // Its title ID is another app's, and the user chose to save it: not installed at the end either.
     // What came is being deleted (a cancel, a failure: a file made whole-sized at the start, or a CIA's contents), which
     // takes seconds for a big one: the screen says so, and not to turn the console off meanwhile.
     volatile bool deleting;
@@ -543,6 +546,12 @@ static Result action_install_url_open_save(install_url_data* installData, u32 in
     return res;
 }
 
+// The CIA's icon data is at its end: asked for on its own, before the download goes on.
+static bool action_install_url_read_smdh(void* data, SMDH* smdh) {
+    install_url_data* installData = (install_url_data*) data;
+    return installData->smdhOffset != 0 && http_download_range(installData->urls[installData->smdhIndex], installData->smdhOffset, smdh, sizeof(SMDH));
+}
+
 static Result action_install_url_open_dst(void* data, u32 index, void* initialReadBlock, u64 size, u32* handle) {
     install_url_data* installData = (install_url_data*) data;
 
@@ -551,6 +560,7 @@ static Result action_install_url_open_dst(void* data, u32 index, void* initialRe
     installData->contentType = CONTENT_CIA;
     installData->currTitleId = 0;
     installData->n3dsContinue = false;
+    installData->currKept = false;
     memset(&installData->ticketInfo, 0, sizeof(installData->ticketInfo));
     memset(&installData->currPath, 0, sizeof(installData->currPath));
 
@@ -583,7 +593,25 @@ static Result action_install_url_open_dst(void* data, u32 index, void* initialRe
             cia_get_title_version(&version, (u8*) initialReadBlock, installData->installInfo.bufferSize);
 
             installlog_cia((const u8*) initialReadBlock, installData->installInfo.bufferSize);
-            if(R_SUCCEEDED(res = action_install_cia_start(dest, titleId, version, handle))) {
+
+            installData->smdhIndex = index;
+            if(!cia_get_smdh_offset(&installData->smdhOffset, (const u8*) initialReadBlock, installData->installInfo.bufferSize)) {
+                installData->smdhOffset = 0;
+            }
+
+            install_conflict_choice choice = action_install_cia_conflict(dest, titleId, version, (const u8*) initialReadBlock, installData->installInfo.bufferSize,
+                                                                         action_install_url_read_smdh, installData, true);
+            if(choice == INSTALL_CONFLICT_SAVE) {
+                installData->currKept = true;
+                return action_install_url_open_save(installData, index, initialReadBlock, size, handle);
+            }
+
+            res = choice == INSTALL_CONFLICT_CANCEL ? R_APP_SKIPPED : action_install_cia_start(dest, titleId, version, choice == INSTALL_CONFLICT_REPLACE, handle);
+            if(res == R_APP_SKIPPED) {
+                installData->states[index] = URL_SKIPPED;
+            }
+
+            if(R_SUCCEEDED(res)) {
                 installData->currTitleId = titleId;
                 cia_seed_watch_start(&installData->seedWatch, (u8*) initialReadBlock, installData->installInfo.bufferSize);
             }
@@ -743,7 +771,7 @@ static Result action_install_url_close_dst(void* data, u32 index, bool succeeded
         installData->states[index] = installData->contentType == CONTENT_SAVED ? URL_SAVED : URL_INSTALLED;
 
         // "Save and install": installed from the SD card once the downloads end (what is not a CIA stays saved).
-        if(installData->contentType == CONTENT_SAVED && installData->currIsCia && installData->mode != INSTALL_URL_CHOICE_SAVE) {
+        if(installData->contentType == CONTENT_SAVED && installData->currIsCia && !installData->currKept && installData->mode != INSTALL_URL_CHOICE_SAVE) {
             action_install_url_queue_install(installData, installData->currPath);
         }
 

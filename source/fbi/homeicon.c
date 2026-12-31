@@ -1376,7 +1376,7 @@ static Result hi_run(homeicon_job* job, const char* out) {
                 res = R_APP_IO_ERROR;
             }
         } else {
-            res = action_install_cia_start(MEDIATYPE_SD, job->titleId, 0, &o.cia);
+            res = action_install_cia_start(MEDIATYPE_SD, job->titleId, 0, false, &o.cia);
         }
     }
 

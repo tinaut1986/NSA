@@ -1298,6 +1298,47 @@ static Result http_parallel_download(const char* url, const char* original, u64 
 // uc?id=ID (a "can't scan for viruses" warning for big files) become the download a browser gets past the warning
 // (drive.usercontent.google.com/download?id=ID&export=download&confirm=t), which serves ranges to several
 // connections. False for any other URL (drive.usercontent.google.com's own links are fetched as they are).
+static const char* http_direct_url(const char* url, char* buffer, size_t size);
+
+bool http_download_range(const char* givenUrl, u64 offset, void* buf, u32 size) {
+    char direct[256];
+    const char* url = http_direct_url(givenUrl, direct, sizeof(direct));
+
+    http_shared* shared = (http_shared*) calloc(1, sizeof(http_shared));
+    if(shared == NULL) {
+        return false;
+    }
+
+    http_shared_open(shared);
+
+    bool ok = false;
+    CURL* curl = curl_easy_init();
+    if(curl != NULL) {
+        http_probe_state state = {0, 0, (u8*) buf, size};
+        char range[48];
+        snprintf(range, sizeof(range), "%llu-%llu", offset, offset + size - 1);
+
+        http_curl_common(curl, url, shared);
+        curl_easy_setopt(curl, CURLOPT_RANGE, range);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, http_probe_write);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*) &state);
+
+        long code = 0;
+        u64 started = osGetTime();
+        CURLcode ret = http_perform_on_app_core(curl);
+        ok = ret == CURLE_OK && curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code) == CURLE_OK && code == 206 && state.body == size;
+        if(http_log != NULL) {
+            http_log("http: bytes %s of %s: %llu ms, curl %d, %s\n", range, url, osGetTime() - started, ret, ok ? "ok" : "not got");
+        }
+
+        curl_easy_cleanup(curl);
+    }
+
+    http_shared_close(shared);
+    free(shared);
+    return ok;
+}
+
 static bool http_rewrite_google_drive(const char* url, char* out, size_t size) {
     const char* host = strstr(url, "://");
     host = host != NULL ? host + 3 : url;

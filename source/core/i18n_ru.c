@@ -1602,6 +1602,13 @@ const i18n_entry i18n_ru[] = {
         // Installing an older version (0.9.3)
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.\nIts save data is backed up and put back.", "%s установлен (v%s); этот CIA — v%s, более старая.\nЧтобы установить её, установленная сначала удаляется.\nСохранение копируется и возвращается."},
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.", "%s установлен (v%s); этот CIA — v%s, более старая.\nЧтобы установить её, установленная сначала удаляется."},
+        {"Title ID in use", "ID приложения занят"},
+        {"Replace", "Заменить"},
+        {"Don't install", "Не устанавливать"},
+        {"To install", "К установке"},
+        {"Only one app can have each title ID.\nReplacing deletes %s. If it has save data, a copy is kept in /nsa/saves/.", "У каждого ID может быть только одно приложение.\nЗамена удалит %s. Если есть сохранение, его копия останется в /nsa/saves/."},
+        {"Another app has its title ID: install it from Files.", "Этот ID занят другим приложением: установите его из «Файлов»."},
+        {"Another app has its title ID.", "Этот ID занят другим приложением."},
         {"Older version", "Более старая версия"},
         {"The install did not finish. The save data of the title that was deleted is kept in %s.", "Установка не завершилась. Сохранение удалённой игры лежит в %s."},
         {"Save data kept", "Сохранение сбережено"},

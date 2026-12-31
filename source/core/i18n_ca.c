@@ -1601,6 +1601,13 @@ const i18n_entry i18n_ca[] = {
         // Installing an older version (0.9.3)
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.\nIts save data is backed up and put back.", "%s està instal·lat (v%s); aquest CIA és la v%s, més antiga.\nPer instal·lar-lo, primer s'esborra l'instal·lat.\nLa partida es copia i es torna a posar."},
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.", "%s està instal·lat (v%s); aquest CIA és la v%s, més antiga.\nPer instal·lar-lo, primer s'esborra l'instal·lat."},
+        {"Title ID in use", "ID de títol en ús"},
+        {"Replace", "Reemplaça"},
+        {"Don't install", "No instal·lis"},
+        {"To install", "Per instal·lar"},
+        {"Only one app can have each title ID.\nReplacing deletes %s. If it has save data, a copy is kept in /nsa/saves/.", "Només hi pot haver una aplicació amb cada ID de títol.\nReemplaçar esborra %s. Si té partida, es copia a /nsa/saves/."},
+        {"Another app has its title ID: install it from Files.", "Una altra aplicació té el seu ID de títol: instal·la'l des de Fitxers."},
+        {"Another app has its title ID.", "Una altra aplicació té el seu ID de títol."},
         {"Older version", "Versió més antiga"},
         {"The install did not finish. The save data of the title that was deleted is kept in %s.", "La instal·lació no ha acabat. La partida del títol esborrat està desada a %s."},
         {"Save data kept", "Partida desada"},

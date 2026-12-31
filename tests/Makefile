@@ -12,7 +12,7 @@ endif
 
 BUILD := build
 
-TESTS := update_manifest_test relstream_test foldermanifest_test qrencode_test themefile_test wifiqr_test ndsfwd_test remapips_test
+TESTS := update_manifest_test relstream_test foldermanifest_test qrencode_test themefile_test wifiqr_test ndsfwd_test remapips_test titlematch_test
 
 .PHONY: all clean
 all: $(addprefix $(BUILD)/,$(TESTS))
@@ -49,6 +49,11 @@ $(BUILD)/themefile_test: themefile_test.c ../source/core/themefile.c ../source/c
 $(BUILD)/ndsfwd_test: ndsfwd_test.c ../source/fbi/ndsfwd.c ../source/fbi/ndsfwd.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ ndsfwd_test.c ../source/fbi/ndsfwd.c
+
+# Two apps with one title ID, told apart from an app and its update.
+$(BUILD)/titlematch_test: titlematch_test.c stub/3ds.h ../source/core/data/titlematch.c ../source/core/data/titlematch.h ../source/core/data/smdh.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Istub -o $@ titlematch_test.c ../source/core/data/titlematch.c
 
 clean:
 	rm -rf $(BUILD)

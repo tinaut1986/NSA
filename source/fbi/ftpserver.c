@@ -742,6 +742,15 @@ static bool ftp_install_cia_locked(const char* vpath, char* io, char* error, siz
         goto done;
     }
 
+    // Another app that has its title ID (issue #78) is not replaced from the network: NSA's own screens ask.
+    u32 headSize = 0;
+    char other[41];
+    if(R_SUCCEEDED(FSFILE_Read(input, &headSize, 0, io, size < FTP_IO_SIZE ? (u32) size : FTP_IO_SIZE))
+       && action_install_cia_is_other(MEDIATYPE_SD, info.titleID, (const u8*) io, headSize, action_install_read_smdh_file, &input, other, sizeof(other))) {
+        snprintf(error, errorSize, "another app (%s) has its title ID; install it from NSA's Files to replace it", other);
+        goto done;
+    }
+
     if(R_FAILED(res = AM_StartCiaInstallOverwrite(&output, MEDIATYPE_SD))) {
         snprintf(error, errorSize, "install start failed (%08lX)", res);
         goto done;

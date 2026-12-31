@@ -1649,6 +1649,13 @@ const i18n_entry i18n_es[] = {
         // Installing an older version (0.9.3)
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.\nIts save data is backed up and put back.", "%s está instalado (v%s); este CIA es la v%s, más antigua.\nPara instalarlo, primero se borra el instalado.\nSu partida se copia y se vuelve a poner."},
         {"%s is installed (v%s); this CIA is v%s, an older one.\nTo install it, the installed title is deleted first.", "%s está instalado (v%s); este CIA es la v%s, más antigua.\nPara instalarlo, primero se borra el instalado."},
+        {"Title ID in use", "ID de título en uso"},
+        {"Replace", "Reemplazar"},
+        {"Don't install", "No instalar"},
+        {"To install", "Para instalar"},
+        {"Only one app can have each title ID.\nReplacing deletes %s. If it has save data, a copy is kept in /nsa/saves/.", "Solo puede haber una aplicación con cada ID de título.\nReemplazar borra %s. Si tiene partida, se copia en /nsa/saves/."},
+        {"Another app has its title ID: install it from Files.", "Otra aplicación tiene su ID de título: instálalo desde Archivos."},
+        {"Another app has its title ID.", "Otra aplicación tiene su ID de título."},
         {"Older version", "Versión más antigua"},
         {"The install did not finish. The save data of the title that was deleted is kept in %s.", "La instalación no ha terminado. La partida del título borrado está guardada en %s."},
         {"Save data kept", "Partida guardada"},

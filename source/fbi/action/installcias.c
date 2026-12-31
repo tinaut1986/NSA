@@ -159,17 +159,24 @@ Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, boo
     // failure or a cancel halfway leaves the title as it was (issue #27).
     installlog_installed(dest, titleId);
     AM_TitleInfo installed;
+    bool clean = false;
     if(replace && R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed))) {
-        // The other app's save would pass to this one: a copy is kept, and nothing is touched when it can not be made.
+        // Over it, the other app's save would pass to this one (tried on a 2DS): a copy is kept and the app is deleted
+        // first, save and all. Nothing is touched when the copy can not be made.
         char dir[FILE_PATH_MAX];
         Result kept = action_save_backup(titleId, dest, installed.version, "before-replace", dir, sizeof(dir));
         installlog_step(titleId, dir[0] != '\0' ? "save of the app to replace copied" : "app to replace has no save", kept);
         if(R_FAILED(kept)) {
             return kept;
         }
+
+        clean = dir[0] != '\0';
+        if(clean) {
+            action_install_cia_replaces(titleId, dest, dir);
+        }
     }
 
-    if(R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId && version >= installed.version) {
+    if(!clean && R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId && version >= installed.version) {
         Result started = AM_StartCiaInstallOverwrite(handle, dest);
         installlog_step(titleId, "start over the installed one", started);
         return started;

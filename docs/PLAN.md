@@ -203,7 +203,9 @@ What `release` holds, in the order it was built:
   ranges leaves only the product code to tell. The installs with no screen (FTP, web page, several titles from another 3DS) refuse
   it and say why. Checked with the clashes in Universal-DB and old and new versions of nine apps (only ftpd, once named
   "Super ftpd II Turbo", is asked about). Tried on both consoles with 3DS Button Tester and IP-Cam Viewer (0xFF3FF): link, SD
-  card, FTP, batch in both ways, a higher version replaced. Not tried: replacing an app that has a save.
+  card, FTP, batch in both ways, a higher version replaced. With a save (a test app that writes one): the
+  copy is identical; installed over it the new app got the old save, so an app with a save is now deleted first, and an install cut
+  halfway then says where the copy is.
 - [x] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on

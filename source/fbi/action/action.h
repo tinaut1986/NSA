@@ -72,6 +72,9 @@ void action_install_cia_ended(u64 titleId, bool installed);
 // How many CIAs have been installed since NSA started, and the last one's title ID: the Store learns from it which title
 // a CIA of an app with no unique ID in its catalogue installed.
 u32 action_install_cia_installed(u64* lastTitleId);
+// An install that takes another app's place deleted it, its save copied to `dir`: never put back (it is not the new app's),
+// but an install that fails says where it is.
+void action_install_cia_replaces(u64 titleId, FS_MediaType media, const char* dir);
 // Copies the title's save to sdmc:/nsa/saves/<ID>/<date>-<why>/ (a backup of NSA's, listed with the others) and puts that
 // folder in `dir`; `dir` is left empty when the title has no save (never started), which is no error.
 Result action_save_backup(u64 titleId, FS_MediaType media, u16 version, const char* why, char* dir, size_t size);

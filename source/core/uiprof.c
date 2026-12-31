@@ -38,7 +38,7 @@ static u32 uiprof_us(u32 ticks) {
 }
 
 void uiprof_measure(u32 ms, char* out, size_t size) {
-    static const char* names[UIPROF_COUNT] = {"update", "begin", "submit", "top", "bottom", "quads", "draws", "layout", "text", "fit", "visible", "wifi", "storage", "back", "view", "dir", "name", "loaded"};
+    static const char* names[UIPROF_COUNT] = {"update", "begin", "submit", "top", "bottom", "quads", "draws", "layout", "text", "fit", "visible", "wifi", "storage", "press", "back", "view", "dir", "name", "loaded"};
     memset(uiprof_ticks, 0, sizeof(uiprof_ticks));
     memset(uiprof_calls, 0, sizeof(uiprof_calls));
     uiprof_frames = uiprof_late = uiprof_cpu = uiprof_cpu_max = uiprof_gap_max = 0;

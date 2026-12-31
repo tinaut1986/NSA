@@ -22,6 +22,7 @@ static volatile u16 inject_y_to = 0;
 static volatile u16 inject_x_to = 0;
 static volatile u32 inject_total = 0;   // A drag: how many frames it lasts.
 static u32 injected_last = 0;
+static u32 swallowed = 0;   // Held, but hidden from the rest of the last frame (input_swallow).
 
 // libctru's mapping of HID's shared memory. A remapping (NSA's patch of HID, Rehid) changes only the entries libctru
 // reads: the headers keep the hardware's state. Pad header: the buttons as read (0x1C), the Circle Pad's raw position
@@ -92,14 +93,18 @@ void input_scan() {
     // Down and up come from the combined state, so an injected press behaves
     // exactly like a real one.
     u32 previous = keys_held;
+    u32 taken = swallowed;
+    swallowed = 0;
     // A guided tour lets through only what its step asks for (coach.h).
     keys_held = coach_filter(held | injected, &touch);
-    keys_down = keys_held & ~previous;
+    // One swallowed in the last frame and still held is not a new press.
+    keys_down = keys_held & ~(previous | taken);
     keys_up = previous & ~keys_held;
     injected_last = injected;
 }
 
 void input_swallow(u32 keys) {
+    swallowed |= keys_held & keys;
     keys_down &= ~keys;
     keys_held &= ~keys;
 }

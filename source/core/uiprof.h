@@ -20,6 +20,7 @@ typedef enum {
     UIPROF_VISIBLE,  // The list's visible items.
     UIPROF_WIFI,     // Asking for the Wi-Fi's state.
     UIPROF_STORAGE,  // Asking for the free space.
+    UIPROF_PRESS,    // Counted only: new presses.
     UIPROF_BACK,     // The title bar's arrow and the hint bar's help.
     UIPROF_VIEW,     // The view's update.
     UIPROF_DIR,      // Files: is the folder still there?

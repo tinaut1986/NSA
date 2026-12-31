@@ -658,6 +658,10 @@ bool ui_update() {
 
     // Feedback for the buttons, wherever they are pressed.
     u32 down = hidKeysDown();
+    if(down != 0) {
+        UIPROF_HIT(UIPROF_PRESS);
+    }
+
     if((down & KEY_B) && ui_depth() > 1) {
         sound_play(SOUND_BACK);
     } else if(down & (KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT | KEY_TOUCH)) {

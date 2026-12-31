@@ -12,6 +12,9 @@ u32 input_keys_up();
 void input_touch_read(touchPosition* pos);
 // Takes `keys` out of this frame's presses (down and held), so the view under whatever used them never sees them.
 void input_swallow(u32 keys);
+
+// The longest the console went without a new reading of the buttons since the last call, in ms (DEBUG: SITE PROF).
+u32 input_take_max_gap();
 // NSA's own screens use the buttons as they are pressed, not as a remapping changes them (NSA's patch of HID, or
 // Rehid): on while one is on the SD card. The touch screen's touches that a button makes up are left out too.
 void input_use_physical(bool on);

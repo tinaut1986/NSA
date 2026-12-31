@@ -50,6 +50,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.17` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.17.md`): the faster interface (#83), Universal-DB's new categories, the Store's pictures in 3D and the info button's sound, and the network that does not answer (#75). Tried on both consoles; the owner saw the pictures in 3D on the New 3DS XL. |
 | tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
 | tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
 | tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
@@ -176,6 +177,50 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
+  (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
+  2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:
+  every quad (a glyph, a corner, a rectangle) was its own draw call with its own GPU state, 700-900 a frame at ~25 us each;
+  the system font was asked for each glyph every time; Files opened its folder in every frame (~5 ms); cut texts were
+  measured again for each character taken off. Now `screen.c` gathers the quads (`screen_flush`, a colour per vertex, one
+  draw call per run of the same texture; the particles' own batch is gone, everything goes this way), keeps the glyphs
+  (`font_glyph_of`), draws a text's glyphs texture by texture, cuts text in one pass (`screen_cut_line`) and looks for the
+  folder every 30 updates. 2DS after: main menu 53, Files 39, Titles 36 (New 3DS XL: Files and Titles 59); ~150-290 draw calls. Of the issue's other causes,
+  the Wi-Fi status (~0.25 ms a frame) and rebuilding the list (0.06-0.8 ms) hardly count, and without the animated
+  background it is only 3-7 frames more: no "performance mode" needed. Second round the
+  same day: a frame is written down while the GPU draws the one before (`draw_step`, `screen_submit`; before, one waited for
+  the other), quads join earlier ones of the same texture when nothing in between is under them (`screen_flush`: ~280 calls
+  to ~130 in Titles), textures let go are freed when the GPU is done with them, the texts' sizes are kept
+  (`screen_measure`) and translations are found through an index. 2DS: main menu 60, Files 57, Titles 56. Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
+  titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
+
+
+- [x] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
+  The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
+  every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on
+  the 2DS). A picture with the 3D slider up: the owner saw it right on the New 3DS XL (2026-12-31).
+- [ ] The FTP server that hung and froze the console when it was turned off (#75): libctru sends every socket call of NSA's
+  through one SOC session, so one that does not return holds all the others, whatever their thread. The main thread made some
+  (the console's address for the screens, closing the servers' sockets) and waited for the servers' threads with no end: no
+  screen, no HOME. Now a small thread asks for the address (`net_watch_start`, `source/core/netpoll.h`), the sockets are closed
+  by the servers' own threads, and the main one waits a second at most when the network does not answer (`net_wait_more`);
+  after 8 s NSA says that the network does not respond, and the FTP log what each client was at. A server whose listening
+  socket breaks starts again. `SITE NETHANG <seconds>` (DEBUG) holds the session on purpose. Tried so on the Old 2DS
+  and the New 3DS XL (2026-12-31): turning FTP and web off and on, HOME and back, leaving NSA. The real case (New 3DS XL, 2026-12-15) was not
+  reproduced, so what stopped the network then is not known. Sending between the two
+  consoles also tried, by Wi-Fi and by local wireless. The latter does not start (E06113F9 in `transfer-log.txt`) while the owner's
+  Luma remote control (`/luma/remote.flag`) keeps the Wi-Fi: set the flag aside and restart to test it. Still on the main thread: starting a
+  server, and Receive URLs and the console to console screens while they are open.
+- [ ] A direction that stayed pressed (the owner, New 3DS XL, 2026-12-31, in the Store as its icons loaded): the list moved by itself
+  until another button was pressed. Cause not found: no remote press at that time, the code that reads the buttons had not
+  changed, and it did not happen on the 2DS (Down tapped while the Store loads, a dozen times; a new reading every 4 ms). Since then
+  `input_scan` takes a reading older than 150 ms as nothing held, and a DEBUG build writes any direction held for 2.5 s to
+  `sdmc:/nsa/input-log.txt`, with the raw buttons and Circle Pad: look there if it happens again.
+- [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
+  game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
+  under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that
+  are also ports), and "app" of other stores counts as *Tools*. The copy on the SD card (format 11) is downloaded
+  again once, and the filter starts with everything on.
 - [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
   `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
   focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now

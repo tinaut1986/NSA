@@ -20,6 +20,8 @@
 bool linkserver_start();
 void linkserver_stop();
 bool linkserver_running();
+// Stopped, but a thread of it still waits for the network.
+bool linkserver_left_behind();
 // Starts now, or once there is Wi-Fi.
 void linkserver_start_when_online();
 bool linkserver_waiting();

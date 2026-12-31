@@ -9,6 +9,8 @@
 #include <unistd.h>
 
 #include <3ds.h>
+
+#include "../core/netpoll.h"
 #include <jansson.h>
 
 #include "resources.h"
@@ -379,7 +381,7 @@ static void remoteinstall_network_draw_top(ui_view* view, void* data, float x1, 
 
     widget_text_centered(_("Send from your computer to"), cardX, cardX + cardW, cardY + 12, WIDGET_TEXT_SCALE, t->palette->textMuted);
 
-    struct in_addr addr = {(in_addr_t) gethostid()};
+    struct in_addr addr = {(in_addr_t) net_host_id()};
     char ip[32];
     snprintf(ip, sizeof(ip), "%s", inet_ntoa(addr));
     const char* port = ":5000";
@@ -438,7 +440,7 @@ static void remoteinstall_receive_urls_network() {
     struct sockaddr_in server;
     server.sin_family = AF_INET;
     server.sin_port = htons(5000);
-    server.sin_addr.s_addr = (in_addr_t) gethostid();
+    server.sin_addr.s_addr = (in_addr_t) net_host_id();
 
     if(bind(data->serverSocket, (struct sockaddr*) &server, sizeof(server)) < 0) {
         error_display_errno(NULL, NULL, errno, "Failed to bind server socket.");
@@ -1951,7 +1953,7 @@ static void remoteinstall_draw_card(remoteinstall_data* menu, u32 index, float x
     // Under the card, what is useful to know for this way in.
     float cellY = cardY + cardH + 8;
     float cellW = (cardW - 6) / 2;
-    struct in_addr addr = {(in_addr_t) gethostid()};
+    struct in_addr addr = {(in_addr_t) net_host_id()};
     bool wifi = addr.s_addr != 0;
     char value[64];
     if(index < ENTRY_COUNT && entry == 0) {
@@ -1970,7 +1972,7 @@ static void remoteinstall_draw_card(remoteinstall_data* menu, u32 index, float x
     } else if(index == FTP_BUTTON) {
         ftpserver_address(value, sizeof(value));
         widget_cell(cardX, cellY, cellW, _("Address"), value);
-        widget_cell(cardX + cellW + 6, cellY, cellW, _("Status"), ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : _("Off"));
+        widget_cell(cardX + cellW + 6, cellY, cellW, _("Status"), net_stuck() ? _("Not responding") : ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : _("Off"));
     } else if(index == WEB_BUTTON) {
         char pin[16];
         webserver_address(value, sizeof(value));

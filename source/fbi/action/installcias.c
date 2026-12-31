@@ -400,7 +400,7 @@ static void action_install_cias_internal(linked_list* items, list_item* selected
 
     data->installInfo.op = DATAOP_COPY;
 
-    data->installInfo.bufferSize = 256 * 1024;
+    data->installInfo.bufferSize = INSTALL_CIA_BUFFER;
     data->installInfo.copyEmpty = false;
 
     data->installInfo.isSrcDirectory = action_install_cias_is_src_directory;
@@ -481,7 +481,7 @@ void action_install_cias_selected(linked_list* items, list_item* selected, bool 
     action_install_cias_internal(items, selected, filter, filterData, delete ? "Install and delete the selected CIAs?" : "Install the selected CIAs?", delete, NULL);
 }
 
-#define INSTALL_QUIET_BLOCK (256 * 1024)
+#define INSTALL_QUIET_BLOCK INSTALL_CIA_BUFFER
 
 bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u64* total, const char** reason, Result* result) {
     Handle input = 0;

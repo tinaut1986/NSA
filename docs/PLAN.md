@@ -195,6 +195,17 @@ What `release` holds, in the order it was built:
   titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
+- [x] Faster installs (2026-12-31, `feat/faster-install`, #72). Every install now writes 1 MB at a time (`INSTALL_CIA_BUFFER`; it was
+  256 KB from Files, 64 KB from FTP and the web page, 128 KB from a link over one connection), and a download over one connection
+  keeps up to 8 MB ahead (it was 512 KB), so the network goes on while the system makes room for the title at the first write.
+  New 3DS XL, a 49 MB CIA, before and after, alternated: `SITE INSTALL` 34.6 -> 23.4 s; a link over one connection 53 -> 39 s
+  (the Wi-Fi varies); from Files (`SITE INSTALLBENCH`, a new title) about 5% faster, 8% on the 2DS. **No gain**: a higher FS
+  priority (-16), 2 MB blocks, a bigger SOC buffer (4 MB), 24-32 KB socket buffers (64 KB stops the transfer); reading ahead on
+  another core gave 1-3%, not worth a thread. The Wi-Fi here tops at 1.1-1.3 MB/s with nothing installed, so the reporter's
+  2.2 MB/s could not be repeated. Cancel and small HTTPS downloads tried.
+  **The 2DS had got three times slower from links**: the CRC-32 of every byte for the install log (v1.1.15 to v1.1.17) ran on the
+  system core, of which the app keeps 5% while it downloads. Taken out: 147-157 -> 59-61 s (137-139 s with only the bigger
+  blocks). `SITE INSTALL` there 53 -> 43 s. Nothing that works on each byte may run in an install's or a download's callback.
 - [x] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78; in `release`, not published yet). Installing went over it without a word. Now an
   app or demo whose title ID is in use is compared with the installed one (`source/core/data/titlematch.c`: the names in every
   language, the publisher and the product code), and when it looks like another app, not another version, NSA shows both and asks

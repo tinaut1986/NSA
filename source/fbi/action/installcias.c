@@ -5,8 +5,10 @@
 #include <3ds.h>
 
 #include "action.h"
+#include "installlog.h"
 #include "../resources.h"
 #include "../task/uitask.h"
+#include "../udslink.h"
 #include "../../core/core.h"
 
 typedef struct {
@@ -133,6 +135,7 @@ static Result action_install_cias_open_dst(void* data, u32 index, void* initialR
         }
     }
 
+    installlog_cia((const u8*) initialReadBlock, installData->installInfo.bufferSize);
     return action_install_cia_start(dest, info->ciaInfo.titleId, info->ciaInfo.version, handle);
 }
 
@@ -140,9 +143,12 @@ Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, Han
     // Installed already, and this is the same version or a higher one: over it, as an update goes. Nothing is
     // deleted first, and the save data stays; AM keeps the installed contents until AM_FinishCiaInstall, so a
     // failure or a cancel halfway leaves the title as it was (issue #27).
+    installlog_installed(dest, titleId);
     AM_TitleInfo installed;
     if(R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId && version >= installed.version) {
-        return AM_StartCiaInstallOverwrite(handle, dest);
+        Result started = AM_StartCiaInstallOverwrite(handle, dest);
+        installlog_step(titleId, "start over the installed one", started);
+        return started;
     }
 
     // Not installed, or a lower version (AM would refuse it over the installed one): deleted first, as FBI does.
@@ -167,6 +173,7 @@ Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, Han
     }
 
     Result res = AM_StartCiaInstall(dest, handle);
+    installlog_step(titleId, "start as a new title", res);
     if(R_FAILED(res)) {
         action_install_cia_ended(titleId, false);
     }
@@ -181,7 +188,8 @@ static Result action_install_cias_close_dst(void* data, u32 index, bool succeede
         file_info* info = (file_info*) ((list_item*) linked_list_get(&installData->contents, index))->data;
 
         Result res = 0;
-        if(R_SUCCEEDED(res = AM_FinishCiaInstall(handle))) {
+        if(R_SUCCEEDED(res = installlog_finish(info->ciaInfo.titleId, handle))) {
+            installlog_data(&installData->seedWatch);
             if(cia_seed_watch_needed(&installData->seedWatch)) {
                 http_download_seed(info->ciaInfo.titleId);
             }
@@ -208,6 +216,8 @@ static Result action_install_cias_write_dst(void* data, u32 handle, u32* bytesWr
 }
 
 bool action_install_cias_error(void* data, u32 index, Result res, ui_view** errorView) {
+    udslink_log("install: from the SD card, failed: %08lX\n", res);
+    installlog_data(&((install_cias_data*) data)->seedWatch);
     led_blink(false);
     *errorView = error_display_res(data, action_install_cias_draw_top, res, "Failed to install CIA file.");
     return true;
@@ -450,6 +460,7 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
     u8* buffer = NULL;
     AM_TitleInfo info;
     cia_seed_watch seed;
+    memset(&seed, 0, sizeof(seed));
     Result res = 0;
 
     *reason = NULL;
@@ -495,7 +506,10 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
     }
 
     // Over the installed one (the same version or a higher one) as an update goes, keeping its save; a new one the usual way.
-    if(R_FAILED(res = isInstalled ? AM_StartCiaInstallOverwrite(&output, dest) : AM_StartCiaInstall(dest, &output))) {
+    installlog_installed(dest, titleId);
+    res = isInstalled ? AM_StartCiaInstallOverwrite(&output, dest) : AM_StartCiaInstall(dest, &output);
+    installlog_step(titleId, isInstalled ? "start over the installed one" : "start as a new title", res);
+    if(R_FAILED(res)) {
         *reason = "The install could not start.";
         goto out;
     }
@@ -515,6 +529,7 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
         }
 
         if(offset == 0) {
+            installlog_cia(buffer, bytesRead);
             cia_seed_watch_start(&seed, buffer, bytesRead);
         }
 
@@ -532,7 +547,7 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
     }
 
     started = false;
-    if(R_FAILED(res = AM_FinishCiaInstall(output))) {
+    if(R_FAILED(res = installlog_finish(titleId, output))) {
         *reason = "The install failed.";
         goto out;
     }
@@ -544,6 +559,11 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
 
 out:
     *result = res;
+    udslink_log("install: from the SD card without a dialog: %s (%08lX)\n", ok ? "done" : *reason, res);
+    if(seed.bytes > 0) {
+        installlog_data(&seed);
+    }
+
     if(started) {
         AM_CancelCIAInstall(output);
     }

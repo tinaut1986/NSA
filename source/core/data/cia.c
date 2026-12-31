@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include <3ds.h>
+#include <zlib.h>
 
 #include "cia.h"
 #include "smdh.h"
@@ -89,6 +90,11 @@ void cia_seed_watch_start(cia_seed_watch* watch, const u8* cia, size_t size) {
 }
 
 void cia_seed_watch_feed(cia_seed_watch* watch, const void* buffer, u64 offset, u32 size) {
+    if(buffer != NULL && offset == watch->bytes) {
+        watch->crc = (u32) crc32(watch->crc, (const Bytef*) buffer, size);
+        watch->bytes += size;
+    }
+
     if(watch->content == 0 || buffer == NULL) {
         return;
     }

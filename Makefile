@@ -43,6 +43,10 @@ BUILD_FLAGS += -DVERSION_STRING=\"$(VERSION_STRING)\"
 DEBUG ?= 0
 BUILD_FLAGS += -DNSA_DEBUG=$(DEBUG)
 
+# FTPLOG=1: the FTP server always writes its log (source/core/ftplog.h); without it, only while sdmc:/nsa/ftplog.flag exists.
+FTPLOG ?= 0
+BUILD_FLAGS += -DNSA_FTPLOG=$(FTPLOG)
+
 
 VERSION_MAJOR := $(word 1, $(VERSION_PARTS))
 VERSION_MINOR := $(word 2, $(VERSION_PARTS))

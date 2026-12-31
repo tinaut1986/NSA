@@ -1077,6 +1077,9 @@ static void titles_actions_open(titles_data* data, linked_list* items, list_item
         actions[count++] = (sheet_action) {ICON_DOWNLOAD, _("Import save"), false, titles_import_save};
         actions[count++] = (sheet_action) {ICON_DEVICE_FLOPPY, _("Export save"), false, titles_export_save};
         actions[count++] = (sheet_action) {ICON_TRASH, _("Erase save"), true, titles_erase_save};
+    } else if(action_export_cia_is_dsiware(info->titleId)) {
+        actions[count++] = (sheet_action) {ICON_PACKAGE, _("Export as CIA"), false, titles_export_cia};
+        actions[count++] = (sheet_action) {ICON_3DS, _("Send to another 3DS"), false, titles_export_cia_send};
     }
 
     // Its mods in /luma/titles, if it has any (a game card's too: LayeredFS works for it).

@@ -6,6 +6,7 @@
 
 #include "ui.h"
 #include "widgets.h"
+#include "../backdrop.h"
 #include "../i18n.h"
 #include "../qrencode.h"
 #include "../icons.h"
@@ -1087,6 +1088,233 @@ void widget_battery_state(int* percent, u8* level, bool* charging) {
     *charging = lastCharging;
 }
 
+// ---- the charging battery ----
+
+// While it charges, its charge has the lights of the chosen background (backdrop.c), each moving as it does there but
+// coming in by the terminal and going left, as the charge does; without a background, a band of light. Drawn whenever the
+// bar is (ten times a second with nothing else to draw), so it asks for no frames of its own.
+#define CHARGE_PERIOD 4800   // ms; every movement below fits a whole number of times in it.
+#define CHARGE_PI 3.14159265f
+#define CHARGE_RGB(r, g, b) ((u32) (r) | ((u32) (g) << 8) | ((u32) (b) << 16))
+
+typedef struct {
+    float x;
+    float y;
+    float w;
+    float h;
+    float t;   // 0..1 of CHARGE_PERIOD.
+} charge_area;
+
+static void charge_circle(const charge_area* a, float x, float y, float radius, u32 rgb, float alpha) {
+    if(alpha > 0) {
+        screen_batch_circle(a->x + x, a->y + y, radius, ((u32) ((alpha > 1 ? 1 : alpha) * 255.0f) << 24) | (rgb & 0x00FFFFFF));
+    }
+}
+
+// How far light `i` of `count` has gone: 0 at the terminal, 1 at the left end.
+static float charge_way(const charge_area* a, u32 i, u32 count) {
+    float way = a->t + (float) i / (float) count;
+    return way - (float) (int) way;
+}
+
+// Fading in on the way in and out on the way out.
+static float charge_fade(float way, float in, float out) {
+    float fade = way / in < (1 - way) / out ? way / in : (1 - way) / out;
+    return fade > 1 ? 1 : fade;
+}
+
+static float charge_frac(float value) {
+    return value - floorf(value);
+}
+
+// Rising bubbles.
+static void charge_bubbles(const charge_area* a, u32 color, u32 surface) {
+    static const float radii[] = {1.7f, 1.1f, 2.0f, 1.3f, 1.5f, 1.0f};
+    for(u32 i = 0; i < 6; i++) {
+        float way = charge_way(a, i, 6);
+        float fade = charge_fade(way, 0.15f, 0.25f);
+        float r = radii[i];
+        float y = a->h + 2 - charge_frac(a->t * (1 + i % 2) + i * 0.37f) * (a->h + 4);
+        float x = a->w + 1 - way * (a->w + 2) + 0.9f * sinf(y * 0.8f + i);
+        charge_circle(a, x, y, r, color, 0.62f * fade);
+        charge_circle(a, x, y, r * 0.6f, surface, 0.35f * fade);
+        charge_circle(a, x - r * 0.35f, y - r * 0.35f, r * 0.3f, 0xFFFFFF, 0.9f * fade);
+    }
+}
+
+// Falling flakes.
+static void charge_snow(const charge_area* a, u32 color) {
+    static const float radii[] = {0.8f, 0.55f, 0.95f};
+    for(u32 i = 0; i < 9; i++) {
+        float way = charge_way(a, i, 9);
+        float y = -1 + charge_frac(a->t * (i % 3 == 1 ? 2 : 1) + i * 0.41f) * (a->h + 2);
+        float x = a->w + 1 - way * (a->w + 2) + 0.8f * sinf(4 * CHARGE_PI * a->t + i);
+        charge_circle(a, x, y, radii[i % 3], color, 0.85f * charge_fade(way, 0.15f, 0.25f));
+    }
+}
+
+// Twinkling stars, some with a small cross.
+static void charge_stars(const charge_area* a, u32 color) {
+    static const float radii[] = {0.55f, 0.8f, 0.5f};
+    static const float cross[] = {-1.4f, -0.8f, 0.8f, 1.4f};
+    for(u32 i = 0; i < 9; i++) {
+        float way = charge_way(a, i, 9);
+        float x = a->w - way * a->w;
+        float y = 1 + charge_frac(i * 0.618f) * (a->h - 2);
+        float twinkle = 0.675f + 0.325f * sinf(6 * CHARGE_PI * a->t + i * 2.2f);
+        float alpha = charge_fade(way, 0.15f, 0.25f) * twinkle;
+        charge_circle(a, x, y, radii[i % 3], color, alpha);
+        for(u32 k = 0; i % 3 == 1 && k < 4; k++) {
+            charge_circle(a, x + cross[k], y, 0.35f, color, alpha * 0.6f);
+            charge_circle(a, x, y + cross[k], 0.35f, color, alpha * 0.6f);
+        }
+    }
+}
+
+// Wandering lights that glow and fade.
+static void charge_fireflies(const charge_area* a, u32 color) {
+    for(u32 i = 0; i < 4; i++) {
+        float way = charge_way(a, i, 4);
+        float x = a->w - way * a->w + 1.4f * sinf(4 * CHARGE_PI * a->t + i * 2.0f);
+        float y = a->h / 2 + sinf(2 * CHARGE_PI * a->t * (1 + i % 2) + i * 1.7f) * (a->h / 2 - 1.6f);
+        float glow = (0.65f + 0.35f * sinf(4 * CHARGE_PI * a->t + i * 1.9f)) * charge_fade(way, 0.15f, 0.25f);
+        charge_circle(a, x, y, 2.7f, color, 0.16f * glow);
+        charge_circle(a, x, y, 1.6f, color, 0.32f * glow);
+        charge_circle(a, x, y, 0.8f, color, 0.95f * glow);
+    }
+}
+
+// Two lights, a golden one and a green one, going in loops with a tail.
+static void charge_forest(const charge_area* a, bool night) {
+    for(u32 i = 0; i < 2; i++) {
+        bool green = i == 1;
+        u32 core = night ? (green ? CHARGE_RGB(210, 255, 170) : CHARGE_RGB(255, 236, 150)) : (green ? CHARGE_RGB(60, 130, 30) : CHARGE_RGB(196, 124, 0));
+        u32 glow = night ? (green ? CHARGE_RGB(140, 230, 110) : CHARGE_RGB(255, 200, 90)) : (green ? CHARGE_RGB(80, 160, 50) : CHARGE_RGB(214, 150, 30));
+        float head = charge_way(a, i, 2);
+        float fade = charge_fade(head, 0.1f, 0.2f);
+        for(int k = 12; k >= 0; k--) {
+            float way = head - k * 0.0133f;
+            if(way < 0) {
+                continue;
+            }
+
+            float angle = 4 * CHARGE_PI * way + i * 2;
+            float x = a->w - way * a->w + 2.2f * cosf(angle);
+            float y = a->h / 2 + sinf(angle) * (a->h / 2 - 1.8f);
+            if(k > 0) {
+                charge_circle(a, x, y, 0.9f * (1 - k / 16.0f), glow, fade * 0.55f * (1 - k / 13.0f));
+            } else {
+                charge_circle(a, x, y, 2.4f, glow, 0.2f * fade);
+                charge_circle(a, x, y, 1.5f, glow, 0.4f * fade);
+                charge_circle(a, x, y, 0.8f, core, fade);
+            }
+        }
+    }
+}
+
+// Three swaying threads, brightest at their heads.
+static void charge_threads(const charge_area* a, bool night) {
+    for(u32 i = 0; i < 3; i++) {
+        u32 color = i == 0 ? (night ? CHARGE_RGB(235, 250, 255) : CHARGE_RGB(60, 110, 170))
+                  : i == 1 ? (night ? CHARGE_RGB(170, 225, 255) : CHARGE_RGB(40, 130, 190))
+                  : (night ? CHARGE_RGB(200, 240, 255) : CHARGE_RGB(70, 120, 180));
+        float head = a->w - charge_way(a, i, 3) * (a->w + 14);
+        for(u32 k = 0; k < 20; k++) {
+            float x = head + k * 0.7f;
+            if(x < 0 || x > a->w) {
+                continue;
+            }
+
+            float sway = 1 + 0.8f * (1 - x / a->w);
+            float y = a->h / 2 + ((float) i - 1) * 2.4f + sinf(x / 3.2f + i * 2 + 2 * CHARGE_PI * a->t) * sway;
+            float edge = x / 4 + 0.25f;
+            charge_circle(a, x, y, 0.65f * (1 - k / 32.0f), color, (1 - k / 20.0f) * 0.9f * (edge > 1 ? 1 : edge));
+        }
+    }
+}
+
+// Mist that spreads as it goes, and bright motes through it.
+static void charge_energy(const charge_area* a, bool night) {
+    u32 mist = night ? CHARGE_RGB(120, 235, 170) : CHARGE_RGB(20, 120, 62);
+    u32 bright = night ? CHARGE_RGB(210, 255, 225) : CHARGE_RGB(16, 110, 56);
+    for(u32 i = 0; i < 9; i++) {
+        float way = charge_way(a, i, 9);
+        float fade = charge_fade(way, 0.08f, 0.6f);
+        float x = a->w + 1 - way * (a->w + 1);
+        float y = a->h / 2 + sinf(2 * CHARGE_PI * (way * 1.5f + i * 0.37f)) * a->h * 0.32f;
+        float r = 1.6f + 2.2f * way;
+        charge_circle(a, x, y, r, mist, 0.2f * fade);
+        charge_circle(a, x + 0.4f, y + 0.3f, r * 0.6f, mist, 0.24f * fade);
+    }
+
+    for(u32 i = 0; i < 3; i++) {
+        float way = charge_frac(a->t * 2 + i / 3.0f);
+        float fade = charge_fade(way, 0.15f, 0.25f);
+        float x = a->w - way * a->w;
+        float y = a->h / 2 + 3 * sinf(2 * CHARGE_PI * (way + i / 3.0f));
+        charge_circle(a, x, y, 1.5f, bright, 0.25f * fade);
+        charge_circle(a, x, y, 0.7f, bright, 0.9f * fade);
+    }
+}
+
+// No background: a slanted band of light sweeps in, with a fainter one behind it.
+static void charge_band(const charge_area* a, u32 color, bool night) {
+    for(u32 row = 0; row * 2 < (u32) a->h; row++) {
+        for(u32 column = 0; column < (u32) a->w; column++) {
+            float alpha = 0;
+            for(u32 i = 0; i < 2; i++) {
+                float center = a->w + 6 - charge_frac(a->t * 2 + i * 0.5f) * (a->w + 12) - ((float) row - 2) * 0.9f;
+                float away = (column + 0.5f - center) / 2.4f;
+                alpha += (i == 0 ? 1.0f : 0.55f) * expf(-away * away);
+            }
+
+            alpha *= night ? 0.6f : 0.55f;
+            if(alpha > 0.03f) {
+                screen_batch_rect(a->x + column, a->y + row * 2, 1, 2, ((u32) (alpha * 255.0f) << 24) | (color & 0x00FFFFFF));
+            }
+        }
+    }
+}
+
+static void widget_battery_charging(float x, float y, float width, float height, u32 color) {
+    const theme_current* t = theme();
+    charge_area area = {x, y, width, height, (float) (osGetTime() % CHARGE_PERIOD) / CHARGE_PERIOD};
+    // The first four backgrounds are in the accent colour, too close to the charge's at night.
+    u32 light = t->night ? theme_mix(t->accent, 0xFFFFFFFF, 0xC0) : t->accent;
+
+    screen_clip_within(x, y, width, height);
+    screen_batch_begin();
+    switch(backdrop_get()) {
+        case BACKDROP_BUBBLES:
+            charge_bubbles(&area, t->night ? theme_mix(t->accent, 0xFFFFFFFF, 0x70) : t->accent, t->palette->surface);
+            break;
+        case BACKDROP_SNOW:
+            charge_snow(&area, light);
+            break;
+        case BACKDROP_STARS:
+            charge_stars(&area, light);
+            break;
+        case BACKDROP_FIREFLIES:
+            charge_fireflies(&area, light);
+            break;
+        case BACKDROP_FOREST:
+            charge_forest(&area, t->night);
+            break;
+        case BACKDROP_THREADS:
+            charge_threads(&area, t->night);
+            break;
+        case BACKDROP_ENERGY:
+            charge_energy(&area, t->night);
+            break;
+        default:
+            charge_band(&area, t->night ? theme_mix(color, 0xFFFFFFFF, 0xD8) : color, t->night);
+            break;
+    }
+
+    screen_batch_end();
+    screen_restore_clip();
+}
+
 float widget_battery(float right, float y, float height) {
     const theme_current* t = theme();
     int percent;
@@ -1107,12 +1335,31 @@ float widget_battery(float right, float y, float height) {
 
     float inner = w - 4;
     if(fraction > 0) {
-        screen_fill_round_rect(x + 2, y + 2, inner * fraction < 3 ? 3 : inner * fraction, height - 4, 2, theme_mix(t->palette->surface, color, 0x70));
+        float filled = inner * fraction < 3 ? 3 : inner * fraction;
+        screen_fill_round_rect(x + 2, y + 2, filled, height - 4, 2, theme_mix(t->palette->surface, color, charging ? 0x5C : 0x70));
+        if(charging) {
+            widget_battery_charging(x + 2, y + 2, filled, height - 4, color);
+        }
     }
 
     if(percent >= 0) {
         char text[8];
         snprintf(text, sizeof(text), "%d", percent);
+        if(charging && fraction > 0 && backdrop_get() != BACKDROP_OFF) {
+            // The lights are fainter behind the number, so it stays easy to read.
+            float half = 4.0f * strlen(text);
+            float shadeLeft = x + w / 2 - half;
+            float edge = x + 2 + (inner * fraction < 3 ? 3 : inner * fraction);
+            float shadeRight = x + w / 2 + half < edge ? x + w / 2 + half : edge;
+            if(shadeLeft < x + 2) {
+                shadeLeft = x + 2;
+            }
+
+            if(shadeRight > shadeLeft) {
+                screen_fill_rect(shadeLeft, y + 2, shadeRight - shadeLeft, height - 4, (theme_mix(t->palette->surface, color, 0x5C) & 0x00FFFFFF) | 0x48000000);
+            }
+        }
+
         // Digits 8 px tall, one pixel of battery above and below them: the
         // baseline goes on the second-last inner row. (The console's system
         // font; Azahar's stand-in sits differently.)
@@ -1121,13 +1368,7 @@ float widget_battery(float right, float y, float height) {
         widget_text_packed(text, x, x + w, y + height - 2 - baseline, scale, t->palette->text);
     }
 
-    float used = w + nub;
-    if(charging) {
-        screen_draw_icon(ICON_BOLT, x - height - 1, y, height, color);
-        used += height + 1;
-    }
-
-    return used;
+    return w + nub;
 }
 
 float widget_wifi(float x, float y, float height) {

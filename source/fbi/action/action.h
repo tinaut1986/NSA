@@ -109,6 +109,8 @@ void action_export_cia(linked_list* items, list_item* selected);
 // malloc'd array of copies that the export owns from now on. A failure goes on with the next; a summary at the end.
 void action_export_cias(title_info* titles, u32 count);
 void action_export_cia_send(linked_list* items, list_item* selected);
+// A DSiWare title (00048004...): exported and sent one at a time, not in a batch to another console.
+bool action_export_cia_is_dsiware(u64 titleId);
 
 // Sending a title without making a CIA first: its contents go over the network as
 // they are read (a "title package"), and the receiver builds the CIA.
@@ -123,6 +125,8 @@ void action_export_cia_stream_free(export_cia_data* data);
 // CIA's size in `size`), then cut it in segments (head, each content, tail: up to contents + 2) and read them.
 Result action_export_cia_ordered_hash(export_cia_data* data, volatile u64* done, volatile bool* cancel);
 Result action_export_cia_ordered_make(export_cia_data* data, u64* size);
+// The CIA's start, once made (NULL before): a stream that has it when the sending starts goes as a plain CIA file.
+const u8* action_export_cia_ordered_head(export_cia_data* data, u32* size);
 u32 action_export_cia_ordered_segments(export_cia_data* data, u64* segments);
 Result action_export_cia_ordered_read(export_cia_data* data, u32 segment, u64 offset, void* buffer, u32 size);
 Result action_export_cia_sink_open(const char* path, u64 size, bool resume, export_cia_data** out);

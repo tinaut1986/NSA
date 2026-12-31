@@ -14,6 +14,8 @@ typedef struct {
     u8 magic[4];     // "NCCH", at content + 0x100.
     u8 flags7;       // NCCH flags[7], at content + 0x18F: 0x20 = uses a seed.
     u8 seen;         // Bytes of the above seen (5: all).
+    u64 bytes;       // How much of the CIA went by, in order, and its CRC-32: for the install log (installlog.c).
+    u32 crc;
 } cia_seed_watch;
 
 void cia_seed_watch_start(cia_seed_watch* watch, const u8* cia, size_t size);

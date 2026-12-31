@@ -198,6 +198,11 @@ What `release` holds, in the order it was built:
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on
   the 2DS). To look at: a picture with the 3D slider up.
+- [ ] A direction that stayed pressed (the owner, New 3DS XL, 2026-12-31, in the Store as its icons loaded): the list moved by itself
+  until another button was pressed. Cause not found: no remote press at that time, the code that reads the buttons had not
+  changed, and it did not happen on the 2DS (Down tapped while the Store loads, a dozen times; a new reading every 4 ms). Since then
+  `input_scan` takes a reading older than 150 ms as nothing held, and a DEBUG build writes any direction held for 2.5 s to
+  `sdmc:/nsa/input-log.txt`, with the raw buttons and Circle Pad: look there if it happens again.
 - [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
   game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
   under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that

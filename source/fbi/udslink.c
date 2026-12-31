@@ -158,7 +158,9 @@ bool udslink_enter() {
     linkserver_pause();
     awake_hold(AWAKE_SERVERS, false);
 
-    if(R_FAILED(udsInit(UDS_SHARED_SIZE, NULL))) {
+    Result res = udsInit(UDS_SHARED_SIZE, NULL);
+    if(R_FAILED(res)) {
+        udslink_log("uds: the local wireless did not start: %08lX\n", res);
         net_watch_pause(false);
         ftpserver_resume_later();
         webserver_resume_later();

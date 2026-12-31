@@ -17,6 +17,7 @@
 #include "../linkedlist.h"
 #include "../screen.h"
 #include "../theme.h"
+#include "../uiprof.h"
 
 #define LIST_PAD 6
 #define LIST_TOOLS_MAX 6
@@ -233,6 +234,7 @@ static u32 list_current_page(list_data* listData, list_layout* l) {
 // ---- search and selection ----
 
 static void list_rebuild_visible(list_data* listData) {
+    UIPROF_START(visibleStart);
     u32 size = linked_list_size(&listData->items);
     if(size > listData->visibleCapacity) {
         list_item** grown = (list_item**) realloc(listData->visible, size * sizeof(list_item*));
@@ -257,6 +259,8 @@ static void list_rebuild_visible(list_data* listData) {
             listData->visible[listData->visibleCount++] = item;
         }
     }
+
+    UIPROF_STOP(visibleStart, UIPROF_VISIBLE);
 }
 
 static void list_clamp_scroll(list_data* listData, list_layout* l) {

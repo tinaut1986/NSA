@@ -34,6 +34,7 @@
 #include "action/action.h"
 #include "transferconn.h"
 #include "wifislots.h"
+#include "../core/uiprof.h"
 
 #define FTP_PATH_MAX 512
 #define FTP_LINE_MAX 600
@@ -1597,6 +1598,19 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
         } else {
             ftp_reply(s, "501 SITE FAULT <point> [skip] [count] | CLEAR | LIST");
         }
+        return;
+    }
+
+    // "SITE PROF <ms>": what the interface's frames cost, in microseconds a frame / calls a frame.
+    if(NSA_DEBUG && strcmp(sub, "PROF") == 0) {
+        unsigned ms = 2000;
+        if(path != NULL) {
+            sscanf(path, "%u", &ms);
+        }
+
+        char text[512];
+        uiprof_measure(ms < 100 ? 100 : ms > 10000 ? 10000 : ms, text, sizeof(text));
+        ftp_reply(s, "200 %s", text);
         return;
     }
 

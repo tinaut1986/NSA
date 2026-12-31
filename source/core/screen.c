@@ -10,24 +10,18 @@
 #include "error.h"
 #include "icons.h"
 #include "screen.h"
+#include "uiprof.h"
 #include "../libs/stb_image/stb_image.h"
 #include "pixelfont.h"
 #include "hanfont.h"
 
 #include "default_shbin.h"
-#include "particles_shbin.h"
 
 static bool c3d_initialized;
 
 static bool shader_initialized;
 static DVLB_s* dvlb;
 static shaderProgram_s program;
-// The particles' program (particles.v.pica, screen_batch_*); without it they are drawn one by one.
-static DVLB_s* particles_dvlb;
-static shaderProgram_s particles_program;
-static bool particles_ready = false;
-static C3D_Mtx current_projection;   // The one in use: a batch sets it again for its own program.
-static u32 frame_counter = 0;
 
 static C3D_RenderTarget* target_top;
 static C3D_RenderTarget* target_top_right;
@@ -79,7 +73,6 @@ static struct {
 
 // White masks the shapes are tinted from, and the icon atlas.
 #define SHAPE_CIRCLE_SIZE 128
-static u32 shape_white = 0;
 static u32 shape_circle = 0;
 static u32 shape_corner = 0;   // The disc turned inside out: what a rounded corner leaves out of a square.
 // Icon atlases, one per cell size: an icon is drawn from the one closest to
@@ -87,32 +80,91 @@ static u32 shape_corner = 0;   // The disc turned inside out: what a rounded cor
 static u32 shape_icons16 = 0;
 static u32 shape_icons32 = 0;
 
-static void screen_set_blend(u32 color, bool rgb, bool alpha) {
-    C3D_TexEnv* env = C3D_GetTexEnv(0);
-    if(env == NULL) {
-        error_panic("Failed to retrieve combiner settings.");
+// ---- the quads, gathered ----
+
+// Everything on the screens is a quad: a glyph, an icon, a piece of a card. Drawn one by one each costs the CPU a round of
+// GPU state and a draw call (an Old 2DS: ~25 us, and a list is 700-1500 of them). So they are gathered, each vertex with its
+// colour, and one draw call draws all those in a row that share a texture. What changes the GPU's state (texture, target,
+// scissor, blending) draws first what is waiting: the order on the screen is the order of the calls.
+typedef struct {
+    float x;
+    float y;
+    float z;
+    float u;
+    float v;
+    u32 color;   // 0xAABBGGRR: R, G, B, A in memory, as the shader reads them.
+} quad_vertex;
+
+#define MAX_QUADS 8192   // In a frame, both screens and eyes. Their vertices' indices fit in 16 bits.
+static quad_vertex* quad_vertices = NULL;   // Linear memory: the GPU reads it when the frame is drawn.
+static u16* quad_indices = NULL;            // Two triangles a quad, always the same.
+static u32 quad_used = 0;                   // In this frame.
+static u32 quad_start = 0;                  // The first one waiting to be drawn.
+static C3D_Tex* quad_tex = NULL;            // Those waiting: their texture and whether it is only a mask for the colour.
+static bool quad_tint = false;
+
+// For the next quads.
+static C3D_Tex* draw_tex = NULL;
+static bool draw_tint = false;
+static u32 draw_color = 0xFFFFFFFF;
+
+static void screen_flush() {
+    u32 count = quad_used - quad_start;
+    if(count == 0) {
         return;
     }
 
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
     C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_RGB, quad_tint ? GPU_PRIMARY_COLOR : GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+    C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
+    C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+    C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
+    C3D_TexBind(0, quad_tex);
+    C3D_DrawElements(GPU_TRIANGLES, (int) (count * 6), C3D_UNSIGNED_SHORT, &quad_indices[quad_start * 6]);
+    quad_start = quad_used;
+    UIPROF_HIT(UIPROF_DRAW);
+}
 
-    if(rgb) {
-        C3D_TexEnvSrc(env, C3D_RGB, GPU_CONSTANT, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-        C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
-    } else {
-        C3D_TexEnvSrc(env, C3D_RGB, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-        C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
+// A new frame writes from the start again: C3D_FRAME_SYNCDRAW waited for the last one to be drawn.
+static void screen_quads_begin() {
+    quad_used = 0;
+    quad_start = 0;
+}
+
+static void screen_quads_end() {
+    screen_flush();
+    GSPGPU_FlushDataCache(quad_vertices, quad_used * 4 * sizeof(quad_vertex));
+}
+
+static void screen_bind(C3D_Tex* tex) {
+    draw_tex = tex;
+}
+
+// How the next quads are drawn: the texture as a mask for the colour, or with its own colours and the colour's alpha.
+static void screen_set_tint(u32 color, bool tint) {
+    draw_color = color;
+    draw_tint = tint;
+}
+
+static void screen_projection(const C3D_Mtx* projection) {
+    screen_flush();
+    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), projection);
+}
+
+static void screen_scissor(GPU_SCISSORMODE mode, u32 left, u32 top, u32 right, u32 bottom) {
+    static u32 last[5] = {0};
+    u32 wanted[5] = {mode, left, top, right, bottom};
+    if(memcmp(last, wanted, sizeof(last)) != 0) {
+        memcpy(last, wanted, sizeof(last));
+        screen_flush();
+        C3D_SetScissor(mode, left, top, right, bottom);
     }
+}
 
-    if(alpha) {
-        C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_CONSTANT, GPU_PRIMARY_COLOR);
-        C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
-    } else {
-        C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-        C3D_TexEnvFunc(env, C3D_Alpha, GPU_REPLACE);
-    }
-
-    C3D_TexEnvColor(env, color);
+static void screen_alpha_blend(GPU_BLENDFACTOR srcColor, GPU_BLENDFACTOR srcAlpha) {
+    screen_flush();
+    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, srcColor, GPU_ONE_MINUS_SRC_ALPHA, srcAlpha, GPU_ONE_MINUS_SRC_ALPHA);
 }
 
 static void screen_init_shapes();
@@ -176,13 +228,21 @@ void screen_init() {
 
     C3D_BindProgram(&program);
 
-    particles_dvlb = DVLB_ParseFile((u32*) particles_shbin, particles_shbin_len);
-    if(particles_dvlb != NULL && R_SUCCEEDED(shaderProgramInit(&particles_program))) {
-        particles_ready = R_SUCCEEDED(shaderProgramSetVsh(&particles_program, &particles_dvlb->DVLE[0]));
-        if(!particles_ready) {
-            shaderProgramFree(&particles_program);
+    quad_vertices = (quad_vertex*) linearAlloc(MAX_QUADS * 4 * sizeof(quad_vertex));
+    quad_indices = (u16*) linearAlloc(MAX_QUADS * 6 * sizeof(u16));
+    if(quad_vertices == NULL || quad_indices == NULL) {
+        error_panic("Failed to allocate the quads' memory.");
+        return;
+    }
+
+    for(u32 i = 0; i < MAX_QUADS; i++) {
+        static const u8 corners[6] = {0, 1, 2, 1, 3, 2};
+        for(u32 j = 0; j < 6; j++) {
+            quad_indices[i * 6 + j] = (u16) (i * 4 + corners[j]);
         }
     }
+
+    GSPGPU_FlushDataCache(quad_indices, MAX_QUADS * 6 * sizeof(u16));
 
     C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
     if(attrInfo == NULL) {
@@ -193,10 +253,14 @@ void screen_init() {
     AttrInfo_Init(attrInfo);
     AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3);
     AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2);
+    AttrInfo_AddLoader(attrInfo, 2, GPU_UNSIGNED_BYTE, 4);
+
+    C3D_BufInfo* bufInfo = C3D_GetBufInfo();
+    BufInfo_Init(bufInfo);
+    BufInfo_Add(bufInfo, quad_vertices, sizeof(quad_vertex), 3, 0x210);
+    C3D_CullFace(GPU_CULL_NONE);
 
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
-
-    screen_set_blend(0, false, false);
 
     Result fontMapRes = fontEnsureMapped();
     if(R_FAILED(fontMapRes)) {
@@ -246,15 +310,10 @@ void screen_exit() {
         shader_initialized = false;
     }
 
-    if(particles_ready) {
-        shaderProgramFree(&particles_program);
-        particles_ready = false;
-    }
-
-    if(particles_dvlb != NULL) {
-        DVLB_Free(particles_dvlb);
-        particles_dvlb = NULL;
-    }
+    linearFree(quad_vertices);
+    quad_vertices = NULL;
+    linearFree(quad_indices);
+    quad_indices = NULL;
 
     if(dvlb != NULL) {
         DVLB_Free(dvlb);
@@ -475,6 +534,10 @@ void screen_unload_texture(u32 id) {
         return;
     }
 
+    if(quad_tex == &textures[id].tex) {
+        screen_flush();
+    }
+
     C3D_TexDelete(&textures[id].tex);
     textures[id].tex.data = NULL;
 
@@ -499,14 +562,16 @@ void screen_get_texture_size(u32* width, u32* height, u32 id) {
 }
 
 void screen_begin_frame() {
-    frame_counter++;
     if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) {
         error_panic("Failed to begin frame.");
         return;
     }
+
+    screen_quads_begin();
 }
 
 void screen_end_frame() {
+    screen_quads_end();
     C3D_FrameEnd(0);
 }
 
@@ -534,14 +599,14 @@ void screen_select_eye(gfxScreen_t screen, gfx3dSide_t side, float shift) {
     shapes_hidden = false;
     screen_clear_clip();
 
+    screen_flush();
     C3D_RenderTargetClear(target, C3D_CLEAR_ALL, 0, 0);
     if(!C3D_FrameDrawOn(target)) {
         error_panic("Failed to select render target.");
         return;
     }
 
-    current_projection = screen == GFX_TOP ? projection_top : projection_bottom;
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), &current_projection);
+    screen_projection(screen == GFX_TOP ? &projection_top : &projection_bottom);
 }
 
 static void screen_draw_quad(float x1, float y1, float x2, float y2, float left, float bottom, float right, float top);
@@ -602,6 +667,7 @@ bool screen_cache_begin(gfxScreen_t screen, gfx3dSide_t side, float shift) {
     cache_drawing = true;
     screen_clear_clip();
 
+    screen_flush();
     C3D_RenderTargetClear(cache_target[slot], C3D_CLEAR_ALL, 0, 0);
     if(!C3D_FrameDrawOn(cache_target[slot])) {
         cache_drawing = false;
@@ -609,19 +675,20 @@ bool screen_cache_begin(gfxScreen_t screen, gfx3dSide_t side, float shift) {
     }
 
     // The picture's top row first, as screen_render_offscreen draws.
-    Mtx_Ortho(&current_projection, 0.0f, (float) CACHE_WIDTH, (float) CACHE_HEIGHT, 0.0f, 1.0f, -1.0f, true);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), &current_projection);
+    C3D_Mtx projection;
+    Mtx_Ortho(&projection, 0.0f, (float) CACHE_WIDTH, (float) CACHE_HEIGHT, 0.0f, 1.0f, -1.0f, true);
+    screen_projection(&projection);
 
     // Colours premultiplied by their alpha, and the alpha added up: drawn over the background later, the picture then
     // looks as if it had been drawn straight on it.
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE_MINUS_SRC_ALPHA);
+    screen_alpha_blend(GPU_SRC_ALPHA, GPU_ONE);
     return true;
 }
 
 void screen_cache_end() {
     cache_drawing = false;
     screen_clear_clip();
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+    screen_alpha_blend(GPU_SRC_ALPHA, GPU_SRC_ALPHA);
 }
 
 bool screen_cache_ready(gfxScreen_t screen, gfx3dSide_t side) {
@@ -641,11 +708,11 @@ void screen_cache_draw(gfxScreen_t screen, gfx3dSide_t side) {
     depth = 0;
     offset_x = 0;
     offset_y = 0;
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE_MINUS_SRC_ALPHA, GPU_ONE, GPU_ONE_MINUS_SRC_ALPHA);
-    screen_set_blend(0, false, false);
-    C3D_TexBind(0, &cache_tex[slot]);
+    screen_alpha_blend(GPU_ONE, GPU_ONE);
+    screen_set_tint(0xFFFFFFFF, false);
+    screen_bind(&cache_tex[slot]);
     screen_draw_quad(0, 0, width, 240, 0, 1.0f - 240.0f / CACHE_HEIGHT, width / CACHE_WIDTH, 1.0f);
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA, GPU_SRC_ALPHA, GPU_ONE_MINUS_SRC_ALPHA);
+    screen_alpha_blend(GPU_SRC_ALPHA, GPU_SRC_ALPHA);
     depth = savedDepth;
     offset_x = savedX;
     offset_y = savedY;
@@ -668,6 +735,7 @@ bool screen_render_offscreen(u32 width, u32 height, void (*draw)(void* data), vo
 
     bool drawn = C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     if(drawn) {
+        screen_quads_begin();
         current_eye = GFX_LEFT;
         current_width = width;
         stereo_shift = 0;
@@ -685,9 +753,11 @@ bool screen_render_offscreen(u32 width, u32 height, void (*draw)(void* data), vo
         if(drawn) {
             C3D_Mtx projection;
             Mtx_Ortho(&projection, 0.0f, (float) width, (float) height, 0.0f, 1.0f, -1.0f, true);
-            C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), &projection);
+            screen_projection(&projection);
             draw(data);
         }
+
+        screen_quads_end();
 
         C3D_FrameEnd(0);
 
@@ -772,21 +842,22 @@ static void screen_draw_quad(float x1, float y1, float x2, float y2, float left,
     y1 += offset_y;
     y2 += offset_y;
 
-    C3D_ImmDrawBegin(GPU_TRIANGLE_STRIP);
+    if(quad_used == MAX_QUADS) {
+        return;
+    }
 
-    C3D_ImmSendAttrib(x1, y2, 0.5f, 0.0f);
-    C3D_ImmSendAttrib(left, bottom, 0.0f, 0.0f);
+    if(quad_used != quad_start && (draw_tex != quad_tex || draw_tint != quad_tint)) {
+        screen_flush();
+    }
 
-    C3D_ImmSendAttrib(x2, y2, 0.5f, 0.0f);
-    C3D_ImmSendAttrib(right, bottom, 0.0f, 0.0f);
-
-    C3D_ImmSendAttrib(x1, y1, 0.5f, 0.0f);
-    C3D_ImmSendAttrib(left, top, 0.0f, 0.0f);
-
-    C3D_ImmSendAttrib(x2, y1, 0.5f, 0.0f);
-    C3D_ImmSendAttrib(right, top, 0.0f, 0.0f);
-
-    C3D_ImmDrawEnd();
+    UIPROF_HIT(UIPROF_QUAD);
+    quad_tex = draw_tex;
+    quad_tint = draw_tint;
+    quad_vertex* v = &quad_vertices[quad_used++ * 4];
+    v[0] = (quad_vertex) {x1, y1, 0.5f, left, top, draw_color};
+    v[1] = (quad_vertex) {x2, y1, 0.5f, right, top, draw_color};
+    v[2] = (quad_vertex) {x1, y2, 0.5f, left, bottom, draw_color};
+    v[3] = (quad_vertex) {x2, y2, 0.5f, right, bottom, draw_color};
 }
 
 void screen_draw_texture(u32 id, float x, float y, float width, float height) {
@@ -806,16 +877,9 @@ void screen_draw_texture(u32 id, float x, float y, float width, float height) {
         return;
     }
 
-    if(base_alpha != 0xFF) {
-        screen_set_blend(base_alpha << 24, false, true);
-    }
-
-    C3D_TexBind(0, &textures[id].tex);
+    screen_set_tint((base_alpha << 24) | 0xFFFFFF, false);
+    screen_bind(&textures[id].tex);
     screen_draw_quad(x, y, x + width, y + height, 0, (float) (textures[id].tex.height - textures[id].height) / (float) textures[id].tex.height, (float) textures[id].width / (float) textures[id].tex.width, 1.0f);
-
-    if(base_alpha != 0xFF) {
-        screen_set_blend(0, false, false);
-    }
 
     base_alpha = savedAlpha;
 }
@@ -837,16 +901,9 @@ void screen_draw_texture_crop(u32 id, float x, float y, float width, float heigh
         return;
     }
 
-    if(base_alpha != 0xFF) {
-        screen_set_blend(base_alpha << 24, false, true);
-    }
-
-    C3D_TexBind(0, &textures[id].tex);
+    screen_set_tint((base_alpha << 24) | 0xFFFFFF, false);
+    screen_bind(&textures[id].tex);
     screen_draw_quad(x, y, x + width, y + height, 0, (float) (textures[id].tex.height - textures[id].height) / (float) textures[id].tex.height, width / (float) textures[id].tex.width, (textures[id].tex.height - textures[id].height + height) / (float) textures[id].tex.height);
-
-    if(base_alpha != 0xFF) {
-        screen_set_blend(0, false, false);
-    }
 
     base_alpha = savedAlpha;
 }
@@ -935,6 +992,32 @@ void screen_set_han_font(bool on) {
     han_font_on = on;
 }
 
+// The system font's glyphs, as at scale 1. Asking the font each time cost an Old 2DS ~10 us a character, and a screen of text
+// asks for hundreds, twice or more in a frame: the last ones asked for are kept.
+typedef struct {
+    u32 code;   // 0: an empty place.
+    float advance;
+    fontGlyphPos_s pos;
+} font_glyph;
+
+#define FONT_GLYPHS 512
+static font_glyph font_glyphs[FONT_GLYPHS];
+
+static const font_glyph* font_glyph_of(u32 code) {
+    font_glyph* glyph = &font_glyphs[code % FONT_GLYPHS];
+    if(glyph->code != code) {
+        int index = fontGlyphIndexFromCodePoint(NULL, code);
+        glyph->code = code;
+        glyph->advance = fontGetCharWidthInfo(NULL, index)->charWidth;
+        fontCalcGlyphPos(&glyph->pos, NULL, index, GLYPH_POS_CALC_VTXCOORD, 1, 1);
+        if(glyph->pos.sheetIndex >= glyph_count) {
+            fontCalcGlyphPos(&glyph->pos, NULL, fontGlyphIndexFromCodePoint(NULL, 0xFFFD), GLYPH_POS_CALC_VTXCOORD, 1, 1);
+        }
+    }
+
+    return glyph;
+}
+
 // How far the pen moves for `code`, and the height of a line, in pixels.
 static float font_char_width(u32 code, float scaleX, float scaleY) {
     const hanfont_glyph* han = han_find(code);
@@ -949,10 +1032,10 @@ static float font_char_width(u32 code, float scaleX, float scaleY) {
             return glyph->advance;
         }
 
-        return pixel_fallback_scale(size) * fontGetCharWidthInfo(NULL, fontGlyphIndexFromCodePoint(NULL, code))->charWidth;
+        return pixel_fallback_scale(size) * font_glyph_of(code)->advance;
     }
 
-    return scaleX * font_scale * fontGetCharWidthInfo(NULL, fontGlyphIndexFromCodePoint(NULL, code))->charWidth;
+    return scaleX * font_scale * font_glyph_of(code)->advance;
 }
 
 static float font_line_feed(float scaleY) {
@@ -1029,6 +1112,7 @@ inline static void screen_wrap_string_finish_line(float* w, float* h, float* lw,
 
 static void screen_wrap_string(u32* lines, float* lineWidths, float* lineHeights, u32* numLines, float* totalWidth, float* totalHeight,
                                const char* text, u32 maxLines, float maxWidth, float scaleX, float scaleY, bool wordWrap) {
+    UIPROF_START(layoutStart);
     float w = 0;
     float h = 0;
 
@@ -1129,6 +1213,8 @@ static void screen_wrap_string(u32* lines, float* lineWidths, float* lineHeights
     if(totalHeight != NULL) {
         *totalHeight = h;
     }
+
+    UIPROF_STOP(layoutStart, UIPROF_LAYOUT);
 }
 
 void screen_get_string_size(float* width, float* height, const char* text, float scaleX, float scaleY) {
@@ -1155,11 +1241,63 @@ size_t screen_fit_line(const char* text, float maxWidth, float scale) {
     return (size_t) ((const char*) p - text);
 }
 
+// A text's glyphs, put off to be drawn one texture after another: the system font keeps few characters in each, so in the
+// order of the text nearly every one would be a draw call. They do not overlap: the order does not show.
+typedef struct {
+    int sheet;   // -1: drawn.
+    float x1;
+    float y1;
+    float x2;
+    float y2;
+    float left;
+    float bottom;
+    float right;
+    float top;
+} text_glyph;
+
+#define TEXT_WAITING 128
+
+static void screen_draw_glyphs(text_glyph* glyphs, u32 count) {
+    for(u32 i = 0; i < count; i++) {
+        int sheet = glyphs[i].sheet;
+        if(sheet < 0) {
+            continue;
+        }
+
+        screen_bind(&glyph_sheets[sheet]);
+        for(u32 j = i; j < count; j++) {
+            text_glyph* g = &glyphs[j];
+            if(g->sheet == sheet) {
+                screen_draw_quad(g->x1, g->y1, g->x2, g->y2, g->left, g->bottom, g->right, g->top);
+                g->sheet = -1;
+            }
+        }
+    }
+}
+
+size_t screen_cut_line(const char* text, float maxWidth, float scale) {
+    const uint8_t* p = (const uint8_t*) text;
+    float width = 0;
+    u32 code = 0;
+    ssize_t units = 0;
+    while(*p && (units = decode_utf8(&code, p)) > 0) {
+        width += font_char_width(code, scale, scale);
+        if(width > maxWidth) {
+            break;
+        }
+
+        p += units;
+    }
+
+    return (size_t) ((const char*) p - text);
+}
+
 static void screen_draw_string_internal(const char* text, float x, float y, float scaleX, float scaleY, u32 color, bool centerLines, bool wrap, float wrapX) {
     if(text == NULL) {
         return;
     }
 
+    UIPROF_START(textStart);
     x += content_dx;
     y += content_dy;
     wrapX += content_dx;
@@ -1172,7 +1310,7 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
         blendColor = (((u32) (blendedAlpha * 0xFF)) << 24) | (blendColor & 0x00FFFFFF);
     }
 
-    screen_set_blend(blendColor, true, true);
+    screen_set_tint(blendColor, true);
 
     u32 lines[MAX_LINES];
     float lineWidths[MAX_LINES];
@@ -1188,6 +1326,8 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
     u32 linePos = 0;
     u32 lastAlignPos = 0;
     int lastSheet = -1;
+    text_glyph glyphs[TEXT_WAITING];
+    u32 waiting = 0;
 
     // The system font's scale (for the pixel font, only for what it lacks).
     const pixelfont_size* pixelSize = pixel_font_on ? pixel_size_for(scaleY) : NULL;
@@ -1226,7 +1366,7 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
                 if(hanGlyph != NULL && han_loaded) {
                     if(lastSheet != -3) {
                         lastSheet = -3;
-                        C3D_TexBind(0, &textures[han_atlas].tex);
+                        screen_bind(&textures[han_atlas].tex);
                     }
 
                     float kx = han_scale(pixelSize != NULL ? scaleY : scaleX);
@@ -1258,7 +1398,7 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
                 if(pixelGlyph != NULL && textures[pixel_atlas].tex.data != NULL) {
                     if(lastSheet != -2) {
                         lastSheet = -2;
-                        C3D_TexBind(0, &textures[pixel_atlas].tex);
+                        screen_bind(&textures[pixel_atlas].tex);
                     }
 
                     // Whole pixels, one texel each.
@@ -1284,23 +1424,22 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
                     continue;
                 }
 
-                fontGlyphPos_s data;
-                fontCalcGlyphPos(&data, NULL, fontGlyphIndexFromCodePoint(NULL, code), GLYPH_POS_CALC_VTXCOORD, sysScaleX, sysScaleY);
+                const fontGlyphPos_s* data = &font_glyph_of(code)->pos;
+                // A blank only moves the pen.
+                if(code != ' ' && code != 0x3000 && data->sheetIndex < glyph_count) {
+                    if(waiting == TEXT_WAITING) {
+                        screen_draw_glyphs(glyphs, waiting);
+                        waiting = 0;
+                        lastSheet = -1;
+                    }
 
-                if(data.sheetIndex >= glyph_count) {
-                    fontCalcGlyphPos(&data, NULL, fontGlyphIndexFromCodePoint(NULL, 0xFFFD), GLYPH_POS_CALC_VTXCOORD, sysScaleX, sysScaleY);
+                    glyphs[waiting++] = (text_glyph) {data->sheetIndex,
+                                                      currX + data->vtxcoord.left * sysScaleX, currY + data->vtxcoord.top * sysScaleY,
+                                                      currX + data->vtxcoord.right * sysScaleX, currY + data->vtxcoord.bottom * sysScaleY,
+                                                      data->texcoord.left, data->texcoord.bottom, data->texcoord.right, data->texcoord.top};
                 }
 
-                if(data.sheetIndex < glyph_count && data.sheetIndex != lastSheet) {
-                    lastSheet = data.sheetIndex;
-                    C3D_TexBind(0, &glyph_sheets[lastSheet]);
-                }
-
-                for(u32 j = 0; j < num; j++) {
-                    screen_draw_quad(currX + data.vtxcoord.left, currY + data.vtxcoord.top, currX + data.vtxcoord.right, currY + data.vtxcoord.bottom, data.texcoord.left, data.texcoord.bottom, data.texcoord.right, data.texcoord.top);
-
-                    currX += data.xAdvance;
-                }
+                currX += data->xAdvance * sysScaleX * num;
             }
 
             linePos++;
@@ -1312,7 +1451,8 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
         lastAlignPos = 0;
     }
 
-    screen_set_blend(0, false, false);
+    screen_draw_glyphs(glyphs, waiting);
+    UIPROF_STOP(textStart, UIPROF_TEXT);
 }
 
 static u32 screen_color_of(u32 colorId) {
@@ -1367,11 +1507,11 @@ static void screen_apply_clip(float x, float y, float width, float height) {
 
     // A cache's texture is not rotated, but its scissor counts rows from its bottom.
     if(cache_drawing) {
-        C3D_SetScissor(GPU_SCISSOR_NORMAL, left, CACHE_HEIGHT - bottom, right, CACHE_HEIGHT - top);
+        screen_scissor(GPU_SCISSOR_NORMAL, left, CACHE_HEIGHT - bottom, right, CACHE_HEIGHT - top);
         return;
     }
 
-    C3D_SetScissor(GPU_SCISSOR_NORMAL, 240 - bottom, current_width - right, 240 - top, current_width - left);
+    screen_scissor(GPU_SCISSOR_NORMAL, 240 - bottom, current_width - right, 240 - top, current_width - left);
 }
 
 void screen_set_clip(float x, float y, float width, float height) {
@@ -1385,7 +1525,7 @@ void screen_set_clip(float x, float y, float width, float height) {
 
 void screen_clear_clip() {
     clip_on = false;
-    C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
+    screen_scissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
 void screen_clip_within(float x, float y, float width, float height) {
@@ -1405,22 +1545,17 @@ void screen_restore_clip() {
     if(clip_on) {
         screen_apply_clip(clip_rect[0], clip_rect[1], clip_rect[2], clip_rect[3]);
     } else {
-        C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
+        screen_scissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
     }
 }
 
 static void screen_init_shapes() {
     // RGBA8 texels are stored A, B, G, R (see screen_load_texture_file).
-    u8* white = (u8*) malloc(64 * 64 * 4);
     u8* circle = (u8*) malloc(SHAPE_CIRCLE_SIZE * SHAPE_CIRCLE_SIZE * 4);
-    if(white == NULL || circle == NULL) {
-        free(white);
-        free(circle);
+    if(circle == NULL) {
         error_panic("Failed to allocate shape textures.");
         return;
     }
-
-    memset(white, 0xFF, 64 * 64 * 4);
 
     // An anti-aliased disc: 4x4 samples per texel.
     float r = SHAPE_CIRCLE_SIZE / 2.0f;
@@ -1455,12 +1590,9 @@ static void screen_init_shapes() {
         free(corner);
     }
 
-    shape_white = screen_allocate_free_texture();
-    screen_load_texture_untiled(shape_white, white, 64 * 64 * 4, 64, 64, GPU_RGBA8, false);
     shape_circle = screen_allocate_free_texture();
     screen_load_texture_untiled(shape_circle, circle, SHAPE_CIRCLE_SIZE * SHAPE_CIRCLE_SIZE * 4, SHAPE_CIRCLE_SIZE, SHAPE_CIRCLE_SIZE, GPU_RGBA8, true);
 
-    free(white);
     free(circle);
 
     shape_icons16 = screen_allocate_free_texture();
@@ -1491,10 +1623,9 @@ static void screen_draw_mask_any(u32 id, float x1, float y1, float x2, float y2,
     float uScale = (float) textures[id].width / tex->width;
     float vScale = (float) textures[id].height / tex->height;
 
-    screen_set_blend(screen_apply_base_alpha(color), true, true);
-    C3D_TexBind(0, tex);
+    screen_set_tint(screen_apply_base_alpha(color), true);
+    screen_bind(tex);
     screen_draw_quad(x1, y1, x2, y2, fx1 * uScale, 1.0f - fy2 * vScale, fx2 * uScale, 1.0f - fy1 * vScale);
-    screen_set_blend(0, false, false);
 }
 
 // A shape (not an icon): left out while only contents are drawn.
@@ -1504,8 +1635,9 @@ static void screen_draw_mask(u32 id, float x1, float y1, float x2, float y2, flo
     }
 }
 
+// The disc's centre is solid: rectangles and rounded corners share a texture, so they go in one draw call.
 void screen_fill_rect(float x, float y, float width, float height, u32 color) {
-    screen_draw_mask(shape_white, x, y, x + width, y + height, 0.25f, 0.25f, 0.75f, 0.75f, color);
+    screen_draw_mask(shape_circle, x, y, x + width, y + height, 0.5f, 0.5f, 0.5f, 0.5f, color);
 }
 
 static bool square_corners = false;
@@ -1576,6 +1708,18 @@ void screen_round_corners(float x, float y, float width, float height, float rad
 
 void screen_fill_circle(float cx, float cy, float radius, u32 color) {
     screen_draw_mask(shape_circle, cx - radius, cy - radius, cx + radius, cy + radius, 0, 0, 1, 1, color);
+}
+
+void screen_draw_dot(float cx, float cy, float radius, u32 color) {
+    screen_set_tint(color, true);
+    screen_bind(&textures[shape_circle].tex);
+    screen_draw_quad(cx - radius, cy - radius, cx + radius, cy + radius, 0, 0, 1, 1);
+}
+
+void screen_draw_bar(float x, float y, float width, float height, u32 color) {
+    screen_set_tint(color, true);
+    screen_bind(&textures[shape_circle].tex);
+    screen_draw_quad(x, y, x + width, y + height, 0.5f, 0.5f, 0.5f, 0.5f);
 }
 
 void screen_draw_icon(u32 icon, float x, float y, float size, u32 color) {
@@ -1700,145 +1844,4 @@ bool screen_capture_rgb565(gfxScreen_t screen, u16* out, u32* width, u32* height
     }
 
     return true;
-}
-
-// ---- many circles in one draw call (the animated background's particles) ----
-
-// Each shape drawn the usual way costs the CPU a round of GPU state (its colour, its texture) and an immediate quad: a
-// frame of trails is hundreds of them (the forest on an Old 2DS: ~15 points of core 0). Here they go into one vertex
-// buffer, each vertex with its own colour (particles.v.pica), and one draw call draws them all.
-typedef struct {
-    float x;
-    float y;
-    float z;
-    float u;
-    float v;
-    u32 color;   // 0xAABBGGRR: R, G, B, A in memory, as the shader reads them.
-} batch_vertex;
-
-#define BATCH_QUADS 4096
-static batch_vertex* batch_vertices = NULL;   // Linear memory: the GPU reads it when the frame is drawn.
-static u32 batch_used = 0;                    // Vertices filled in this frame (both eyes).
-static u32 batch_start = 0;                   // The first one of the batch being gathered.
-static u32 batch_frame = 0;
-static bool batch_open = false;
-
-void screen_batch_begin() {
-    if(!particles_ready) {
-        return;
-    }
-
-    if(batch_vertices == NULL) {
-        batch_vertices = (batch_vertex*) linearAlloc(BATCH_QUADS * 6 * sizeof(batch_vertex));
-        if(batch_vertices == NULL) {
-            return;
-        }
-    }
-
-    // A new frame writes from the start again: C3D_FRAME_SYNCDRAW waited for the last one to be drawn.
-    if(batch_frame != frame_counter) {
-        batch_frame = frame_counter;
-        batch_used = 0;
-    }
-
-    batch_start = batch_used;
-    batch_open = true;
-}
-
-static void screen_batch_vertex(batch_vertex* v, float x, float y, float u, float t, u32 color) {
-    v->x = x;
-    v->y = y;
-    v->z = 0.5f;
-    v->u = u;
-    v->v = t;
-    v->color = color;
-}
-
-static void screen_batch_quad(float x1, float y1, float x2, float y2, float u1, float v1, float u2, float v2, u32 color) {
-    if(batch_used + 6 > BATCH_QUADS * 6) {
-        return;
-    }
-
-    // As screen_draw_quad: the offset and, in 3D, this eye's shift for the depth, in whole pixels.
-    float dx = offset_x + roundf(depth * stereo_shift);
-    x1 += dx;
-    x2 += dx;
-    y1 += offset_y;
-    y2 += offset_y;
-
-    batch_vertex* v = &batch_vertices[batch_used];
-    screen_batch_vertex(&v[0], x1, y1, u1, v2, color);
-    screen_batch_vertex(&v[1], x2, y1, u2, v2, color);
-    screen_batch_vertex(&v[2], x1, y2, u1, v1, color);
-    screen_batch_vertex(&v[3], x2, y1, u2, v2, color);
-    screen_batch_vertex(&v[4], x2, y2, u2, v1, color);
-    screen_batch_vertex(&v[5], x1, y2, u1, v1, color);
-    batch_used += 6;
-}
-
-void screen_batch_circle(float cx, float cy, float radius, u32 color) {
-    if(!batch_open) {
-        screen_fill_circle(cx, cy, radius, color);
-        return;
-    }
-
-    screen_batch_quad(cx - radius, cy - radius, cx + radius, cy + radius, 0, 0, 1, 1, color);
-}
-
-void screen_batch_rect(float x, float y, float width, float height, u32 color) {
-    if(!batch_open) {
-        screen_fill_rect(x, y, width, height, color);
-        return;
-    }
-
-    // The circle's centre is solid: the same texture serves a rectangle.
-    screen_batch_quad(x, y, x + width, y + height, 0.5f, 0.5f, 0.5f, 0.5f, color);
-}
-
-void screen_batch_end() {
-    if(!batch_open) {
-        return;
-    }
-
-    batch_open = false;
-    u32 count = batch_used - batch_start;
-    if(count == 0) {
-        return;
-    }
-
-    GSPGPU_FlushDataCache(&batch_vertices[batch_start], count * sizeof(batch_vertex));
-
-    C3D_BindProgram(&particles_program);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(particles_program.vertexShader, "projection"), &current_projection);
-
-    C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
-    AttrInfo_Init(attrInfo);
-    AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2);
-    AttrInfo_AddLoader(attrInfo, 2, GPU_UNSIGNED_BYTE, 4);
-    C3D_BufInfo* bufInfo = C3D_GetBufInfo();
-    BufInfo_Init(bufInfo);
-    BufInfo_Add(bufInfo, batch_vertices, sizeof(batch_vertex), 3, 0x210);
-
-    // The vertex's colour, and its alpha times the circle's.
-    C3D_TexEnv* env = C3D_GetTexEnv(0);
-    C3D_TexEnvInit(env);
-    C3D_TexEnvSrc(env, C3D_RGB, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-    C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
-    C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-    C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
-    C3D_TexBind(0, &textures[shape_circle].tex);
-
-    C3D_CullFace(GPU_CULL_NONE);
-    C3D_DrawArrays(GPU_TRIANGLES, (int) batch_start, (int) count);
-    C3D_CullFace(GPU_CULL_BACK_CCW);
-
-    // Back to the immediate quads' program and inputs.
-    C3D_BindProgram(&program);
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), &current_projection);
-    AttrInfo_Init(attrInfo);
-    AttrInfo_AddLoader(attrInfo, 0, GPU_FLOAT, 3);
-    AttrInfo_AddLoader(attrInfo, 1, GPU_FLOAT, 2);
-    BufInfo_Init(bufInfo);
-    screen_set_blend(0, false, false);
 }

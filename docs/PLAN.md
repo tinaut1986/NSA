@@ -176,6 +176,20 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
+  (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
+  2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:
+  every quad (a glyph, a corner, a rectangle) was its own draw call with its own GPU state, 700-900 a frame at ~25 us each;
+  the system font was asked for each glyph every time; Files opened its folder in every frame (~5 ms); cut texts were
+  measured again for each character taken off. Now `screen.c` gathers the quads (`screen_flush`, a colour per vertex, one
+  draw call per run of the same texture; the particles' own batch is gone, everything goes this way), keeps the glyphs
+  (`font_glyph_of`), draws a text's glyphs texture by texture, cuts text in one pass (`screen_cut_line`) and looks for the
+  folder every 30 updates. 2DS after: main menu 53, Files 39, Titles 36 (New 3DS XL: Files and Titles 59); ~150-290 draw calls. Of the issue's other causes,
+  the Wi-Fi status (~0.25 ms a frame) and rebuilding the list (0.06-0.8 ms) hardly count, and without the animated
+  background it is only 3-7 frames more: no "performance mode" needed. What is left is about half the CPU and half the GPU
+  (~11 ms a frame). Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
+  titles' icons (they are scaled); the Pixel theme and Chinese look right. Not tried: the 3D depth, the banner viewer.
+
 - [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
   `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
   focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now

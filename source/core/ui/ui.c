@@ -13,6 +13,7 @@
 #include "../sound.h"
 #include "../led.h"
 #include "../speedlog.h"
+#include "../uiprof.h"
 #include "../bgmusic.h"
 #include "../appinfo.h"
 #include "../i18n.h"
@@ -652,6 +653,7 @@ bool ui_update() {
     ui_view* ui = NULL;
 
     ui_frames++;
+    UIPROF_START(updateStart);
     input_scan();
 
     // Feedback for the buttons, wherever they are pressed.
@@ -671,12 +673,16 @@ bool ui_update() {
 
     ui_toast_touch();
     ui = ui_top();
+    UIPROF_START(backStart);
     ui_update_back_arrow(ui);
     ui_update_hint_help(ui);
+    UIPROF_STOP(backStart, UIPROF_BACK);
+    UIPROF_START(viewStart);
     if(ui != NULL && ui->update != NULL) {
         ui->update(ui, ui->data, 0, WIDGET_TITLE_BAR_HEIGHT, BOTTOM_SCREEN_WIDTH, BOTTOM_SCREEN_HEIGHT - WIDGET_HINT_BAR_HEIGHT);
     }
 
+    UIPROF_STOP(viewStart, UIPROF_VIEW);
     u64 time = osGetTime();
     if(!envIsHomebrew() && time - ui_fade_begin_time < 500) {
         ui_fade_alpha = (u8) (((time - ui_fade_begin_time) / 500.0f) * 0xFF);
@@ -695,14 +701,26 @@ bool ui_update() {
             bool cached = backdrop_enabled();
             bool refresh = draw == 2;
             speedlog_frame();
+            UIPROF_STOP(updateStart, UIPROF_UPDATE);
+            UIPROF_START(beginStart);
             screen_begin_frame();
+            UIPROF_STOP(beginStart, UIPROF_BEGIN);
+            UIPROF_START(topStart);
             if(refresh) {
                 coach_frame_begin();
             }
 
             ui_draw_top(ui, cached, refresh);
+            UIPROF_STOP(topStart, UIPROF_TOP);
+            UIPROF_START(bottomStart);
             ui_draw_bottom(ui, cached, refresh);
             screen_end_frame();
+            UIPROF_STOP(bottomStart, UIPROF_BOTTOM);
+#if NSA_DEBUG
+            if(refresh) {
+                uiprof_frame((u32) (svcGetSystemTick() - topStart + (beginStart - updateStart)));
+            }
+#endif
         } else {
             // The screens keep the last frame; wait for the next one as drawing would.
             gspWaitForVBlank();

@@ -12,6 +12,7 @@
 #include "../icons.h"
 #include "../screen.h"
 #include "../fs.h"
+#include "../uiprof.h"
 #include "../stringutil.h"
 #include "../theme.h"
 
@@ -30,6 +31,8 @@ void widget_text_fit(const char* text, float x, float y, float scale, u32 color,
         return;
     }
 
+    UIPROF_START(fitStart);
+
     // One line: titles' descriptions often carry line breaks.
     char buf[256];
     size_t len = strlen(text);
@@ -45,25 +48,14 @@ void widget_text_fit(const char* text, float x, float y, float scale, u32 color,
 
     if(widget_text_width(buf, scale) <= maxWidth) {
         screen_draw_text(buf, x, y, scale, color);
+        UIPROF_STOP(fitStart, UIPROF_FIT);
         return;
     }
 
-    // Shorten until it fits, keeping whole UTF-8 characters.
-    char cut[256];
-    while(len > 0) {
-        len--;
-        while(len > 0 && (buf[len] & 0xC0) == 0x80) {
-            len--;
-        }
-
-        memcpy(cut, buf, len);
-        strcpy(cut + len, "...");
-        if(widget_text_width(cut, scale) <= maxWidth) {
-            break;
-        }
-    }
-
-    screen_draw_text(cut, x, y, scale, color);
+    // Whole UTF-8 characters, as many as leave room for the dots.
+    strcpy(buf + screen_cut_line(buf, maxWidth - widget_text_width("...", scale), scale), "...");
+    screen_draw_text(buf, x, y, scale, color);
+    UIPROF_STOP(fitStart, UIPROF_FIT);
 }
 
 void widget_text_centered(const char* text, float x1, float x2, float y, float scale, u32 color) {
@@ -1107,7 +1099,7 @@ typedef struct {
 
 static void charge_circle(const charge_area* a, float x, float y, float radius, u32 rgb, float alpha) {
     if(alpha > 0) {
-        screen_batch_circle(a->x + x, a->y + y, radius, ((u32) ((alpha > 1 ? 1 : alpha) * 255.0f) << 24) | (rgb & 0x00FFFFFF));
+        screen_draw_dot(a->x + x, a->y + y, radius, ((u32) ((alpha > 1 ? 1 : alpha) * 255.0f) << 24) | (rgb & 0x00FFFFFF));
     }
 }
 
@@ -1270,7 +1262,7 @@ static void charge_band(const charge_area* a, u32 color, bool night) {
 
             alpha *= night ? 0.6f : 0.55f;
             if(alpha > 0.03f) {
-                screen_batch_rect(a->x + column, a->y + row * 2, 1, 2, ((u32) (alpha * 255.0f) << 24) | (color & 0x00FFFFFF));
+                screen_draw_bar(a->x + column, a->y + row * 2, 1, 2, ((u32) (alpha * 255.0f) << 24) | (color & 0x00FFFFFF));
             }
         }
     }
@@ -1283,7 +1275,6 @@ static void widget_battery_charging(float x, float y, float width, float height,
     u32 light = t->night ? theme_mix(t->accent, 0xFFFFFFFF, 0xC0) : t->accent;
 
     screen_clip_within(x, y, width, height);
-    screen_batch_begin();
     switch(backdrop_get()) {
         case BACKDROP_BUBBLES:
             charge_bubbles(&area, t->night ? theme_mix(t->accent, 0xFFFFFFFF, 0x70) : t->accent, t->palette->surface);
@@ -1311,7 +1302,6 @@ static void widget_battery_charging(float x, float y, float width, float height,
             break;
     }
 
-    screen_batch_end();
     screen_restore_clip();
 }
 
@@ -1374,7 +1364,9 @@ float widget_battery(float right, float y, float height) {
 float widget_wifi(float x, float y, float height) {
     const theme_current* t = theme();
     u32 status = 0;
+    UIPROF_START(wifiStart);
     bool online = R_SUCCEEDED(ACU_GetWifiStatus(&status)) && status;
+    UIPROF_STOP(wifiStart, UIPROF_WIFI);
     u8 strength = online ? osGetWifiStrength() : 0;
 
     float barW = 3;

@@ -352,6 +352,9 @@ static void image_draw_top(ui_view* view, void* v, float x1, float y1, float x2,
 
     float vw = x2 - x1;
     float vh = y2 - y1;
+    // All of it on the screen's plane: in front of it, the dark background would leave a strip uncovered at a side of each
+    // eye. A pair of pictures already has its own depth.
+    screen_set_depth(0);
     screen_fill_rect(x1, y1, vw, vh, 0xFF101010);
 
     if(data->state != IMAGE_READY) {
@@ -364,8 +367,6 @@ static void image_draw_top(ui_view* view, void* v, float x1, float y1, float x2,
         return;
     }
 
-    // The picture sits on the screen's plane: a pair already has its own depth.
-    screen_set_depth(0);
     int slot = data->stereo && screen_get_eye() == GFX_RIGHT ? 1 : 0;
 
     float x, y, w, h;

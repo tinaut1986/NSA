@@ -207,6 +207,9 @@ const i18n_entry i18n_tw[] = {
         {"FTP: installing %s", "FTP：正在安裝 %s"},
         {"No Wi-Fi", "無Wi-Fi"},
         {"Waiting for Wi-Fi", "正在等待 Wi-Fi"},
+        {"Not responding", "沒有回應"},
+        {"The network does not respond.", "網路沒有回應。"},
+        {"If this goes on, restart the console.", "如果持續如此,請重新啟動主機。"},
         {"Port %d busy", "連接埠 %d 使用中"},
         {"No thread", "無執行緒"},
         // Import of FBI's folder

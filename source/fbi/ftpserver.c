@@ -15,6 +15,7 @@
 
 #include <3ds.h>
 
+#include "../core/netpoll.h"
 #include "ftpserver.h"
 #include "rehid.h"
 #include "remap.h"
@@ -107,6 +108,7 @@ static bool ftp_retry = false;
 static u64 ftp_retry_next = 0;
 static u64 ftp_retry_end = 0;
 static int ftp_listen = -1;
+static volatile bool ftp_broken = false;   // Its listening socket no longer works: the main loop starts the server again.
 // The data connection of the transfer that holds the turn: it waits inside poll() (ftp_wait_fd).
 static volatile int ftp_owner_data = -1;
 // The most sessions and data connections at once on this console (SITE FTPLIMITS, DEBUG, to compare).
@@ -1581,6 +1583,22 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
         return;
     }
 
+#if NSA_DEBUG
+    // SITE NETHANG <seconds> | LISTEN: one socket call that does not return for that long, which holds up every other one of NSA's.
+    if(strcmp(sub, "NETHANG") == 0) {
+        if(path != NULL && strcasecmp(path, "LISTEN") == 0) {
+            // The listening socket broken under the server, as after a Wi-Fi gone wrong.
+            ftp_reply(s, "200 The listening socket is closed.");
+            close(ftp_listen);
+            return;
+        }
+
+        u32 seconds = path != NULL ? strtoul(path, NULL, 10) : 0;
+        ftp_reply(s, seconds > 0 && net_hang(seconds * 1000) ? "200 The network stops for %lu s." : "501 SITE NETHANG <seconds> | LISTEN", seconds);
+        return;
+    }
+#endif
+
     if(NSA_DEBUG && strcmp(sub, "FAULT") == 0) {
         char point[32] = "";
         unsigned skip = 0, count = 1;
@@ -2662,6 +2680,19 @@ static bool ftp_watch(bool* listen) {
     // A session may have left between the list and the poll() (its socket closed): the next call goes without it.
     u64 looked = svcGetSystemTick();
     int ready = n > 0 ? poll(fds, n, 0) : 0;
+    if(listen != NULL) {
+        // Once may be a session's socket that has just closed; for seconds on end, it is the listening one.
+        static u64 failing = 0;
+        if(ready >= 0 && (fds[0].revents & (POLLERR | POLLNVAL)) == 0) {
+            failing = 0;
+        } else if(failing == 0) {
+            failing = osGetTime();
+        } else if(osGetTime() - failing >= 3000) {
+            failing = 0;
+            ftp_broken = true;
+        }
+    }
+
     u64 took = svcGetSystemTick() - looked;
     ftp_log_poll = took > ftp_log_poll ? took : ftp_log_poll;
     ftp_log_gap = ftp_log_looked != 0 && looked - ftp_log_looked > ftp_log_gap ? looked - ftp_log_looked : ftp_log_gap;
@@ -2837,6 +2868,11 @@ static void ftp_main(void* arg) {
             waited = 0;
         }
 
+        // Turned off while the network held that call: nobody else comes in.
+        if(!ftp_run) {
+            break;
+        }
+
         int slot = -1;
         if(incoming && queued == 0) {
             queued = svcGetSystemTick();
@@ -2861,6 +2897,7 @@ static void ftp_main(void* arg) {
         if(fd < 0) {
             ftp_release_slot(slot);
             ftp_session_free(s);
+            svcSleepThread(20 * 1000000LL);
             continue;
         }
 
@@ -2877,9 +2914,68 @@ static void ftp_main(void* arg) {
             net_close_gently(fd);
         }
     }
+
+    // Stopping. The sockets are closed here, not by the main thread: with the network service stuck it would wait for ever.
+    int fds[FTP_MAX_SESSIONS * 2];
+    u32 count = 0;
+    LightLock_Lock(&ftp_lock);
+    for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+        if(ftp_sessions[i] != NULL) {
+            fds[count++] = ftp_sessions[i]->data;
+            fds[count++] = ftp_sessions[i]->ctrl;
+        }
+    }
+
+    LightLock_Unlock(&ftp_lock);
+    for(u32 i = 0; i < count; i++) {
+        if(fds[i] >= 0) {
+            shutdown(fds[i], SHUT_RDWR);
+        }
+    }
+
+    ftp_close_socket(&ftp_listen);
 }
 
 static void ftp_shutdown();
+
+// The server's threads have all ended (and the server's own is freed).
+static bool ftp_ended() {
+    if(ftp_thread != NULL) {
+        // Not R_SUCCEEDED: a timeout's code is a positive number.
+        if(threadJoin(ftp_thread, 0) != 0) {
+            return false;
+        }
+
+        threadFree(ftp_thread);
+        ftp_thread = NULL;
+    }
+
+    bool any = false;
+    if(ftp_locks_ready) {
+        LightLock_Lock(&ftp_lock);
+        for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+            any = any || ftp_sessions[i] != NULL;
+        }
+
+        LightLock_Unlock(&ftp_lock);
+    }
+
+    return !any;
+}
+
+// What each client was at, for the log.
+static void ftp_log_sessions() {
+    LightLock_Lock(&ftp_lock);
+    for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
+        ftp_session* s = ftp_sessions[i];
+        if(s != NULL) {
+            ftplog_line("  #%lu %s, last answer %d, last command %lu ms ago%s", s->id, s->parked ? "parked" : s->waiting ? "waiting" : "busy",
+                        s->step.code, s->step.start != 0 ? ftplog_ms(svcGetSystemTick() - s->step.start) : 0, s->data >= 0 ? ", data open" : "");
+        }
+    }
+
+    LightLock_Unlock(&ftp_lock);
+}
 
 bool ftpserver_start() {
     if(ftp_run) {
@@ -2895,6 +2991,13 @@ bool ftpserver_start() {
     }
 
     ftp_init_locks();
+    // The network does not answer (these calls would hold the screen), or the threads of the last time wait for it still.
+    if(net_held_ms() >= 500 || !ftp_ended()) {
+        snprintf(ftp_status, sizeof(ftp_status), "%s", _("Not responding"));
+        return false;
+    }
+
+    ftp_broken = false;
     ftp_listen = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if(ftp_listen >= 0) {
         // Restarting right after a stop must not find the port still held.
@@ -2922,7 +3025,7 @@ bool ftpserver_start() {
         ftp_most_data = FTP_MAX_SESSIONS;
     }
 
-    ftp_ip = (u32) gethostid();
+    ftp_ip = net_host_id() != 0 ? net_host_id() : (u32) gethostid();
     char setup[96];
     snprintf(setup, sizeof(setup), "%s, port %d, up to %lu clients and %lu data connections", isNew ? "New 3DS" : "Old 3DS", ftp_port,
              ftp_most_sessions, ftp_most_data);
@@ -2945,21 +3048,12 @@ bool ftpserver_start() {
 static void ftp_shutdown() {
     ftp_run = false;
 
-    // Wake anything blocked: the threads poll with short naps anyway.
+    // Wake the sleeping ones: the rest poll with short naps, and the server's thread closes the sockets.
     if(ftp_locks_ready) {
         LightLock_Lock(&ftp_lock);
         for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
             ftp_session* s = ftp_sessions[i];
             if(s != NULL) {
-                int fd = s->data;
-                if(fd >= 0) {
-                    shutdown(fd, SHUT_RDWR);
-                }
-
-                if(s->ctrl >= 0) {
-                    shutdown(s->ctrl, SHUT_RDWR);
-                }
-
                 LightEvent_Signal(&s->wake);
             }
         }
@@ -2967,30 +3061,26 @@ static void ftp_shutdown() {
         LightLock_Unlock(&ftp_lock);
     }
 
-    if(ftp_thread != NULL) {
-        threadJoin(ftp_thread, U64_MAX);
-        threadFree(ftp_thread);
-        ftp_thread = NULL;
+    // The threads end on their own (ftp_run is false). Not waited for with no end: one held by the network service may
+    // never return, and this is the main thread (#75). What is left ends by itself if the network comes back, and until
+    // then the server cannot start again. An install under way is waited for to its end.
+    net_wait_begin();
+    bool ended = ftp_ended();
+    for(u32 waited = 0; !ended && net_wait_more(waited); ended = ftp_ended()) {
+        svcSleepThread(10 * 1000000LL);
+        waited = ftp_current_phase == PHASE_INSTALLING ? 0 : waited + 10;
     }
 
-    // The sessions' threads end on their own (ftp_run is false) and take themselves off the list.
-    for(bool any = ftp_locks_ready; any;) {
-        any = false;
-        LightLock_Lock(&ftp_lock);
-        for(u32 i = 0; i < FTP_MAX_SESSIONS; i++) {
-            any = any || ftp_sessions[i] != NULL;
-        }
-
-        LightLock_Unlock(&ftp_lock);
-        if(any) {
-            svcSleepThread(10 * 1000000LL);
-        }
+    if(!ended) {
+        ftplog_line("stopping: the network has not answered for %lu ms, threads left behind", net_held_ms());
+        ftp_log_sessions();
+    } else {
+        ftp_close_socket(&ftp_listen);   // Only when its thread could not be made: it closes it.
     }
 
-    ftp_close_socket(&ftp_listen);
     ftplog_stop();
     ftp_set_phase(PHASE_NONE, NULL);
-    snprintf(ftp_status, sizeof(ftp_status), "%s", _("Off"));
+    snprintf(ftp_status, sizeof(ftp_status), "%s", ended ? _("Off") : _("Not responding"));
 }
 
 // Off for good (Settings, leaving NSA): a start still waiting for the Wi-Fi is
@@ -3014,6 +3104,10 @@ void ftpserver_stop() {
     ftp_retry = false;
     ftp_paused = false;
     ftp_shutdown();
+}
+
+bool ftpserver_left_behind() {
+    return !ftp_ended();
 }
 
 bool ftpserver_running() {
@@ -3085,6 +3179,23 @@ static void ftp_watch_wifi() {
 void ftpserver_poll_main() {
     ftp_watch_wifi();
 
+    static bool stuck = false;
+    if(net_stuck() != stuck) {
+        stuck = !stuck;
+        if(ftp_run) {
+            ftplog_line(stuck ? "the network has not answered for %lu ms" : "the network answers again", net_held_ms());
+            ftp_log_sessions();
+        }
+    }
+
+    if(ftp_run && ftp_broken) {
+        ftplog_line("the listening socket no longer works: starting again");
+        ftp_shutdown();
+        ftp_retry = true;
+        ftp_retry_next = osGetTime() + 500;
+        ftp_retry_end = U64_MAX;
+    }
+
     if(ftp_retry && osGetTime() >= ftp_retry_next) {
         if(ftpserver_start() || osGetTime() > ftp_retry_end) {
             ftp_retry = false;
@@ -3125,6 +3236,10 @@ void ftpserver_address(char* out, size_t size) {
 
     struct in_addr addr = {.s_addr = ftp_ip};
     snprintf(out, size, "%s:%d", inet_ntoa(addr), ftp_port);
+}
+
+bool ftpserver_installing() {
+    return ftp_current_phase == PHASE_INSTALLING;
 }
 
 bool ftpserver_transferring() {

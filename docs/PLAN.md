@@ -176,6 +176,24 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
+  (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
+  2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:
+  every quad (a glyph, a corner, a rectangle) was its own draw call with its own GPU state, 700-900 a frame at ~25 us each;
+  the system font was asked for each glyph every time; Files opened its folder in every frame (~5 ms); cut texts were
+  measured again for each character taken off. Now `screen.c` gathers the quads (`screen_flush`, a colour per vertex, one
+  draw call per run of the same texture; the particles' own batch is gone, everything goes this way), keeps the glyphs
+  (`font_glyph_of`), draws a text's glyphs texture by texture, cuts text in one pass (`screen_cut_line`) and looks for the
+  folder every 30 updates. 2DS after: main menu 53, Files 39, Titles 36 (New 3DS XL: Files and Titles 59); ~150-290 draw calls. Of the issue's other causes,
+  the Wi-Fi status (~0.25 ms a frame) and rebuilding the list (0.06-0.8 ms) hardly count, and without the animated
+  background it is only 3-7 frames more: no "performance mode" needed. Second round the
+  same day: a frame is written down while the GPU draws the one before (`draw_step`, `screen_submit`; before, one waited for
+  the other), quads join earlier ones of the same texture when nothing in between is under them (`screen_flush`: ~280 calls
+  to ~130 in Titles), textures let go are freed when the GPU is done with them, the texts' sizes are kept
+  (`screen_measure`) and translations are found through an index. 2DS: main menu 60, Files 57, Titles 56. Eight screens compared before and after on the New 3DS XL: the same but for a few pixels inside the
+  titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
+
+
 - [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
   game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
   under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that

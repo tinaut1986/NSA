@@ -78,6 +78,9 @@ void action_install_cia_replaces(u64 titleId, FS_MediaType media, const char* di
 // Copies the title's save to sdmc:/nsa/saves/<ID>/<date>-<why>/ (a backup of NSA's, listed with the others) and puts that
 // folder in `dir`; `dir` is left empty when the title has no save (never started), which is no error.
 Result action_save_backup(u64 titleId, FS_MediaType media, u16 version, const char* why, char* dir, size_t size);
+// What an install from the SD card reads and writes at a time: the system takes 1 MB blocks faster than smaller ones (256 KB
+// by 5-10%, 64 KB by 40%); 2 MB gains nothing more.
+#define INSTALL_CIA_BUFFER (1024 * 1024)
 void action_install_cias(linked_list* items, list_item* selected, bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
 void action_install_cias_delete(linked_list* items, list_item* selected, bool (*filter)(void* data, const char* name, u32 attributes), void* filterData);
 // The CIAs of the folder `selected` that `filter` keeps (the Files screen's selection).

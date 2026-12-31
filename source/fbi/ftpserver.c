@@ -16,6 +16,7 @@
 #include <3ds.h>
 
 #include "../core/netpoll.h"
+#include "installbench.h"
 #include "ftpserver.h"
 #include "rehid.h"
 #include "remap.h"
@@ -690,11 +691,17 @@ static void ftp_set_phase(ftp_phase phase, const char* vpath) {
 
 // ---- SITE INSTALL ----
 
-static bool ftp_install_cia_locked(const char* vpath, char* io, char* error, size_t errorSize);
+static bool ftp_install_cia_locked(const char* vpath, char* io, u32 ioSize, char* error, size_t errorSize);
 
 // One install at a time (SITE INSTALL from any session, the web page's), with a buffer of its own.
 static bool ftp_install_cia(const char* vpath, char* error, size_t errorSize) {
-    char* io = (char*) malloc(FTP_IO_SIZE);
+    u32 ioSize = INSTALL_CIA_BUFFER;
+    char* io = (char*) malloc(ioSize);
+    if(io == NULL) {
+        ioSize = FTP_IO_SIZE;
+        io = (char*) malloc(ioSize);
+    }
+
     if(io == NULL) {
         snprintf(error, errorSize, "out of memory");
         return false;
@@ -702,13 +709,13 @@ static bool ftp_install_cia(const char* vpath, char* error, size_t errorSize) {
 
     ftp_init_locks();
     LightLock_Lock(&ftp_install_lock);
-    bool ok = ftp_install_cia_locked(vpath, io, error, errorSize);
+    bool ok = ftp_install_cia_locked(vpath, io, ioSize, error, errorSize);
     LightLock_Unlock(&ftp_install_lock);
     free(io);
     return ok;
 }
 
-static bool ftp_install_cia_locked(const char* vpath, char* io, char* error, size_t errorSize) {
+static bool ftp_install_cia_locked(const char* vpath, char* io, u32 ioSize, char* error, size_t errorSize) {
     Handle input = 0;
     Handle output = 0;
     bool started = false;
@@ -745,7 +752,7 @@ static bool ftp_install_cia_locked(const char* vpath, char* io, char* error, siz
     // Another app that has its title ID (issue #78) is not replaced from the network: NSA's own screens ask.
     u32 headSize = 0;
     char other[41];
-    if(R_SUCCEEDED(FSFILE_Read(input, &headSize, 0, io, size < FTP_IO_SIZE ? (u32) size : FTP_IO_SIZE))
+    if(R_SUCCEEDED(FSFILE_Read(input, &headSize, 0, io, size < ioSize ? (u32) size : ioSize))
        && action_install_cia_is_other(MEDIATYPE_SD, info.titleID, (const u8*) io, headSize, action_install_read_smdh_file, &input, other, sizeof(other))) {
         snprintf(error, errorSize, "another app (%s) has its title ID; install it from NSA's Files to replace it", other);
         goto done;
@@ -761,7 +768,7 @@ static bool ftp_install_cia_locked(const char* vpath, char* io, char* error, siz
     ftp_total = size;
 
     for(u64 offset = 0; offset < size;) {
-        u32 want = size - offset > FTP_IO_SIZE ? FTP_IO_SIZE : (u32) (size - offset);
+        u32 want = size - offset > ioSize ? ioSize : (u32) (size - offset);
         u32 bytesRead = 0;
         u32 bytesWritten = 0;
         if(R_FAILED(res = FSFILE_Read(input, &bytesRead, offset, io, want)) || bytesRead != want) {
@@ -1656,6 +1663,25 @@ static void ftp_cmd_site(ftp_session* s, char* arg) {
         char text[128];
         selftest_cpu_measure(ms < 100 ? 100 : ms > 10000 ? 10000 : ms, text, sizeof(text));
         ftp_reply(s, "200 %s", text);
+        return;
+    }
+
+    if(NSA_DEBUG && strcmp(sub, "INSTALLBENCH") == 0) {
+        // SITE INSTALLBENCH <chunk KB> <priority> <buffers ahead> <core, -1 here> <path>: installbench.h.
+        unsigned chunk = 0;
+        unsigned ahead = 0;
+        int priority = 0;
+        int core = -1;
+        char target[FTP_PATH_MAX] = "";
+        if(path == NULL || sscanf(path, "%u %d %u %d %255s", &chunk, &priority, &ahead, &core, target) != 5) {
+            ftp_reply(s, "501 SITE INSTALLBENCH <chunk KB> <priority> <buffers ahead> <core> <path>");
+            return;
+        }
+
+        installbench_options options = {chunk * 1024, priority, ahead, core};
+        char result[256];
+        bool ok = installbench_run(target, &options, result, sizeof(result));
+        ftp_reply(s, "%d %s", ok ? 200 : 550, result);
         return;
     }
 

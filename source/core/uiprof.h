@@ -8,7 +8,8 @@
 // do not add up to the frame.
 typedef enum {
     UIPROF_UPDATE,   // ui_update without the drawing.
-    UIPROF_BEGIN,    // Waiting for the GPU and the screen.
+    UIPROF_BEGIN,    // Waiting for the GPU and the screen (part of the next).
+    UIPROF_SUBMIT,   // Handing the frame to the GPU.
     UIPROF_TOP,
     UIPROF_BOTTOM,
     UIPROF_QUAD,     // Counted only: timing each would cost as much as the quad.
@@ -18,6 +19,7 @@ typedef enum {
     UIPROF_FIT,      // Text cut to a width, drawing included.
     UIPROF_VISIBLE,  // The list's visible items.
     UIPROF_WIFI,     // Asking for the Wi-Fi's state.
+    UIPROF_STORAGE,  // Asking for the free space.
     UIPROF_BACK,     // The title bar's arrow and the hint bar's help.
     UIPROF_VIEW,     // The view's update.
     UIPROF_DIR,      // Files: is the folder still there?

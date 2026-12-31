@@ -939,7 +939,10 @@ void widget_storage(FS_SystemMediaType media, float x, float y, float width) {
     bool busy = media == SYSTEM_MEDIATYPE_SD && fs_long_op_running();
     if(!busy && (!storage_cache[media].known || osGetTime() >= storage_cache[media].time + 2000)) {
         FS_ArchiveResource resource = {0};
-        if(R_SUCCEEDED(FSUSER_GetArchiveResource(&resource, media))) {
+        UIPROF_START(storageStart);
+        Result res = FSUSER_GetArchiveResource(&resource, media);
+        UIPROF_STOP(storageStart, UIPROF_STORAGE);
+        if(R_SUCCEEDED(res)) {
             storage_cache[media].free = (u64) resource.freeClusters * resource.clusterSize;
             storage_cache[media].total = (u64) resource.totalClusters * resource.clusterSize;
             storage_cache[media].known = true;
@@ -1363,10 +1366,18 @@ float widget_battery(float right, float y, float height) {
 
 float widget_wifi(float x, float y, float height) {
     const theme_current* t = theme();
-    u32 status = 0;
-    UIPROF_START(wifiStart);
-    bool online = R_SUCCEEDED(ACU_GetWifiStatus(&status)) && status;
-    UIPROF_STOP(wifiStart, UIPROF_WIFI);
+    // Asked twice a second: the answer comes from a system service.
+    static bool online = false;
+    static u64 asked = 0;
+    u64 now = osGetTime();
+    if(now - asked >= 500) {
+        asked = now;
+        u32 status = 0;
+        UIPROF_START(wifiStart);
+        online = R_SUCCEEDED(ACU_GetWifiStatus(&status)) && status;
+        UIPROF_STOP(wifiStart, UIPROF_WIFI);
+    }
+
     u8 strength = online ? osGetWifiStrength() : 0;
 
     float barW = 3;

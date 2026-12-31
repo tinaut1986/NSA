@@ -51,7 +51,6 @@ static const language_def languages[LANGUAGE_COUNT] = {
 
 static language_id selected = LANGUAGE_SYSTEM;
 static const i18n_entry* table = NULL;
-static u32 table_count = 0;
 
 // Lookups by string address, so a literal is searched for once.
 #define CACHE_SIZE 1024
@@ -75,12 +74,52 @@ static language_id i18n_resolve(language_id language) {
     return language != LANGUAGE_SYSTEM ? language : i18n_system_language();
 }
 
+// Where each text of the table is, by its content. Looked for one by one, a text cost an Old 2DS ~1 ms, and a screen asks
+// for several in every frame.
+#define INDEX_SIZE 4096   // More than twice the entries; a power of two.
+static u16 text_index[INDEX_SIZE];   // An entry's number plus one; 0, none.
+
+static u32 i18n_hash(const char* text) {
+    u32 hash = 2166136261u;
+    while(*text != '\0') {
+        hash = (hash ^ (u8) *text++) * 16777619u;
+    }
+
+    return hash ^ (hash >> 15);
+}
+
+// The place of `english` in the index: its entry's, or the empty one where it would go.
+static u32 i18n_place(const i18n_entry* entries, const char* english) {
+    u32 place = i18n_hash(english) % INDEX_SIZE;
+    while(text_index[place] != 0 && strcmp(entries[text_index[place] - 1].english, english) != 0) {
+        place = (place + 1) % INDEX_SIZE;
+    }
+
+    return place;
+}
+
+static const char* i18n_find(const char* english) {
+    u32 entry = text_index[i18n_place(table, english)];
+    return entry != 0 ? table[entry - 1].translated : english;
+}
+
 void i18n_set_language(language_id language) {
     selected = language < LANGUAGE_COUNT ? language : LANGUAGE_SYSTEM;
 
     const language_def* def = &languages[i18n_resolve(selected)];
+    // No texts while the index changes (the servers' threads may ask for one).
+    table = NULL;
+    memset(text_index, 0, sizeof(text_index));
+    u32 count = def->entries != NULL && def->count != NULL ? *def->count : 0;
+    for(u32 e = 0; e < count && e < INDEX_SIZE - 1; e++) {
+        u32 place = i18n_place(def->entries, def->entries[e].english);
+        // Of a repeated text, the first.
+        if(text_index[place] == 0) {
+            text_index[place] = (u16) (e + 1);
+        }
+    }
+
     table = def->entries;
-    table_count = def->count != NULL ? *def->count : 0;
     screen_set_han_font(def == &languages[LANGUAGE_CHINESE_SIMPLIFIED]);
 
     memset(cache_key, 0, sizeof(cache_key));
@@ -131,14 +170,7 @@ const char* i18n_translate(const char* english) {
         }
 
         if(cache_key[i] == NULL) {
-            const char* result = english;
-            for(u32 e = 0; e < table_count; e++) {
-                if(strcmp(table[e].english, english) == 0) {
-                    result = table[e].translated;
-                    break;
-                }
-            }
-
+            const char* result = i18n_find(english);
             cache_key[i] = english;
             cache_value[i] = result;
             return result;
@@ -146,27 +178,11 @@ const char* i18n_translate(const char* english) {
     }
 
     // A full cache: look it up every time.
-    for(u32 e = 0; e < table_count; e++) {
-        if(strcmp(table[e].english, english) == 0) {
-            return table[e].translated;
-        }
-    }
-
-    return english;
+    return i18n_find(english);
 }
 
 const char* i18n_translate_text(const char* english) {
-    if(english == NULL || table == NULL) {
-        return english;
-    }
-
-    for(u32 e = 0; e < table_count; e++) {
-        if(strcmp(table[e].english, english) == 0) {
-            return table[e].translated;
-        }
-    }
-
-    return english;
+    return english != NULL && table != NULL ? i18n_find(english) : english;
 }
 
 const char* i18n_translate_as(language_id language, const char* english) {

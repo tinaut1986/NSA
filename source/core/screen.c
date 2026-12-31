@@ -95,12 +95,18 @@ typedef struct {
     u32 color;   // 0xAABBGGRR: R, G, B, A in memory, as the shader reads them.
 } quad_vertex;
 
-#define MAX_QUADS 8192   // In a frame, both screens and eyes. Their vertices' indices fit in 16 bits.
+//
+// None of it touches the GPU at once: a frame is written down (its quads and, in order, what to do with them) while the GPU
+// still draws the one before, and handed over in screen_end_frame. Waiting for the GPU first and then drawing took an Old
+// 2DS the sum of both (~15 + 11 ms), so two screen refreshes a frame.
+#define MAX_QUADS 5120   // In a frame, both screens and eyes. Two frames' vertices: their indices fit in 16 bits.
+#define MAX_STEPS 4096
 static quad_vertex* quad_vertices = NULL;   // Linear memory: the GPU reads it when the frame is drawn.
-static u16* quad_indices = NULL;            // Two triangles a quad, always the same.
-static u32 quad_used = 0;                   // In this frame.
-static u32 quad_start = 0;                  // The first one waiting to be drawn.
-static C3D_Tex* quad_tex = NULL;            // Those waiting: their texture and whether it is only a mask for the colour.
+static u16* quad_indices = NULL;            // Two triangles a quad, in the order they are drawn: written in screen_play.
+static u32 quad_first = 0;                  // Where this frame's begin: 0 or MAX_QUADS, in turns.
+static u32 quad_used = 0;
+static u32 quad_start = 0;                  // The first one not in a step yet.
+static C3D_Tex* quad_tex = NULL;            // Those: their texture and whether it is only a mask for the colour.
 static bool quad_tint = false;
 
 // For the next quads.
@@ -108,33 +114,273 @@ static C3D_Tex* draw_tex = NULL;
 static bool draw_tint = false;
 static u32 draw_color = 0xFFFFFFFF;
 
+typedef struct {
+    float x1, y1, x2, y2;
+} quad_box;
+
+static quad_box quad_bounds;                // Of those not in a step yet.
+
+typedef enum {
+    STEP_QUADS,
+    STEP_TARGET,       // Cleared and drawn on from here.
+    STEP_PROJECTION,
+    STEP_SCISSOR,
+    STEP_BLEND
+} step_kind;
+
+typedef struct {
+    step_kind kind;
+    union {
+        struct {
+            C3D_Tex* tex;
+            u16 start;
+            u16 count;
+            u16 next;        // More quads of the same texture, drawn right after these: a step's number; 0, none.
+            u16 last;        // The last of that chain (in its first step).
+            bool tint;
+            bool head;       // Not chained to another.
+            quad_box box;
+            quad_box all;    // The whole chain's (in its first step).
+        } quads;
+        C3D_RenderTarget* target;
+        const C3D_Mtx* projection;   // Kept until the frame is handed over: only static ones.
+        struct {
+            u16 mode;
+            u16 box[4];
+        } scissor;
+        struct {
+            u16 color;
+            u16 alpha;
+        } blend;
+    };
+} draw_step;
+
+static draw_step steps[MAX_STEPS];
+static u32 step_count = 1;   // The first is not used: 0 is "none".
+
+// The steps with quads since the last one of another kind, in the order they are drawn, without those chained to another.
+static u16 heads[MAX_STEPS];
+static u32 head_count = 0;
+#define HEADS_BACK 32   // How far back a texture is looked for.
+
+static draw_step* screen_step(step_kind kind) {
+    static draw_step spare;
+    draw_step* step = step_count < MAX_STEPS ? &steps[step_count++] : &spare;
+    step->kind = kind;
+    return step;
+}
+
+static bool screen_boxes_touch(const quad_box* a, const quad_box* b) {
+    return a->x1 < b->x2 && b->x1 < a->x2 && a->y1 < b->y2 && b->y1 < a->y2;
+}
+
+static void screen_box_add(quad_box* box, const quad_box* other) {
+    box->x1 = other->x1 < box->x1 ? other->x1 : box->x1;
+    box->y1 = other->y1 < box->y1 ? other->y1 : box->y1;
+    box->x2 = other->x2 > box->x2 ? other->x2 : box->x2;
+    box->y2 = other->y2 > box->y2 ? other->y2 : box->y2;
+}
+
+static bool screen_chain_touches(const draw_step* head, const quad_box* box) {
+    if(!screen_boxes_touch(&head->quads.all, box)) {
+        return false;
+    }
+
+    for(const draw_step* step = head; ; step = &steps[step->quads.next]) {
+        if(screen_boxes_touch(&step->quads.box, box)) {
+            return true;
+        }
+
+        if(step->quads.next == 0) {
+            return false;
+        }
+    }
+}
+
+// The quads waiting become a step. A list draws tile after tile, each with its frame, its icon and its text: a call for
+// each piece. So they join earlier quads of the same texture when nothing drawn since then is under them: all the frames
+// in one call, then all the icons...
 static void screen_flush() {
-    u32 count = quad_used - quad_start;
-    if(count == 0) {
+    if(quad_used == quad_start || step_count == MAX_STEPS) {
         return;
     }
 
-    C3D_TexEnv* env = C3D_GetTexEnv(0);
-    C3D_TexEnvInit(env);
-    C3D_TexEnvSrc(env, C3D_RGB, quad_tint ? GPU_PRIMARY_COLOR : GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-    C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
-    C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
-    C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
-    C3D_TexBind(0, quad_tex);
-    C3D_DrawElements(GPU_TRIANGLES, (int) (count * 6), C3D_UNSIGNED_SHORT, &quad_indices[quad_start * 6]);
+    u16 id = (u16) step_count;
+    draw_step* step = screen_step(STEP_QUADS);
+    step->quads.tex = quad_tex;
+    step->quads.tint = quad_tint;
+    step->quads.start = (u16) quad_start;
+    step->quads.count = (u16) (quad_used - quad_start);
+    step->quads.next = 0;
+    step->quads.head = false;
+    step->quads.last = id;
+    step->quads.box = quad_bounds;
+    step->quads.all = quad_bounds;
     quad_start = quad_used;
+
+    for(u32 back = 0; back < head_count && back < HEADS_BACK; back++) {
+        draw_step* head = &steps[heads[head_count - 1 - back]];
+        if(head->quads.tex == quad_tex && head->quads.tint == quad_tint) {
+            steps[head->quads.last].quads.next = id;
+            head->quads.last = id;
+            screen_box_add(&head->quads.all, &quad_bounds);
+            return;
+        }
+
+        if(screen_chain_touches(head, &quad_bounds)) {
+            break;
+        }
+    }
+
+    heads[head_count++] = id;
     UIPROF_HIT(UIPROF_DRAW);
 }
 
-// A new frame writes from the start again: C3D_FRAME_SYNCDRAW waited for the last one to be drawn.
-static void screen_quads_begin() {
-    quad_used = 0;
-    quad_start = 0;
+static void screen_close_heads() {
+    for(u32 i = 0; i < head_count; i++) {
+        steps[heads[i]].quads.head = true;
+    }
+
+    head_count = 0;
 }
 
-static void screen_quads_end() {
+// A step of another kind: what comes after it stays after it.
+static draw_step* screen_state_step(step_kind kind) {
     screen_flush();
-    GSPGPU_FlushDataCache(quad_vertices, quad_used * 4 * sizeof(quad_vertex));
+    screen_close_heads();
+    return screen_step(kind);
+}
+
+static void screen_quads_begin() {
+    quad_first = quad_first == 0 ? MAX_QUADS : 0;
+    quad_used = quad_first;
+    quad_start = quad_first;
+    step_count = 1;
+    head_count = 0;
+}
+
+static void screen_play_quads(const draw_step* step, u16** indices) {
+    // Freed since it was drawn with.
+    if(step->quads.tex->data == NULL) {
+        return;
+    }
+
+    GPU_TEVSRC color = step->quads.tint ? GPU_PRIMARY_COLOR : GPU_TEXTURE0;
+    C3D_TexEnv* env = C3D_GetTexEnv(0);
+    C3D_TexEnvInit(env);
+    C3D_TexEnvSrc(env, C3D_RGB, color, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+    C3D_TexEnvFunc(env, C3D_RGB, GPU_REPLACE);
+    C3D_TexEnvSrc(env, C3D_Alpha, GPU_TEXTURE0, GPU_PRIMARY_COLOR, GPU_PRIMARY_COLOR);
+    C3D_TexEnvFunc(env, C3D_Alpha, GPU_MODULATE);
+    C3D_TexBind(0, step->quads.tex);
+
+    u16* first = *indices;
+    u16* out = first;
+    for(const draw_step* part = step; ; part = &steps[part->quads.next]) {
+        u32 vertex = part->quads.start * 4;
+        for(u32 i = 0; i < part->quads.count; i++, vertex += 4, out += 6) {
+            out[0] = (u16) vertex;
+            out[1] = (u16) (vertex + 2);
+            out[2] = (u16) (vertex + 1);
+            out[3] = (u16) (vertex + 1);
+            out[4] = (u16) (vertex + 2);
+            out[5] = (u16) (vertex + 3);
+        }
+
+        if(part->quads.next == 0) {
+            break;
+        }
+    }
+
+    *indices = out;
+    C3D_DrawElements(GPU_TRIANGLES, out - first, C3D_UNSIGNED_SHORT, first);
+}
+
+// What was written down, given to the GPU: between C3D_FrameBegin and C3D_FrameEnd.
+static void screen_play() {
+    int projection = shaderInstanceGetUniformLocation(program.vertexShader, "projection");
+    u16* first = &quad_indices[quad_first * 6];
+    u16* indices = first;
+    for(u32 i = 1; i < step_count; i++) {
+        const draw_step* step = &steps[i];
+        switch(step->kind) {
+            case STEP_QUADS:
+                if(step->quads.head) {
+                    screen_play_quads(step, &indices);
+                }
+                break;
+            case STEP_TARGET:
+                C3D_RenderTargetClear(step->target, C3D_CLEAR_ALL, 0, 0);
+                C3D_FrameDrawOn(step->target);
+                break;
+            case STEP_PROJECTION:
+                C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, projection, step->projection);
+                break;
+            case STEP_SCISSOR:
+                C3D_SetScissor((GPU_SCISSORMODE) step->scissor.mode, step->scissor.box[0], step->scissor.box[1], step->scissor.box[2], step->scissor.box[3]);
+                break;
+            case STEP_BLEND:
+                C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, (GPU_BLENDFACTOR) step->blend.color, GPU_ONE_MINUS_SRC_ALPHA,
+                               (GPU_BLENDFACTOR) step->blend.alpha, GPU_ONE_MINUS_SRC_ALPHA);
+                break;
+        }
+    }
+
+    GSPGPU_FlushDataCache(first, (indices - first) * sizeof(u16));
+}
+
+// A texture let go may still be in the frame the GPU is drawing: its memory is freed once that frame is done.
+#define MAX_DISCARDED 512
+static C3D_Tex discarded[MAX_DISCARDED];
+static u32 discarded_count = 0;
+static LightLock discarded_lock = 1;   // Tasks load and let go of textures too. 1: unlocked, as LightLock_Init leaves it.
+
+static void screen_discard_texture(C3D_Tex* tex) {
+    if(tex->data == NULL) {
+        return;
+    }
+
+    LightLock_Lock(&discarded_lock);
+    bool kept = discarded_count < MAX_DISCARDED;
+    if(kept) {
+        discarded[discarded_count++] = *tex;
+    }
+    LightLock_Unlock(&discarded_lock);
+
+    // Hundreds in one frame: at worst a wrong picture for a frame, rather than memory never freed.
+    if(!kept) {
+        C3D_TexDelete(tex);
+    }
+
+    tex->data = NULL;
+}
+
+// Only while the GPU has nothing to draw.
+static void screen_free_discarded() {
+    LightLock_Lock(&discarded_lock);
+    for(u32 i = 0; i < discarded_count; i++) {
+        C3D_TexDelete(&discarded[i]);
+    }
+
+    discarded_count = 0;
+    LightLock_Unlock(&discarded_lock);
+}
+
+// Hands the frame over; false when the GPU takes none.
+static bool screen_submit(bool sync) {
+    screen_flush();
+    screen_close_heads();
+    GSPGPU_FlushDataCache(&quad_vertices[quad_first * 4], (quad_used - quad_first) * 4 * sizeof(quad_vertex));
+    UIPROF_START(beginStart);
+    bool begun = C3D_FrameBegin(sync ? C3D_FRAME_SYNCDRAW : 0);
+    UIPROF_STOP(beginStart, UIPROF_BEGIN);
+    if(begun) {
+        screen_free_discarded();
+        screen_play();
+        C3D_FrameEnd(0);
+    }
+
+    return begun;
 }
 
 static void screen_bind(C3D_Tex* tex) {
@@ -147,9 +393,12 @@ static void screen_set_tint(u32 color, bool tint) {
     draw_tint = tint;
 }
 
+static void screen_target(C3D_RenderTarget* target) {
+    screen_state_step(STEP_TARGET)->target = target;
+}
+
 static void screen_projection(const C3D_Mtx* projection) {
-    screen_flush();
-    C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, shaderInstanceGetUniformLocation(program.vertexShader, "projection"), projection);
+    screen_state_step(STEP_PROJECTION)->projection = projection;
 }
 
 static void screen_scissor(GPU_SCISSORMODE mode, u32 left, u32 top, u32 right, u32 bottom) {
@@ -157,14 +406,18 @@ static void screen_scissor(GPU_SCISSORMODE mode, u32 left, u32 top, u32 right, u
     u32 wanted[5] = {mode, left, top, right, bottom};
     if(memcmp(last, wanted, sizeof(last)) != 0) {
         memcpy(last, wanted, sizeof(last));
-        screen_flush();
-        C3D_SetScissor(mode, left, top, right, bottom);
+        draw_step* step = screen_state_step(STEP_SCISSOR);
+        step->scissor.mode = (u16) mode;
+        for(u32 i = 0; i < 4; i++) {
+            step->scissor.box[i] = (u16) wanted[i + 1];
+        }
     }
 }
 
 static void screen_alpha_blend(GPU_BLENDFACTOR srcColor, GPU_BLENDFACTOR srcAlpha) {
-    screen_flush();
-    C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, srcColor, GPU_ONE_MINUS_SRC_ALPHA, srcAlpha, GPU_ONE_MINUS_SRC_ALPHA);
+    draw_step* step = screen_state_step(STEP_BLEND);
+    step->blend.color = (u16) srcColor;
+    step->blend.alpha = (u16) srcAlpha;
 }
 
 static void screen_init_shapes();
@@ -228,21 +481,12 @@ void screen_init() {
 
     C3D_BindProgram(&program);
 
-    quad_vertices = (quad_vertex*) linearAlloc(MAX_QUADS * 4 * sizeof(quad_vertex));
-    quad_indices = (u16*) linearAlloc(MAX_QUADS * 6 * sizeof(u16));
+    quad_vertices = (quad_vertex*) linearAlloc(2 * MAX_QUADS * 4 * sizeof(quad_vertex));
+    quad_indices = (u16*) linearAlloc(2 * MAX_QUADS * 6 * sizeof(u16));
     if(quad_vertices == NULL || quad_indices == NULL) {
         error_panic("Failed to allocate the quads' memory.");
         return;
     }
-
-    for(u32 i = 0; i < MAX_QUADS; i++) {
-        static const u8 corners[6] = {0, 1, 2, 1, 3, 2};
-        for(u32 j = 0; j < 6; j++) {
-            quad_indices[i * 6 + j] = (u16) (i * 4 + corners[j]);
-        }
-    }
-
-    GSPGPU_FlushDataCache(quad_indices, MAX_QUADS * 6 * sizeof(u16));
 
     C3D_AttrInfo* attrInfo = C3D_GetAttrInfo();
     if(attrInfo == NULL) {
@@ -406,8 +650,7 @@ static void screen_prepare_texture(u32* pow2WidthOut, u32* pow2HeightOut, u32 id
     }
 
     if(textures[id].tex.data != NULL && (textures[id].tex.width != pow2Width || textures[id].tex.height != pow2Height || textures[id].tex.fmt != format)) {
-        C3D_TexDelete(&textures[id].tex);
-        textures[id].tex.data = NULL;
+        screen_discard_texture(&textures[id].tex);
     }
 
     if(textures[id].tex.data == NULL && !C3D_TexInit(&textures[id].tex, (u16) pow2Width, (u16) pow2Height, format)) {
@@ -534,12 +777,7 @@ void screen_unload_texture(u32 id) {
         return;
     }
 
-    if(quad_tex == &textures[id].tex) {
-        screen_flush();
-    }
-
-    C3D_TexDelete(&textures[id].tex);
-    textures[id].tex.data = NULL;
+    screen_discard_texture(&textures[id].tex);
 
     textures[id].allocated = false;
     textures[id].width = 0;
@@ -562,17 +800,18 @@ void screen_get_texture_size(u32* width, u32* height, u32 id) {
 }
 
 void screen_begin_frame() {
-    if(!C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) {
-        error_panic("Failed to begin frame.");
-        return;
-    }
-
     screen_quads_begin();
 }
 
 void screen_end_frame() {
-    screen_quads_end();
-    C3D_FrameEnd(0);
+    // At most one frame a refresh of the screen: waits for one only when none has passed since the last frame.
+    static u32 last = 0;
+    if(!screen_submit(C3D_FrameCounter(0) == last)) {
+        error_panic("Failed to begin frame.");
+        return;
+    }
+
+    last = C3D_FrameCounter(0);
 }
 
 void screen_select(gfxScreen_t screen) {
@@ -599,13 +838,7 @@ void screen_select_eye(gfxScreen_t screen, gfx3dSide_t side, float shift) {
     shapes_hidden = false;
     screen_clear_clip();
 
-    screen_flush();
-    C3D_RenderTargetClear(target, C3D_CLEAR_ALL, 0, 0);
-    if(!C3D_FrameDrawOn(target)) {
-        error_panic("Failed to select render target.");
-        return;
-    }
-
+    screen_target(target);
     screen_projection(screen == GFX_TOP ? &projection_top : &projection_bottom);
 }
 
@@ -667,15 +900,10 @@ bool screen_cache_begin(gfxScreen_t screen, gfx3dSide_t side, float shift) {
     cache_drawing = true;
     screen_clear_clip();
 
-    screen_flush();
-    C3D_RenderTargetClear(cache_target[slot], C3D_CLEAR_ALL, 0, 0);
-    if(!C3D_FrameDrawOn(cache_target[slot])) {
-        cache_drawing = false;
-        return false;
-    }
+    screen_target(cache_target[slot]);
 
     // The picture's top row first, as screen_render_offscreen draws.
-    C3D_Mtx projection;
+    static C3D_Mtx projection;
     Mtx_Ortho(&projection, 0.0f, (float) CACHE_WIDTH, (float) CACHE_HEIGHT, 0.0f, 1.0f, -1.0f, true);
     screen_projection(&projection);
 
@@ -733,38 +961,28 @@ bool screen_render_offscreen(u32 width, u32 height, void (*draw)(void* data), vo
         return false;
     }
 
-    bool drawn = C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-    if(drawn) {
-        screen_quads_begin();
-        current_eye = GFX_LEFT;
-        current_width = width;
-        stereo_shift = 0;
-        depth = 0;
-        offset_x = 0;
-        offset_y = 0;
-        content_dx = 0;
-        content_dy = 0;
-        content_alpha = 0xFF;
-        shapes_hidden = false;
-        screen_clear_clip();
+    screen_quads_begin();
+    current_eye = GFX_LEFT;
+    current_width = width;
+    stereo_shift = 0;
+    depth = 0;
+    offset_x = 0;
+    offset_y = 0;
+    content_dx = 0;
+    content_dy = 0;
+    content_alpha = 0xFF;
+    shapes_hidden = false;
+    screen_clear_clip();
+    screen_target(target);
 
-        C3D_RenderTargetClear(target, C3D_CLEAR_ALL, 0, 0);
-        drawn = C3D_FrameDrawOn(target);
-        if(drawn) {
-            C3D_Mtx projection;
-            Mtx_Ortho(&projection, 0.0f, (float) width, (float) height, 0.0f, 1.0f, -1.0f, true);
-            screen_projection(&projection);
-            draw(data);
-        }
-
-        screen_quads_end();
-
+    static C3D_Mtx projection;
+    Mtx_Ortho(&projection, 0.0f, (float) width, (float) height, 0.0f, 1.0f, -1.0f, true);
+    screen_projection(&projection);
+    draw(data);
+    bool drawn = screen_submit(true);
+    // Waits for the GPU to finish it.
+    if(drawn && C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) {
         C3D_FrameEnd(0);
-
-        // Waits for the GPU to finish it.
-        if(C3D_FrameBegin(C3D_FRAME_SYNCDRAW)) {
-            C3D_FrameEnd(0);
-        }
     }
 
     if(drawn) {
@@ -842,7 +1060,7 @@ static void screen_draw_quad(float x1, float y1, float x2, float y2, float left,
     y1 += offset_y;
     y2 += offset_y;
 
-    if(quad_used == MAX_QUADS) {
+    if(quad_used == quad_first + MAX_QUADS) {
         return;
     }
 
@@ -851,6 +1069,13 @@ static void screen_draw_quad(float x1, float y1, float x2, float y2, float left,
     }
 
     UIPROF_HIT(UIPROF_QUAD);
+    quad_box box = {x1, y1, x2, y2};
+    if(quad_used == quad_start) {
+        quad_bounds = box;
+    } else {
+        screen_box_add(&quad_bounds, &box);
+    }
+
     quad_tex = draw_tex;
     quad_tint = draw_tint;
     quad_vertex* v = &quad_vertices[quad_used++ * 4];
@@ -1217,12 +1442,61 @@ static void screen_wrap_string(u32* lines, float* lineWidths, float* lineHeights
     UIPROF_STOP(layoutStart, UIPROF_LAYOUT);
 }
 
+// A screen measures the same texts in every frame: their sizes are kept.
+#define SIZES_KEPT 256
+#define SIZES_TEXT 48   // Longer ones are measured every time.
+
+typedef struct {
+    char text[SIZES_TEXT];
+    float scaleX;
+    float scaleY;
+    float wrapWidth;   // Below 0: not wrapped.
+    float width;
+    float height;
+    u8 font;           // 0: empty.
+} kept_size;
+
+static kept_size kept_sizes[SIZES_KEPT];
+
+static void screen_measure(float* width, float* height, const char* text, float scaleX, float scaleY, float wrapWidth) {
+    u32 hash = 2166136261u;
+    u32 length = 0;
+    while(length < SIZES_TEXT && text[length] != '\0') {
+        hash = (hash ^ (u8) text[length++]) * 16777619u;
+    }
+
+    if(length == SIZES_TEXT) {
+        screen_wrap_string(NULL, NULL, NULL, NULL, width, height, text, 0, wrapWidth, scaleX, scaleY, wrapWidth >= 0);
+        return;
+    }
+
+    u8 font = (u8) (1 | (pixel_font_on ? 2 : 0) | (han_font_on ? 4 : 0));
+    hash += (u32) (scaleX * 1024) * 31;
+    kept_size* kept = &kept_sizes[(hash ^ (hash >> 13)) % SIZES_KEPT];
+    if(kept->font != font || kept->scaleX != scaleX || kept->scaleY != scaleY || kept->wrapWidth != wrapWidth || memcmp(kept->text, text, length + 1) != 0) {
+        memcpy(kept->text, text, length + 1);
+        kept->scaleX = scaleX;
+        kept->scaleY = scaleY;
+        kept->wrapWidth = wrapWidth;
+        kept->font = font;
+        screen_wrap_string(NULL, NULL, NULL, NULL, &kept->width, &kept->height, text, 0, wrapWidth, scaleX, scaleY, wrapWidth >= 0);
+    }
+
+    if(width != NULL) {
+        *width = kept->width;
+    }
+
+    if(height != NULL) {
+        *height = kept->height;
+    }
+}
+
 void screen_get_string_size(float* width, float* height, const char* text, float scaleX, float scaleY) {
-    screen_wrap_string(NULL, NULL, NULL, NULL, width, height, text, 0, 0, scaleX, scaleY, false);
+    screen_measure(width, height, text, scaleX, scaleY, -1);
 }
 
 void screen_get_string_size_wrap(float* width, float* height, const char* text, float scaleX, float scaleY, float wrapWidth) {
-    screen_wrap_string(NULL, NULL, NULL, NULL, width, height, text, 0, wrapWidth, scaleX, scaleY, true);
+    screen_measure(width, height, text, scaleX, scaleY, wrapWidth > 0 ? wrapWidth : 0);
 }
 
 size_t screen_fit_line(const char* text, float maxWidth, float scale) {
@@ -1318,7 +1592,15 @@ static void screen_draw_string_internal(const char* text, float x, float y, floa
     u32 numLines = 0;
     float totalWidth = 0;
     float totalHeight = 0;
-    screen_wrap_string(lines, lineWidths, lineHeights, &numLines, &totalWidth, &totalHeight, text, MAX_LINES, wrapX - x, scaleX, scaleY, wrap);
+    if(!wrap && strchr(text, '\n') == NULL) {
+        // One line from x: nothing to lay out.
+        lines[0] = UINT32_MAX;
+        lineWidths[0] = 0;
+        lineHeights[0] = 0;
+        numLines = 1;
+    } else {
+        screen_wrap_string(lines, lineWidths, lineHeights, &numLines, &totalWidth, &totalHeight, text, MAX_LINES, wrapX - x, scaleX, scaleY, wrap);
+    }
 
     float currX = x;
     float currY = y;

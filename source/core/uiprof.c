@@ -1,3 +1,4 @@
+#include <citro3d.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -37,7 +38,7 @@ static u32 uiprof_us(u32 ticks) {
 }
 
 void uiprof_measure(u32 ms, char* out, size_t size) {
-    static const char* names[UIPROF_COUNT] = {"update", "begin", "top", "bottom", "quads", "draws", "layout", "text", "fit", "visible", "wifi", "back", "view", "dir", "name", "loaded"};
+    static const char* names[UIPROF_COUNT] = {"update", "begin", "submit", "top", "bottom", "quads", "draws", "layout", "text", "fit", "visible", "wifi", "storage", "back", "view", "dir", "name", "loaded"};
     memset(uiprof_ticks, 0, sizeof(uiprof_ticks));
     memset(uiprof_calls, 0, sizeof(uiprof_calls));
     uiprof_frames = uiprof_late = uiprof_cpu = uiprof_cpu_max = uiprof_gap_max = 0;
@@ -46,6 +47,8 @@ void uiprof_measure(u32 ms, char* out, size_t size) {
     u32 frames = uiprof_frames > 0 ? uiprof_frames : 1;
     int len = snprintf(out, size, "frames=%lu in %lu ms late=%lu cpu=%lu us max=%lu gapmax=%lu", (u32) uiprof_frames, ms, (u32) uiprof_late,
                        uiprof_us(uiprof_cpu / frames), uiprof_us(uiprof_cpu_max), uiprof_us(uiprof_gap_max));
+    // The last frame's: the GPU's own time, and the time to write its commands.
+    len += snprintf(out + len, size - len, " gpu=%lu us commands=%lu us", (u32) (C3D_GetDrawingTime() * 1000), (u32) (C3D_GetProcessingTime() * 1000));
     for(u32 i = 0; i < UIPROF_COUNT && len > 0 && (size_t) len < size; i++) {
         len += snprintf(out + len, size - len, " %s=%lu/%lu", names[i], uiprof_us(uiprof_ticks[i] / frames), uiprof_calls[i] / frames);
     }

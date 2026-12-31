@@ -702,9 +702,7 @@ bool ui_update() {
             bool refresh = draw == 2;
             speedlog_frame();
             UIPROF_STOP(updateStart, UIPROF_UPDATE);
-            UIPROF_START(beginStart);
             screen_begin_frame();
-            UIPROF_STOP(beginStart, UIPROF_BEGIN);
             UIPROF_START(topStart);
             if(refresh) {
                 coach_frame_begin();
@@ -714,11 +712,16 @@ bool ui_update() {
             UIPROF_STOP(topStart, UIPROF_TOP);
             UIPROF_START(bottomStart);
             ui_draw_bottom(ui, cached, refresh);
-            screen_end_frame();
             UIPROF_STOP(bottomStart, UIPROF_BOTTOM);
 #if NSA_DEBUG
-            if(refresh) {
-                uiprof_frame((u32) (svcGetSystemTick() - topStart + (beginStart - updateStart)));
+            u32 waited = uiprof_ticks[UIPROF_BEGIN];
+#endif
+            UIPROF_START(submitStart);
+            screen_end_frame();
+            UIPROF_STOP(submitStart, UIPROF_SUBMIT);
+#if NSA_DEBUG
+            if(refresh && uiprof_ticks[UIPROF_BEGIN] >= waited) {
+                uiprof_frame((u32) (svcGetSystemTick() - updateStart) - (uiprof_ticks[UIPROF_BEGIN] - waited));
             }
 #endif
         } else {

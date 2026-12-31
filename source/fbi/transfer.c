@@ -13,6 +13,7 @@
 
 #include <3ds.h>
 
+#include "../core/netpoll.h"
 #include "resources.h"
 #include "selftest.h"
 #include "transfer.h"
@@ -177,7 +178,7 @@ static Result transfer_io(int sock, bool write, void* buf, size_t len, Handle ca
 }
 
 static void transfer_ip_text(char* out, size_t size) {
-    struct in_addr addr = {(in_addr_t) gethostid()};
+    struct in_addr addr = {(in_addr_t) net_host_id()};
     snprintf(out, size, "%s", inet_ntoa(addr));
 }
 
@@ -1362,7 +1363,7 @@ static void transfer_send_probe(transfer_send_data* data) {
     to.sin_addr.s_addr = htonl(INADDR_BROADCAST);
     sendto(data->udp, TRANSFER_PROBE, sizeof(TRANSFER_PROBE), 0, (struct sockaddr*) &to, sizeof(to));
 
-    to.sin_addr.s_addr = (in_addr_t) gethostid() | 0xFF000000;
+    to.sin_addr.s_addr = (in_addr_t) net_host_id() | 0xFF000000;
     sendto(data->udp, TRANSFER_PROBE, sizeof(TRANSFER_PROBE), 0, (struct sockaddr*) &to, sizeof(to));
 
     for(u32 i = 0; i < data->knownCount; i++) {

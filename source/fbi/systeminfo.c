@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include <3ds.h>
+
+#include "../core/netpoll.h"
 #include <jansson.h>
 
 #include "ftpserver.h"
@@ -130,7 +132,7 @@ static void systeminfo_load_dynamic() {
         snprintf(info_dynamic.wifi, sizeof(info_dynamic.wifi), "%s", status != 0 ? _("Connected") : _("Not connected"));
     }
 
-    struct in_addr addr = {.s_addr = status != 0 ? (u32) gethostid() : 0};
+    struct in_addr addr = {.s_addr = status != 0 ? net_host_id() : 0};
     snprintf(info_dynamic.ip, sizeof(info_dynamic.ip), "%s", addr.s_addr != 0 ? inet_ntoa(addr) : "-");
 }
 
@@ -442,6 +444,8 @@ static void systeminfo_load_network() {
 
     u32 status = 0;
     info_network.connected = R_SUCCEEDED(ACU_GetWifiStatus(&status)) && status != 0;
+    // This is the main thread: nothing is asked of a network service that does not answer.
+    bool answers = net_held_ms() < 500;
     char ssid[0x21] = {0};
     if(info_network.connected && R_SUCCEEDED(ACU_GetSSID(ssid)) && ssid[0] != '\0') {
         snprintf(info_network.ssid, sizeof(info_network.ssid), "%s", ssid);
@@ -453,7 +457,7 @@ static void systeminfo_load_network() {
 
     u8 mac[6] = {0};
     socklen_t length = sizeof(mac);
-    if(SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_MAC_ADDRESS, mac, &length) == 0 && (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]) != 0) {
+    if(answers && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_MAC_ADDRESS, mac, &length) == 0 && (mac[0] | mac[1] | mac[2] | mac[3] | mac[4] | mac[5]) != 0) {
         snprintf(info_network.mac, sizeof(info_network.mac), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     } else {
         snprintf(info_network.mac, sizeof(info_network.mac), "-");
@@ -462,7 +466,7 @@ static void systeminfo_load_network() {
     struct in_addr ip = {0};
     struct in_addr netmask = {0};
     struct in_addr broadcast = {0};
-    if(!info_network.connected || SOCU_GetIPInfo(&ip, &netmask, &broadcast) != 0) {
+    if(!info_network.connected || !answers || SOCU_GetIPInfo(&ip, &netmask, &broadcast) != 0) {
         ip.s_addr = 0;
         netmask.s_addr = 0;
     }
@@ -475,7 +479,7 @@ static void systeminfo_load_network() {
     struct in_addr gateway = {0};
     SOCU_RoutingTableEntry routes[16];
     length = sizeof(routes);
-    if(info_network.connected && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_ROUTING_TABLE, routes, &length) == 0) {
+    if(info_network.connected && answers && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_ROUTING_TABLE, routes, &length) == 0) {
         for(u32 i = 0; i < length / sizeof(*routes); i++) {
             u32 via = ntohl(routes[i].gateway.s_addr);
             if((routes[i].flags & ROUTING_FLAG_G) && via != 0 && (via >> 24) != 127) {
@@ -494,7 +498,7 @@ static void systeminfo_load_network() {
     SOCU_DNSTableEntry dns[17];
     length = sizeof(dns);
     info_network.dns[0] = '\0';
-    if(info_network.connected && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_DNS_TABLE, dns, &length) == 0) {
+    if(info_network.connected && answers && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_DNS_TABLE, dns, &length) == 0) {
         for(u32 i = 0; i < length / sizeof(*dns) && i < 2; i++) {
             if(dns[i].ip.s_addr != 0) {
                 size_t used = strlen(info_network.dns);
@@ -510,7 +514,7 @@ static void systeminfo_load_network() {
     // What is left of the address the router lent, in seconds.
     u32 lease = 0;
     length = sizeof(lease);
-    if(info_network.connected && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_DHCP_LEASE_TIME, &lease, &length) == 0 && lease != 0) {
+    if(info_network.connected && answers && SOCU_GetNetworkOpt(SOL_CONFIG, NETOPT_DHCP_LEASE_TIME, &lease, &length) == 0 && lease != 0) {
         systeminfo_duration(info_network.lease, sizeof(info_network.lease), lease);
     } else {
         snprintf(info_network.lease, sizeof(info_network.lease), "-");

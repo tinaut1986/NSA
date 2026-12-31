@@ -39,6 +39,8 @@ u16 ftpserver_port();
 bool ftpserver_start();
 void ftpserver_stop();
 bool ftpserver_running();
+// Stopped, but a thread of it still waits for the network.
+bool ftpserver_left_behind();
 // The saved setting is on: starts now, or once there is Wi-Fi; waiting says it is still waiting for it.
 void ftpserver_start_when_online();
 bool ftpserver_waiting();
@@ -65,6 +67,8 @@ void ftpserver_corner(char* out, size_t size);
 bool ftpserver_notice(char* out, size_t size, float* progress);
 
 // A data connection is open (a listing or a file going either way): the bar's server icon blinks.
+// A CIA is being installed, asked by FTP or by the web page.
+bool ftpserver_installing();
 bool ftpserver_transferring();
 
 // Whether the background music should be held for the FTP server: a transfer that has lasted a second

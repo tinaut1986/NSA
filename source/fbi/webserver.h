@@ -104,6 +104,8 @@ bool webserver_query(const char* query, const char* key, char* out, size_t cap);
 bool webserver_start();
 void webserver_stop();
 bool webserver_running();
+// Stopped, but a thread of it still waits for the network.
+bool webserver_left_behind();
 // As the FTP server's: starts now, or once there is Wi-Fi.
 void webserver_start_when_online();
 bool webserver_waiting();

@@ -123,6 +123,10 @@ void http_shutdown() {
     }
 }
 
+bool http_busy() {
+    return http_active > 0;
+}
+
 #define HTTP_MAX_REDIRECTS 50
 #define HTTP_TIMEOUT_SEC 15
 #define HTTP_TIMEOUT_NS ((u64) HTTP_TIMEOUT_SEC * 1000000000)

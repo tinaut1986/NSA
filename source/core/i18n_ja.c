@@ -210,6 +210,9 @@ const i18n_entry i18n_ja[] = {
         {"FTP: installing %s", "FTP: %s をインストール中"},
         {"No Wi-Fi", "Wi-Fiなし"},
         {"Waiting for Wi-Fi", "Wi-Fiを待っています"},
+        {"Not responding", "応答なし"},
+        {"The network does not respond.", "ネットワークが応答しません。"},
+        {"If this goes on, restart the console.", "続く場合は本体を再起動してください。"},
         {"Port %d busy", "ポート%dは使用中"},
         {"No thread", "スレッドなし"},
 

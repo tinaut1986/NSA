@@ -6,6 +6,7 @@
 
 #include <3ds.h>
 
+#include "../core/netpoll.h"
 #include "ftpserver.h"
 #include "guide.h"
 #include "webserver.h"
@@ -279,14 +280,14 @@ static const char* settingsmenu_value(settings_option option) {
         }
         case OPTION_CHANNEL: return settings->channel == UPDATE_CHANNEL_BETA ? _("Beta") : _("Stable");
         case OPTION_AUTO_UPDATE: return settingsmenu_on_off(settings->autoUpdate);
-        case OPTION_FTP: return ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : settingsmenu_on_off(false);
+        case OPTION_FTP: return ftpserver_running() && net_stuck() ? _("Not responding") : ftpserver_running() ? _("On") : ftpserver_waiting() ? _("Waiting for Wi-Fi") : settingsmenu_on_off(false);
         case OPTION_FTP_PORT: {
             static char port[8];
             snprintf(port, sizeof(port), "%u", ftpserver_port_valid(settings->ftpPort) ? (unsigned) settings->ftpPort : FTP_SERVER_PORT);
             return port;
         }
         case OPTION_FTP_MUSIC: return settingsmenu_on_off(settings->ftpPausesMusic);
-        case OPTION_WEB: return webserver_running() ? _("On") : webserver_waiting() ? _("Waiting for Wi-Fi") : settingsmenu_on_off(false);
+        case OPTION_WEB: return webserver_running() && net_stuck() ? _("Not responding") : webserver_running() ? _("On") : webserver_waiting() ? _("Waiting for Wi-Fi") : settingsmenu_on_off(false);
         case OPTION_WEB_PIN: return settings->webPinMode == WEB_PIN_FIXED ? _("Fixed") : settings->webPinMode == WEB_PIN_NONE ? _("None") : _("Random");
         case OPTION_WEB_FIXED_PIN: return settings->webPin;
         case OPTION_LINKS: return linkserver_running() ? _("On") : linkserver_waiting() ? _("Waiting for Wi-Fi") : settingsmenu_on_off(false);

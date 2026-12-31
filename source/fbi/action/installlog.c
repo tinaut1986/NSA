@@ -89,6 +89,11 @@ void installlog_step(u64 titleId, const char* step, Result res) {
     udslink_log("install: %016llX %s: %08lX\n", titleId, step, res);
 }
 
+void installlog_conflict(u64 titleId, const char* installedCode, const char* code, bool hasSmdh, bool other) {
+    udslink_log("install: %016llX is installed as %s, the CIA is %s (%s): %s\n", titleId, installedCode[0] != '\0' ? installedCode : "?",
+                code[0] != '\0' ? code : "?", hasSmdh ? "with its icon data" : "no icon data", other ? "another app" : "the same app");
+}
+
 void installlog_data(cia_seed_watch* watch) {
     udslink_log("install: %llu bytes given to the console, crc32 %08lX\n", watch->bytes, watch->crc);
     watch->bytes = 0;

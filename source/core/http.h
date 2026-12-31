@@ -28,5 +28,7 @@ Result http_download_file(const char* url, u32 firstSize, void* userData, Result
 // it gave none.
 bool http_file_name(char* out, size_t size);
 Result http_download_buffer(const char* url, u32* downloadedSize, void* buf, size_t size);
+// `size` bytes of the file at `offset`, in one request. False when the server does not serve ranges (or it failed).
+bool http_download_range(const char* url, u64 offset, void* buf, u32 size);
 Result http_download_json(const char* url, json_t** json, size_t maxSize);
 Result http_download_seed(u64 titleId);

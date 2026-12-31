@@ -195,6 +195,15 @@ What `release` holds, in the order it was built:
   titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
+- [ ] Another app with the same title ID (2026-12-31, `feat/title-id-conflict`, #78). Installing went over it without a word. Now an
+  app or demo whose title ID is in use is compared with the installed one (`source/core/data/titlematch.c`: the names in every
+  language, the publisher and the product code), and when it looks like another app, not another version, NSA shows both and asks
+  (`source/fbi/action/installconflict.c`): replace (its save copied to `/nsa/saves/` first), save the CIA (from a link) or don't
+  install. From a link the CIA's icon data is asked for on its own (one more request, only when the ID is in use); a server with no
+  ranges leaves only the product code to tell. The installs with no screen (FTP, web page, several titles from another 3DS) refuse
+  it and say why. Checked with the clashes in Universal-DB and old and new versions of nine apps (only ftpd, once named
+  "Super ftpd II Turbo", is asked about). Tried on both consoles with 3DS Button Tester and IP-Cam Viewer (0xFF3FF): link, SD
+  card, FTP, batch in both ways, a higher version replaced. Not tried: replacing an app that has a save.
 - [x] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on

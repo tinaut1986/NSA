@@ -23,6 +23,8 @@ typedef struct {
     char* queue;   // CIAs to install after this one (action_install_cia_paths_now), one path a line.
 
     volatile bool n3dsContinue;
+    u32 skipped;   // Not installed on the user's word.
+    Handle src;    // The CIA being read.
     cia_seed_watch seedWatch;
 
     data_op_data installInfo;
@@ -62,6 +64,7 @@ static Result action_install_cias_open_src(void* data, u32 index, u32* handle) {
     FS_Path* fsPath = fs_make_path_utf8(info->path);
     if(fsPath != NULL) {
         res = FSUSER_OpenFile(handle, info->archive, *fsPath, FS_OPEN_READ, 0);
+        installData->src = R_SUCCEEDED(res) ? *handle : 0;
 
         fs_free_path_utf8(fsPath);
     } else {
@@ -131,20 +134,41 @@ static Result action_install_cias_open_dst(void* data, u32 index, void* initialR
         }
 
         if(!installData->n3dsContinue) {
+            installData->skipped++;
             return R_APP_SKIPPED;
         }
     }
 
     installlog_cia((const u8*) initialReadBlock, installData->installInfo.bufferSize);
-    return action_install_cia_start(dest, info->ciaInfo.titleId, info->ciaInfo.version, handle);
+
+    // It is on the SD card already: not installing it keeps it there.
+    install_conflict_choice choice = action_install_cia_conflict(dest, info->ciaInfo.titleId, info->ciaInfo.version, (const u8*) initialReadBlock,
+                                                                 installData->installInfo.bufferSize, action_install_read_smdh_file, &installData->src, false);
+    Result res = choice == INSTALL_CONFLICT_CANCEL ? R_APP_SKIPPED
+                 : action_install_cia_start(dest, info->ciaInfo.titleId, info->ciaInfo.version, choice == INSTALL_CONFLICT_REPLACE, handle);
+    if(res == R_APP_SKIPPED) {
+        installData->skipped++;
+    }
+
+    return res;
 }
 
-Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, Handle* handle) {
+Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, bool replace, Handle* handle) {
     // Installed already, and this is the same version or a higher one: over it, as an update goes. Nothing is
     // deleted first, and the save data stays; AM keeps the installed contents until AM_FinishCiaInstall, so a
     // failure or a cancel halfway leaves the title as it was (issue #27).
     installlog_installed(dest, titleId);
     AM_TitleInfo installed;
+    if(replace && R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed))) {
+        // The other app's save would pass to this one: a copy is kept, and nothing is touched when it can not be made.
+        char dir[FILE_PATH_MAX];
+        Result kept = action_save_backup(titleId, dest, installed.version, "before-replace", dir, sizeof(dir));
+        installlog_step(titleId, dir[0] != '\0' ? "save of the app to replace copied" : "app to replace has no save", kept);
+        if(R_FAILED(kept)) {
+            return kept;
+        }
+    }
+
     if(R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId && version >= installed.version) {
         Result started = AM_StartCiaInstallOverwrite(handle, dest);
         installlog_step(titleId, "start over the installed one", started);
@@ -159,7 +183,7 @@ Result action_install_cia_start(FS_MediaType dest, u64 titleId, u16 version, Han
     if(envIsHomebrew() || R_FAILED(APT_GetAppletInfo((NS_APPID) envGetAptAppId(), &currTitleId, (u8*) &currMediaType, NULL, NULL, NULL)) || titleId != currTitleId || dest != currMediaType) {
         // A lower version: asked first, its save backed up (installsave.c), and put back once it is installed.
         Result res = 0;
-        if(R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId
+        if(!replace && R_SUCCEEDED(AM_GetTitleInfo(dest, 1, &titleId, &installed)) && installed.titleID == titleId
            && R_FAILED(res = action_install_cia_lower(dest, titleId, version, installed.version))) {
             return res;
         }
@@ -252,7 +276,8 @@ static void action_install_cias_update(ui_view* view, void* data, float* progres
         char* queue = installData->queue;
         installData->queue = NULL;
         bool next = queue != NULL && queue[0] != '\0' && installData->installInfo.result != R_APP_CANCELLED;
-        if(R_SUCCEEDED(installData->installInfo.result) && !next) {
+        bool nothing = installData->skipped > 0 && installData->skipped >= installData->installInfo.total;
+        if(R_SUCCEEDED(installData->installInfo.result) && !next && !nothing) {
             led_blink(true);
             prompt_display_notify("Success", "Install finished.", COLOR_TEXT, NULL, NULL, NULL);
         }
@@ -502,6 +527,14 @@ bool action_install_cia_quietly(const char* path, volatile u64* done, volatile u
 
     if((buffer = (u8*) malloc(INSTALL_QUIET_BLOCK)) == NULL) {
         *reason = "Out of memory.";
+        goto out;
+    }
+
+    // Nor over another app that has its title ID (issue #78): that is asked about where there is a screen for it.
+    u32 headSize = 0;
+    if(isInstalled && R_SUCCEEDED(FSFILE_Read(input, &headSize, 0, buffer, INSTALL_QUIET_BLOCK))
+       && action_install_cia_is_other(dest, titleId, buffer, headSize, action_install_read_smdh_file, &input, NULL, 0)) {
+        *reason = "Another app has its title ID: install it from Files.";
         goto out;
     }
 

@@ -50,6 +50,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.17` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.17.md`): the faster interface (#83), Universal-DB's new categories, the Store's pictures in 3D and the info button's sound, and the network that does not answer (#75). Tried on both consoles; the owner saw the pictures in 3D on the New 3DS XL. |
 | tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
 | tag `v1.1.13` | **Stable** (straight away on the owner's word, 2026-12-24), published 2026-12-24 (notes: `docs/release-notes/v1.1.13.md`): `feat/files-grid`, `feat/web-explorer`, `feat/web-fold`, `feat/web-places`, `feat/mic-test`, `fix/wifi-led` and `docs/guide-web`. The owner tried dev.18 on the 2DS; what came after it (the wireless LED only explained, the guide's steps) in Azahar only, and nothing on the New 3DS XL: see "Pending tests on the console". |
 | tag `v1.1.12` | **Stable** (straight away on the owner's word, 2026-12-23), published 2026-12-23 (notes: `docs/release-notes/v1.1.12.md`): `feat/send-selection` (a sheet's close cross; the ticked files sent to another 3DS) and `fix/web-bulk-delete` (#76). Both tried in Azahar only: see "Pending tests on the console". |
@@ -194,10 +195,10 @@ What `release` holds, in the order it was built:
   titles' icons (they are scaled); the Pixel theme and Chinese look right. The banner made from an icon had its first pixels missing (`screen_render_offscreen` read it too soon): fixed. Not tried: the 3D depth.
 
 
-- [ ] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
+- [x] Store pictures in 3D and the info button's sound (2026-12-31, `fix/store-pictures-info-sound`, cut from `perf/ui-lists`).
   The viewer's background was in front of the screen's plane: a strip at one side of each eye. The (i) held down ticked in
   every frame (`input_swallow` made the touch new each time; `SITE PROF`'s `press` counts them: 8 a drawn frame before, 0 now, on
-  the 2DS). To look at: a picture with the 3D slider up.
+  the 2DS). A picture with the 3D slider up: the owner saw it right on the New 3DS XL (2026-12-31).
 - [ ] The FTP server that hung and froze the console when it was turned off (#75): libctru sends every socket call of NSA's
   through one SOC session, so one that does not return holds all the others, whatever their thread. The main thread made some
   (the console's address for the screens, closing the servers' sockets) and waited for the servers' threads with no end: no
@@ -205,8 +206,10 @@ What `release` holds, in the order it was built:
   by the servers' own threads, and the main one waits a second at most when the network does not answer (`net_wait_more`);
   after 8 s NSA says that the network does not respond, and the FTP log what each client was at. A server whose listening
   socket breaks starts again. `SITE NETHANG <seconds>` (DEBUG) holds the session on purpose. Tried so on the Old 2DS
-  (2026-12-31): turning FTP and web off and on, HOME and back, leaving NSA. The real case (New 3DS XL, 2026-12-15) was not
-  reproduced, so what stopped the network then is not known. Not tried: the New 3DS XL, local wireless. Still on the main thread: starting a
+  and the New 3DS XL (2026-12-31): turning FTP and web off and on, HOME and back, leaving NSA. The real case (New 3DS XL, 2026-12-15) was not
+  reproduced, so what stopped the network then is not known. Sending between the two
+  consoles also tried, by Wi-Fi and by local wireless. The latter does not start (E06113F9 in `transfer-log.txt`) while the owner's
+  Luma remote control (`/luma/remote.flag`) keeps the Wi-Fi: set the flag aside and restart to test it. Still on the main thread: starting a
   server, and Receive URLs and the console to console screens while they are open.
 - [ ] A direction that stayed pressed (the owner, New 3DS XL, 2026-12-31, in the Store as its icons loaded): the list moved by itself
   until another button was pressed. Cause not found: no remote press at that time, the code that reads the buttons had not

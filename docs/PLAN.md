@@ -176,6 +176,12 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+- [ ] Files: no deleting of the folder you are in from X, and a question that says what goes (2026-12-31,
+  `fix/no-delete-open-folder`, #82; the owner's decision). X opens the actions of the folder shown, not of the one with the
+  focus: a user lost 2 GB of `/3ds` that way, and others were confused before. *Delete contents* and *Delete folder* are now
+  only in a folder's own sheet (hold A on it); to empty the open one, tick all with Y. The question shows the folder's path and how many files
+  and folders its first level has, instead of "the current directory". Tried in Azahar: both options, the card checked
+  after each, and a path over 200 bytes. All languages.
 - [ ] C-Stick rules in Circle Pad Pro games, and HOME (2026-12-30, `fix/cpp-home-return`, #68, Vaikzard: Luigi's Mansion).
   Games that read ZL, ZR and the C-Stick through the emulated Circle Pad Pro gave the rules ZL and ZR only: a rule that
   takes the C-Stick did nothing until HOME Menu was opened and closed, which left ir:rst sampling beside the game

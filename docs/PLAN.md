@@ -185,7 +185,8 @@ title is installed, and asks twice for a ticket of the console's own software, a
 tickets" says how many titles, and that games bought but not downloaded, or on another SD card, count as unused; with none it
 says so. The second question (tickets and system titles) is red too (`prompt_display_warning_again`), on the web page as well.
 Found on the way: with the HOME theme, pulling that second question down to put it away answered "Delete anyway" (the last
-button was taken for the one that backs out; in v1.1.18 it is so for system titles). Now it cancels. Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND). Not merged.
+button was taken for the one that backs out; in v1.1.18 it is so for system titles). Now it cancels. The web page's marked titles cannot be
+deleted together when one is the console's own (it was one plain question; the console refuses it too). Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND). Not merged.
 
 - [ ] On a console: the questions for a game's ticket, a system one and the unused ones. Look only, answer No.
 - [ ] With the HOME theme, a system ticket's second question pulled down by its handle: nothing is deleted (try it on a ticket that does not matter).

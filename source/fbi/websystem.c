@@ -427,6 +427,14 @@ json_t* websystem_main(const char* command, const char* query, const char* body,
         } else if(strcmp(what, "export") == 0) {
             action_export_cias(titles, count);
         } else if(strcmp(what, "delete") == 0 || strcmp(what, "delete-ticket") == 0) {
+            // The console's own software only one by one (title/delete): there the console warns and asks twice.
+            for(u32 i = 0; i < count; i++) {
+                if(title_is_system(titles[i].titleId)) {
+                    free(titles);
+                    return ws_fail(403, "system titles can only be deleted one by one (title/delete)", error, errorSize, status);
+                }
+            }
+
             ws_delete_job* job = (ws_delete_job*) calloc(1, sizeof(ws_delete_job));
             if(job == NULL) {
                 free(titles);

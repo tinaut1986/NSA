@@ -1162,8 +1162,8 @@ static void web_api_title(web_request* r) {
         free(smdh);
     }
 
-    if(name[0] == '\0') {
-        task_system_title_name(title.titleId, name, sizeof(name));
+    if(task_system_title_rename(title.titleId, name, sizeof(name))) {
+        description[0] = '\0';
     }
 
     char code[0x10] = "";

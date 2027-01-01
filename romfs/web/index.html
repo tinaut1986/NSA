@@ -1299,7 +1299,7 @@ async function loadTitle(t, r){
   r._queued = false;
   let d = tcGet(t);
   if(!d){ d = await api('GET', 'title', {id:t.id, media:t.media, data:0}); tcSet(t, d); }
-  if(!d.name && t.name) d.name = t.name;   // One of the console's own, without a banner (or kept from before it had a name).
+  if(t.name && !/[^? ]/.test(d.name||'')) d.name = t.name;   // One of the console's own, without a banner (or kept from before it had a name).
   r._d = d;
   r.querySelector('.nm').textContent = d.name || t.id;
   r.querySelector('.sub').textContent = [d.publisher, 'v'+fmtVer(t.version), fmtSize(t.size)].filter(Boolean).join(' · ');

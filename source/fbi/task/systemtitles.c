@@ -250,3 +250,19 @@ bool task_system_title_name(u64 titleId, char* out, size_t size) {
 
     return true;
 }
+
+bool task_system_title_rename(u64 titleId, char* name, size_t size) {
+    for(const char* c = name; *c != '\0'; c++) {
+        if(*c != '?' && *c != ' ') {
+            return false;
+        }
+    }
+
+    char known[128];
+    if(!task_system_title_name(titleId, known, sizeof(known))) {
+        return false;
+    }
+
+    string_copy(name, known, size);
+    return true;
+}

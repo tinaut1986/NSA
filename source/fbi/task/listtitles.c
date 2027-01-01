@@ -327,8 +327,20 @@ static bool task_title_load_meta_icon(FS_MediaType mediaType, u64 titleId, meta_
     return loaded;
 }
 
+// A system title whose banner has no real name gets the table's.
+static void task_title_meta_name(u64 titleId, meta_info* meta) {
+    if(task_system_title_rename(titleId, meta->shortDescription, sizeof(meta->shortDescription))) {
+        meta->longDescription[0] = '\0';   // The same "???".
+    }
+}
+
 bool task_title_load_meta(FS_MediaType mediaType, u64 titleId, meta_info* meta) {
-    return task_title_load_meta_icon(mediaType, titleId, meta, NULL);
+    if(!task_title_load_meta_icon(mediaType, titleId, meta, NULL)) {
+        return false;
+    }
+
+    task_title_meta_name(titleId, meta);
+    return true;
 }
 
 // `cache` (optional) spares opening the SMDH of a title that has not changed.
@@ -418,6 +430,7 @@ static void task_populate_titles_load_ctr(list_item* item, title_cache* cache) {
 
     if(hasMeta) {
         titleInfo->hasMeta = true;
+        task_title_meta_name(titleId, &titleInfo->meta);
         if(!string_is_empty(titleInfo->meta.shortDescription)) {
             string_copy(item->name, titleInfo->meta.shortDescription, LIST_ITEM_NAME_MAX);
             titleInfo->named = true;

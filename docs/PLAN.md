@@ -194,7 +194,8 @@ English in Simplified Chinese: its atlas is full). Most have no banner, and a ti
 unknown one keeps its ID and says "System". The prompts' text buffers went from 512 to 1024 bytes for it (Russian). The web page's
 Tickets, Extra data and Mods asked for names before their rows were in the page, and the queue dropped them: fixed.
 
-- [ ] On a console: Tickets and Titles (system ones shown), the names agree with what is known of each.
+- [x] On the New 3DS XL (2027-01-02): 137 of its 138 system tickets and its 133 system titles have a name, and they agree with the
+  banners of those that have one. Two banners had no real name ("???", a space): the table's is used there too.
 - [ ] On a console: the questions for a game's ticket, a system one and the unused ones. Look only, answer No.
 - [ ] With the HOME theme, a system ticket's second question pulled down by its handle: nothing is deleted (try it on a ticket that does not matter).
 

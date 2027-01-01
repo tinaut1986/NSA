@@ -56,7 +56,7 @@ const char remote_help_text[] =
         "POST /api/queue/pause?when=now|after   pause now (the running one goes back to the queue) or when the running one ends.\n"
         "POST /api/queue/resume            resume.  POST /api/queue/clear  removes the done and failed items.\n"
         "POST /api/queue/item?id=&action=pause|resume|retry|first|up|down|cancel|remove   one item. Each answers the queue, as GET.\n"
-        "GET  /api/prompt                  {prompt: null | {id, title, text, options:[...], danger}, deleted:[{id, media, seq}]}: the question on screen now, and the last titles deleted.\n"
+        "GET  /api/prompt                  {prompt: null | {id, title, text, options:[...], danger, dangerOption}, deleted:[{id, media, seq}]}: the question on screen now, and the last titles deleted.\n"
         "POST /api/prompt/answer?id=&option=   presses that button (0-based) of that question.\n"
         "GET  /api/settings                theme, accent, night, language, sounds, music, clock settings, and the choices\n"
         "                                  (songs: the files of /nsa/music/ that music 4 plays).\n"

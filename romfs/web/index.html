@@ -1086,7 +1086,7 @@ function showConsolePrompt(p){
     closeConsolePrompt();
     try { await api('POST', 'prompt/answer', {id:p.id, option:i}); } catch(e){ toast(e.message, 'err'); }
   };
-  const foot = p.options.map((o, i) => h('button', {class:'btn'+(i===0 ? (p.danger ? ' danger' : ' primary') : ''), onclick:answer(i), text:o}));
+  const foot = p.options.map((o, i) => h('button', {class:'btn'+(p.danger ? (i===p.dangerOption ? ' danger' : '') : i===0 ? ' primary' : ''), onclick:answer(i), text:o}));
   const s = sheet({head:h('div', {class:'head'}, h('h3', {text:p.title || T.cquestion})), body:h('div', {class:'ask'}, h('p', {text:p.text, style:'white-space:pre-wrap'})), foot,
     onclose:() => { if(consolePrompt && consolePrompt.id===p.id){ consolePrompt = null; promptDismissed = p.id; } }});
   consolePrompt = {id:p.id, sheet:s};

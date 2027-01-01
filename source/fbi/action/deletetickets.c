@@ -102,22 +102,14 @@ static void action_delete_tickets_onresponse(ui_view* view, void* data, u32 resp
 
 // The second question about a system title's ticket: A cancels, so that two presses of A can't delete it (as
 // deletetitle.c does with the title).
-static void action_delete_tickets_system_answer(ui_view* view, void* data, u32 response) {
-    action_delete_tickets_onresponse(view, data, response == 1 ? PROMPT_YES : PROMPT_NO);
-}
-
 static void action_delete_tickets_system_onresponse(ui_view* view, void* data, u32 response) {
     if(response != PROMPT_YES) {
         action_delete_tickets_onresponse(view, data, response);
         return;
     }
 
-    static const char* options[2];
-    static u32 buttons[] = {KEY_A, KEY_X};
-    options[0] = _("Cancel");
-    options[1] = _("Delete anyway");
-    prompt_display_multi_choice("Confirmation", _("Delete it anyway? It can't be undone, and the console may not start without it."),
-                                COLOR_TEXT, options, buttons, 2, data, action_delete_tickets_draw_top, action_delete_tickets_system_answer);
+    prompt_display_warning_again("Confirmation", _("Delete it anyway? It can't be undone, and the console may not start without it."),
+                                 "Delete anyway", data, action_delete_tickets_draw_top, action_delete_tickets_onresponse);
 }
 
 typedef struct {

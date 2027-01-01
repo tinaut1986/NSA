@@ -3218,8 +3218,8 @@ static void web_api_prompt(web_request* r) {
         json_array_append_new(options, json_string(info.options[i]));
     }
 
-    web_send_json(r, 200, json_pack("{s:b,s:{s:I,s:s,s:s,s:o,s:b},s:o}", "ok", 1, "prompt", "id", (json_int_t) info.id, "title", info.title, "text", info.text,
-                                    "options", options, "danger", info.danger, "deleted", web_deleted_json()));
+    web_send_json(r, 200, json_pack("{s:b,s:{s:I,s:s,s:s,s:o,s:b,s:i},s:o}", "ok", 1, "prompt", "id", (json_int_t) info.id, "title", info.title, "text", info.text,
+                                    "options", options, "danger", info.danger >= 0, "dangerOption", info.danger, "deleted", web_deleted_json()));
 }
 
 // Answers the question the console shows: the same as pressing that button there.

@@ -1299,6 +1299,7 @@ async function loadTitle(t, r){
   r._queued = false;
   let d = tcGet(t);
   if(!d){ d = await api('GET', 'title', {id:t.id, media:t.media, data:0}); tcSet(t, d); }
+  if(!d.name && t.name) d.name = t.name;   // One of the console's own, without a banner (or kept from before it had a name).
   r._d = d;
   r.querySelector('.nm').textContent = d.name || t.id;
   r.querySelector('.sub').textContent = [d.publisher, 'v'+fmtVer(t.version), fmtSize(t.size)].filter(Boolean).join(' · ');
@@ -1483,27 +1484,29 @@ function roScreen(key, opts){
   };
   const row = it => {
     const pic = h('div', {class:'pic'}, ic(opts.icon, 24));
-    const nm = h('div', {class:'nm', text:it.id}), sub = h('div', {class:'sub', text:opts.sub(it)});
+    const nm = h('div', {class:'nm', text:it.name || it.id}), sub = h('div', {class:'sub', text:opts.sub(it)});
     const r = h('div', {class:'row', tabindex:0}, pic, h('div', {class:'txt'}, nm, sub), h('div', {class:'meta'}, opts.badge(it)), ic('chevron-right', 16));
-    r.lastChild.classList.add('chev');
+    r.lastChild.classList.add('chev'); r._name = it.name || '';
     r.onclick = () => { let s; s = sheet({head:sheetHead(pic.querySelector('img') ? h('img', {src:pic.querySelector('img').src, class:'px'}) : ic(opts.icon, 48), r._name || it.id, r._pub),
       body:[cells(opts.cells(it, r)), opts.del ? actions([T.danger, ['trash', opts.del.label, () => askConsole(opts.del.path, opts.del.params(it)), {danger:true}]], c => s.close(c)) : h('p', {class:'note', text:T.readonly})],
       foot:[h('button', {class:'btn', text:T.close, onclick:() => s.close()})]}); };
     const inf = opts.info(it);
-    if(inf) later(r, async () => { const d = await api('GET', inf[0], inf[1]); if(d.name){ r._name = d.name; nm.textContent = d.name; } r._pub = d.publisher; if(d.publisher) sub.textContent = d.publisher+' · '+opts.sub(it);
-      putIcon(pic, await iconUrl(inf[2])); });
+    if(inf) r._ask = async () => { r._queued = false; const d = await api('GET', inf[0], inf[1]); r._ask = null; if(d.name){ r._name = d.name; nm.textContent = d.name; } r._pub = d.publisher; if(d.publisher) sub.textContent = d.publisher+' · '+opts.sub(it);
+      putIcon(pic, await iconUrl(inf[2])); };
     return r;
   };
+  // The rows whose name is still missing, once they are in the page: pumpBg drops the queue of a screen that is not shown.
+  const ask = () => { for(const r of rows.values()) if(r._ask && !r._queued){ r._queued = true; later(r, r._ask); } };
   const load = async () => {
     try { const j = await api('GET', opts.path); items = j[opts.field]; if(!items.length){ const l = $('l_'+key); if(l) l.replaceChildren(emptyEl(opts.icon, opts.empty || T.notitles)); $('c_'+key).textContent = 0; return; } items.forEach(it => rows.set(it.id+it.media, row(it)));
-      const l = $('l_'+key); if(l){ l.textContent = ''; items.forEach((it,i) => { const r = rows.get(it.id+it.media); r.style.setProperty('--i', i); l.append(r); }); apply(); } }
+      const l = $('l_'+key); if(l){ l.textContent = ''; items.forEach((it,i) => { const r = rows.get(it.id+it.media); r.style.setProperty('--i', i); l.append(r); }); apply(); ask(); } }
     catch(e){ if(e.auth) showLogin(e.message); else toast(e.message, 'err'); }
   };
   return {
     render(){
       const list = h('div', {class:'list anim', id:'l_'+key});
       const el = screenEl(h('h2', {}, T[key], h('small', {id:'c_'+key})), [searchBox(text, v => { text = v; apply(); }), ...(opts.tools ? opts.tools() : []), tool('refresh', T.reload, () => { items = null; rows.clear(); route(true); })], h('div', {class:'scroll'}, list));
-      if(items){ items.forEach(it => list.append(rows.get(it.id+it.media))); setTimeout(apply); } else { list.append(...skeletonRows(8)); load(); }
+      if(items){ items.forEach(it => list.append(rows.get(it.id+it.media))); setTimeout(() => { apply(); ask(); }); } else { list.append(...skeletonRows(8)); load(); }
       return el;
     }
   };

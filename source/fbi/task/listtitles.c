@@ -7,6 +7,7 @@
 
 #include "uitask.h"
 #include "listtitles.h"
+#include "systemtitles.h"
 #include "../resources.h"
 #include "../../core/core.h"
 
@@ -340,6 +341,16 @@ static u64 dbg_am_ms, dbg_cache_ms, dbg_smdh_ms, dbg_tex_ms;
 #define DBG_ADD(acc, v)
 #endif
 
+// The console's own titles without a banner (modules, data...) take their name from a table.
+static void task_populate_titles_system_name(list_item* item) {
+    title_info* titleInfo = (title_info*) item->data;
+    char name[128];
+    if(!titleInfo->named && task_system_title_name(titleInfo->titleId, name, sizeof(name))) {
+        string_copy(item->name, name, LIST_ITEM_NAME_MAX);
+        titleInfo->named = true;
+    }
+}
+
 static void task_populate_titles_load_ctr(list_item* item, title_cache* cache) {
     title_info* titleInfo = (title_info*) item->data;
     FS_MediaType mediaType = titleInfo->mediaType;
@@ -409,9 +420,11 @@ static void task_populate_titles_load_ctr(list_item* item, title_cache* cache) {
         titleInfo->hasMeta = true;
         if(!string_is_empty(titleInfo->meta.shortDescription)) {
             string_copy(item->name, titleInfo->meta.shortDescription, LIST_ITEM_NAME_MAX);
+            titleInfo->named = true;
         }
     }
 
+    task_populate_titles_system_name(item);
     task_populate_titles_loaded(titleInfo);
 }
 
@@ -531,6 +544,7 @@ static void task_populate_titles_load_twl(list_item* item) {
         snprintf(item->name, LIST_ITEM_NAME_MAX, "%016llX", titleInfo->titleId);
     }
 
+    task_populate_titles_system_name(item);
     task_populate_titles_loaded(titleInfo);
 }
 

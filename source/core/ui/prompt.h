@@ -18,7 +18,7 @@ typedef struct ui_view_s ui_view;
 typedef struct {
     u32 id;                                         // Changes with every prompt.
     char title[64];
-    char text[512];
+    char text[1024];
     char options[PROMPT_WEB_OPTIONS_MAX][PROMPT_OPTION_TEXT_MAX];
     u32 numOptions;
     int danger;   // The option drawn in red (the one that does the harm), -1 when it is not a warning.

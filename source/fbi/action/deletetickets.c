@@ -176,9 +176,15 @@ static void action_delete_tickets_ask(delete_tickets_data* data, ticket_info* in
 
     char id[17];
     snprintf(id, sizeof(id), "%016llX", info->titleId);
-    char name[256];
-    snprintf(name, sizeof(name), "%s (%s)", info->hasMeta && !string_is_empty(info->meta.shortDescription) ? info->meta.shortDescription : id,
-             task_kind_name(info->titleId));
+    char name[320];
+    char systemName[128];
+    if(info->hasMeta && !string_is_empty(info->meta.shortDescription)) {
+        snprintf(name, sizeof(name), "%s (%s)", info->meta.shortDescription, task_kind_name(info->titleId));
+    } else if(task_system_title_name(info->titleId, systemName, sizeof(systemName))) {
+        snprintf(name, sizeof(name), "%s, %s", systemName, id);
+    } else {
+        snprintf(name, sizeof(name), "%s (%s)", id, task_kind_name(info->titleId));
+    }
 
     bool system = title_is_system(info->titleId);
     const char* format = system ? _("This ticket belongs to the console's own software, not to a game or app you installed. Deleting it can stop the console from starting, or break one of its features. Delete it only if you know exactly what it is.\n\nDelete the ticket of %s?")

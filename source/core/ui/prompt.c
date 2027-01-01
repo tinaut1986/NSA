@@ -18,7 +18,7 @@
 
 typedef struct {
     const char* text;
-    char sourceText[512];   // Before translation: the tests read it, and it is drawn when there is no translation.
+    char sourceText[1024];  // Before translation: the tests read it, and it is drawn when there is no translation.
     u32 color;
     u32 icon;          // The header's icon and its colour, by kind of dialog.
     u32 iconColor;

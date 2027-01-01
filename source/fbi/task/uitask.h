@@ -39,5 +39,6 @@ void task_stop_populate(Handle cancelEvent, volatile bool* finished);
 #include "listpendingtitles.h"
 #include "listsystemsavedata.h"
 #include "listtickets.h"
+#include "systemtitles.h"
 #include "listtitles.h"
 #include "listfiles.h"

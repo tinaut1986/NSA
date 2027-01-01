@@ -188,6 +188,13 @@ Found on the way: with the HOME theme, pulling that second question down to put 
 button was taken for the one that backs out; in v1.1.18 it is so for system titles). Now it cancels. The web page's marked titles cannot be
 deleted together when one is the console's own (it was one plain question; the console refuses it too). Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND). Not merged.
 
+The console's own titles have names now (`source/fbi/task/systemtitles.c`, from 3dbrew's title list): "Infrared (ir)" and not only
+the ID, in Tickets, Titles, both delete questions and the web page, in every language ("Friend List" and "Age ratings" stay in
+English in Simplified Chinese: its atlas is full). Most have no banner, and a ticket without its title has no name to read. An
+unknown one keeps its ID and says "System". The prompts' text buffers went from 512 to 1024 bytes for it (Russian). The web page's
+Tickets, Extra data and Mods asked for names before their rows were in the page, and the queue dropped them: fixed.
+
+- [ ] On a console: Tickets and Titles (system ones shown), the names agree with what is known of each.
 - [ ] On a console: the questions for a game's ticket, a system one and the unused ones. Look only, answer No.
 - [ ] With the HOME theme, a system ticket's second question pulled down by its handle: nothing is deleted (try it on a ticket that does not matter).
 

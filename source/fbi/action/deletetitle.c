@@ -1,4 +1,5 @@
 #include <malloc.h>
+#include <stdio.h>
 
 #include <3ds.h>
 
@@ -118,6 +119,19 @@ static void action_delete_title_internal(linked_list* items, list_item* selected
     if(title_is_system(((title_info*) selected->data)->titleId)) {
         message = ticket ? _("This is part of the console's own software, not a game or app you installed. Deleting it can stop the console from starting, or break one of its features. Delete it only if you know exactly what it is.\n\nDelete the selected title and ticket?")
                          : _("This is part of the console's own software, not a game or app you installed. Deleting it can stop the console from starting, or break one of its features. Delete it only if you know exactly what it is.\n\nDelete the selected title?");
+    }
+
+    // Which one: on the console the top screen shows it, but the web page only has the question.
+    char named[1024];
+    title_info* info = (title_info*) selected->data;
+    if(title_is_system(info->titleId)) {
+        if(info->named) {
+            snprintf(named, sizeof(named), "%s, %016llX\n\n%s", selected->name, info->titleId, message);
+        } else {
+            snprintf(named, sizeof(named), "%016llX\n\n%s", info->titleId, message);
+        }
+
+        message = named;
     }
 
     prompt_display_warning("Confirmation", message, COLOR_TEXT, data, action_delete_title_draw_top, action_delete_title_onresponse);

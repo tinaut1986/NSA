@@ -1551,8 +1551,8 @@ static int titles_compare(void* data, const void* p1, const void* p2) {
 
         return dir * (size1 > size2 ? -1 : size1 < size2 ? 1 : 0);
     } else {
-        bool title1HasName = title1->hasMeta && !string_is_empty(title1->meta.shortDescription);
-        bool title2HasName = title2->hasMeta && !string_is_empty(title2->meta.shortDescription);
+        bool title1HasName = title1->named;
+        bool title2HasName = title2->named;
 
         if(title1HasName && !title2HasName) {
             return -1;

@@ -1076,7 +1076,9 @@ static void web_api_titles(web_request* r) {
 
                 char id[17];
                 snprintf(id, sizeof(id), "%016llX", (unsigned long long) ids[i]);
-                json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:i,s:I}", "id", id, "media", web_media_name(media[m]), "kind", web_kind_name(ids[i]),
+                char name[128];
+                task_system_title_name(ids[i], name, sizeof(name));
+                json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:s,s:i,s:I}", "id", id, "name", name, "media", web_media_name(media[m]), "kind", web_kind_name(ids[i]),
                                                       "version", (int) entry.version, "size", (json_int_t) entry.size));
             }
         }
@@ -1158,6 +1160,10 @@ static void web_api_title(web_request* r) {
         utf16_to_utf8((uint8_t*) description, names->longDescription, sizeof(description) - 1);
         smdhRegion = smdh->region;
         free(smdh);
+    }
+
+    if(name[0] == '\0') {
+        task_system_title_name(title.titleId, name, sizeof(name));
     }
 
     char code[0x10] = "";
@@ -1297,7 +1303,10 @@ static void web_api_tickets(web_request* r) {
 
             char id[17];
             snprintf(id, sizeof(id), "%016llX", (unsigned long long) ids[i]);
-            json_array_append_new(list, json_pack("{s:s,s:s,s:s}", "id", id, "media", where, "kind", web_kind_name(ids[i])));
+            // `name`, the console's own titles': the others' come from the title, when it is installed.
+            char name[128];
+            task_system_title_name(ids[i], name, sizeof(name));
+            json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:s}", "id", id, "media", where, "kind", title_is_system(ids[i]) ? "system" : web_kind_name(ids[i]), "name", name));
         }
     }
 

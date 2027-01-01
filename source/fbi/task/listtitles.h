@@ -11,6 +11,7 @@ typedef struct title_info_s {
     u64 installedSize;
     bool twl;
     bool hasMeta;
+    bool named;     // The list item has a name: the banner's, or a system title's (systemtitles.h).
     meta_info meta;
 
     // Details are filled in after the title is listed (listtitles.c).

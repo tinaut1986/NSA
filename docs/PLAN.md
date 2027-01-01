@@ -178,6 +178,27 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+### Deleting tickets: clearer questions (`fix/ticket-delete-warnings`, 2027-01-01)
+
+Tickets, on the console and from the web page. The question names the ticket (and shows it on the top screen), warns when its
+title is installed, and asks twice for a ticket of the console's own software, as deleting a system title does. "Delete unused
+tickets" says how many titles, and that games bought but not downloaded, or on another SD card, count as unused; with none it
+says so. The second question (tickets and system titles) is red too (`prompt_display_warning_again`), on the web page as well.
+Found on the way: with the HOME theme, pulling that second question down to put it away answered "Delete anyway" (the last
+button was taken for the one that backs out; in v1.1.18 it is so for system titles). Now it cancels. The web page's marked titles cannot be
+deleted together when one is the console's own (it was one plain question; the console refuses it too). Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND), then on the New 3DS XL. Merged into `staging` on 2027-01-02.
+
+The console's own titles have names now (`source/fbi/task/systemtitles.c`, from 3dbrew's title list): "Infrared (ir)" and not only
+the ID, in Tickets, Titles, both delete questions and the web page, in every language ("Friend List" and "Age ratings" stay in
+English in Simplified Chinese: its atlas is full). Most have no banner, and a ticket without its title has no name to read. An
+unknown one keeps its ID and says "System". The prompts' text buffers went from 512 to 1024 bytes for it (Russian). The web page's
+Tickets, Extra data and Mods asked for names before their rows were in the page, and the queue dropped them: fixed.
+
+- [x] On the New 3DS XL (2027-01-02): 137 of its 138 system tickets and its 133 system titles have a name, and they agree with the
+  banners of those that have one. Two banners had no real name ("???", a space): the table's is used there too.
+- [x] On the New 3DS XL (2027-01-02): a system ticket's two questions, with an ID that does not exist. A game's and the unused ones: Azahar only.
+- [x] With the HOME theme, a system ticket's second question pulled down by its handle: nothing is deleted (same console, same made-up ID).
+
 - [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
   (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
   2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:

@@ -1784,7 +1784,7 @@ static void action_install_url_choose_update(ui_view* view, void* data, linked_l
     string_copy(webNames[webCount], _("Cancel"), sizeof(webNames[webCount]));
     webOptions[webCount] = webNames[webCount];
     webChoices[webCount++] = INSTALL_URL_CHOICE_CANCEL;
-    int webChoice = prompt_web_offer(installData, _("Install from URL"), webText, webOptions, webCount, false);
+    int webChoice = prompt_web_offer(installData, _("Install from URL"), webText, webOptions, webCount, -1);
 
     // X saves at once, as the confirmation did (and the tests press).
     u32 choice = UINT32_MAX;

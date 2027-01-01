@@ -178,6 +178,15 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+### Deleting tickets: clearer questions (`fix/ticket-delete-warnings`, 2027-01-01)
+
+Tickets, on the console and from the web page. The question names the ticket (and shows it on the top screen), warns when its
+title is installed, and asks twice for a ticket of the console's own software, as deleting a system title does. "Delete unused
+tickets" says how many titles, and that games bought but not downloaded, or on another SD card, count as unused; with none it
+says so. Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND). Not merged.
+
+- [ ] On a console: the questions for a game's ticket, a system one and the unused ones. Look only, answer No.
+
 - [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
   (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
   2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:

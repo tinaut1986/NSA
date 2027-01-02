@@ -1076,7 +1076,9 @@ static void web_api_titles(web_request* r) {
 
                 char id[17];
                 snprintf(id, sizeof(id), "%016llX", (unsigned long long) ids[i]);
-                json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:i,s:I}", "id", id, "media", web_media_name(media[m]), "kind", web_kind_name(ids[i]),
+                char name[128];
+                task_system_title_name(ids[i], name, sizeof(name));
+                json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:s,s:i,s:I}", "id", id, "name", name, "media", web_media_name(media[m]), "kind", web_kind_name(ids[i]),
                                                       "version", (int) entry.version, "size", (json_int_t) entry.size));
             }
         }
@@ -1158,6 +1160,10 @@ static void web_api_title(web_request* r) {
         utf16_to_utf8((uint8_t*) description, names->longDescription, sizeof(description) - 1);
         smdhRegion = smdh->region;
         free(smdh);
+    }
+
+    if(task_system_title_rename(title.titleId, name, sizeof(name))) {
+        description[0] = '\0';
     }
 
     char code[0x10] = "";
@@ -1297,7 +1303,10 @@ static void web_api_tickets(web_request* r) {
 
             char id[17];
             snprintf(id, sizeof(id), "%016llX", (unsigned long long) ids[i]);
-            json_array_append_new(list, json_pack("{s:s,s:s,s:s}", "id", id, "media", where, "kind", web_kind_name(ids[i])));
+            // `name`, the console's own titles': the others' come from the title, when it is installed.
+            char name[128];
+            task_system_title_name(ids[i], name, sizeof(name));
+            json_array_append_new(list, json_pack("{s:s,s:s,s:s,s:s}", "id", id, "media", where, "kind", title_is_system(ids[i]) ? "system" : web_kind_name(ids[i]), "name", name));
         }
     }
 
@@ -3218,8 +3227,8 @@ static void web_api_prompt(web_request* r) {
         json_array_append_new(options, json_string(info.options[i]));
     }
 
-    web_send_json(r, 200, json_pack("{s:b,s:{s:I,s:s,s:s,s:o,s:b},s:o}", "ok", 1, "prompt", "id", (json_int_t) info.id, "title", info.title, "text", info.text,
-                                    "options", options, "danger", info.danger, "deleted", web_deleted_json()));
+    web_send_json(r, 200, json_pack("{s:b,s:{s:I,s:s,s:s,s:o,s:b,s:i},s:o}", "ok", 1, "prompt", "id", (json_int_t) info.id, "title", info.title, "text", info.text,
+                                    "options", options, "danger", info.danger >= 0, "dangerOption", info.danger, "deleted", web_deleted_json()));
 }
 
 // Answers the question the console shows: the same as pressing that button there.

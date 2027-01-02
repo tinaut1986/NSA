@@ -670,7 +670,9 @@ static void mods_update(ui_view* view, void* data, linked_list* items, list_item
 
     mods_summary_update(listData, items);
 
-    if(!listData->populateData.finished && ready != listData->sortedReady) {
+    // Not once the user has moved to one: the selection follows its item, so each one sorted in above it would push the
+    // focus a place on, as if a direction were held. The order is put right in one go at the end.
+    if(!listData->populateData.finished && ready != listData->sortedReady && !list_selection_chosen(view)) {
         linked_list_sort(items, listData, mods_compare);
         listData->sortedReady = ready;
     } else if(listData->populateData.finished && !listData->sorted) {

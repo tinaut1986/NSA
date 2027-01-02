@@ -149,6 +149,10 @@ static void task_wide(task_cell* cell) {
 }
 
 const char* task_kind_name(u64 titleId) {
+    if(title_is_system(titleId)) {
+        return _("System");   // The DSi's too.
+    }
+
     switch(title_kind_of(titleId)) {
         case TITLE_KIND_GAME: return _("Game");
         case TITLE_KIND_UPDATE: return _("Update");
@@ -552,8 +556,11 @@ void task_draw_ticket_info(ui_view* view, void* data, float x1, float y1, float 
 
     char id[32];
     snprintf(id, sizeof(id), "%016llX", info->titleId);
-    if(info->hasMeta) {
+    char name[128];
+    if(info->hasMeta && !string_is_empty(info->meta.shortDescription)) {
         task_draw_meta_card(&info->meta, x, y1 + 10, w);
+    } else if(task_system_title_name(info->titleId, name, sizeof(name))) {
+        task_draw_card(x, y1 + 10, w, 0, ICON_TICKET, name, task_kind_name(info->titleId), info->inUse ? NULL : _("No installed title"));
     } else {
         task_draw_card(x, y1 + 10, w, 0, ICON_TICKET, info->inUse ? task_kind_name(info->titleId) : _("Ticket"), id, info->inUse ? NULL : _("No installed title"));
     }
@@ -646,7 +653,9 @@ void task_draw_title_info(ui_view* view, void* data, float x1, float y1, float x
     } else {
         char id[32];
         snprintf(id, sizeof(id), "%016llX", info->titleId);
-        task_draw_card(x, y, w, 0, ICON_APPS, info->productCode, id, NULL);
+        char name[128];
+        bool named = task_system_title_name(info->titleId, name, sizeof(name));
+        task_draw_card(x, y, w, 0, ICON_APPS, named ? name : info->productCode, id, NULL);
         snprintf(region, sizeof(region), "%s", _("Unknown"));
     }
 

@@ -212,10 +212,14 @@ static void tickets_draw_row(void* data, list_item* item, float x, float y, floa
     widget_text_fit(item->name, tx, y + 4, WIDGET_TEXT_SCALE, ink, right - tagW - 6 - tx);
 
     char line[64];
-    if(info->hasMeta) {
-        snprintf(line, sizeof(line), "%s   %016llX", tickets_kind_name(info->titleId), info->titleId);
+    // What the console's own software is, always: not to delete it by mistake.
+    const char* kind = title_is_system(info->titleId) ? _("System") : tickets_kind_name(info->titleId);
+    if(info->named) {
+        snprintf(line, sizeof(line), "%s   %016llX", kind, info->titleId);
+    } else if(!info->inUse && title_is_system(info->titleId)) {
+        snprintf(line, sizeof(line), "%s   %s", kind, _("No installed title"));
     } else {
-        snprintf(line, sizeof(line), "%s", info->inUse ? tickets_kind_name(info->titleId) : _("No installed title"));
+        snprintf(line, sizeof(line), "%s", info->inUse ? kind : _("No installed title"));
     }
 
     widget_text_fit(line, tx, y + height - 4 - widget_text_height(WIDGET_SMALL_SCALE), WIDGET_SMALL_SCALE, muted, right - tx);
@@ -429,11 +433,11 @@ static int tickets_compare(void* data, const void* p1, const void* p2) {
 
     int dir = listData->sortReverse ? -1 : 1;
     if(listData->sort == SORT_NAME) {
-        if(ticket1->hasMeta != ticket2->hasMeta) {
-            return ticket1->hasMeta ? -1 : 1;
+        if(ticket1->named != ticket2->named) {
+            return ticket1->named ? -1 : 1;
         }
 
-        if(ticket1->hasMeta) {
+        if(ticket1->named) {
             int byName = strncasecmp(item1->name, item2->name, sizeof(item1->name));
             if(byName != 0) {
                 return dir * byName;
@@ -516,7 +520,9 @@ static void tickets_update(ui_view* view, void* data, linked_list* items, list_i
 
     // Sorted as tickets load: ready ones in order at the top, the rest after;
     // the selected ticket keeps its place on screen meanwhile.
-    if(!listData->populateData.finished && ready != listData->sortedReady) {
+    // Not once the user has moved to one: the selection follows its item, so each one sorted in above it would push the
+    // focus a place on, as if a direction were held. The order is put right in one go at the end.
+    if(!listData->populateData.finished && ready != listData->sortedReady && !list_selection_chosen(view)) {
         linked_list_sort(items, listData, tickets_compare);
         listData->sortedReady = ready;
     } else if(listData->populateData.finished && !listData->sorted) {

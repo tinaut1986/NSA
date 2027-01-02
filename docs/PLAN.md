@@ -50,6 +50,7 @@ start. Merged topic branches are kept on the remote and can be deleted.
 | `release` | The working line. Holds everything below, but "Advanced". |
 | `advanced` | **The risky tools**: Dump NAND as its own screen (space, progress, SHA-256 and a `.sha256`), Pending titles and System save data on the Titles pattern, Advanced's red look. Cut from `release` on 2026-10-31; the owner wants what is about the console's own data merged there first. Keep `release` merged into it (`git merge release`). |
 | `master` | Stable. Moves only by merging `release`. |
+| tag `v1.1.19` | **Stable** (straight away on the owner's word, 2027-01-02), published 2027-01-02 (notes: `docs/release-notes/v1.1.19.md`): clearer questions before deleting tickets and system titles, the HOME theme's pull-down that deleted, names for the system titles, and the focus that moved by itself while a list loaded. Tried on the New 3DS XL. |
 | tag `v1.1.18` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.18.md`): faster installs and the CRC that had slowed the Old 3DS down (#72), and the question before replacing another app with the same title ID (#78). Tried on both consoles. |
 | tag `v1.1.17` | **Stable** (straight away on the owner's word, 2026-12-31), published 2026-12-31 (notes: `docs/release-notes/v1.1.17.md`): the faster interface (#83), Universal-DB's new categories, the Store's pictures in 3D and the info button's sound, and the network that does not answer (#75). Tried on both consoles; the owner saw the pictures in 3D on the New 3DS XL. |
 | tag `v1.1.14` | **Beta**, published 2026-12-30 on the owner's word (notes: `docs/release-notes/v1.1.14.md`): `fix/ftp-dolphin-like-ftpd` and `feat/ftp-diagnostic-log` (#36, so that its reporter can send the log), `feat/dsiware-export`, `fix/dsiware-path`, `fix/web-card-titles` (#79) and `feat/animated-battery`. To make it stable: merge `release` into `master`, run the workflow again on the tag, merge `master` back into `staging`. |
@@ -178,6 +179,27 @@ What `release` holds, in the order it was built:
 
 ## Pending tests on the console (2026-10-31)
 
+### Deleting tickets: clearer questions (`fix/ticket-delete-warnings`, 2027-01-01)
+
+Tickets, on the console and from the web page. The question names the ticket (and shows it on the top screen), warns when its
+title is installed, and asks twice for a ticket of the console's own software, as deleting a system title does. "Delete unused
+tickets" says how many titles, and that games bought but not downloaded, or on another SD card, count as unused; with none it
+says so. The second question (tickets and system titles) is red too (`prompt_display_warning_again`), on the web page as well.
+Found on the way: with the HOME theme, pulling that second question down to put it away answered "Delete anyway" (the last
+button was taken for the one that backs out; in v1.1.18 it is so for system titles). Now it cancels. The web page's marked titles cannot be
+deleted together when one is the console's own (it was one plain question; the console refuses it too). Tried in Azahar only (es, ru, en; real deletes in a copy of its NAND), then on the New 3DS XL. Merged into `staging` on 2027-01-02.
+
+The console's own titles have names now (`source/fbi/task/systemtitles.c`, from 3dbrew's title list): "Infrared (ir)" and not only
+the ID, in Tickets, Titles, both delete questions and the web page, in every language ("Friend List" and "Age ratings" stay in
+English in Simplified Chinese: its atlas is full). Most have no banner, and a ticket without its title has no name to read. An
+unknown one keeps its ID and says "System". The prompts' text buffers went from 512 to 1024 bytes for it (Russian). The web page's
+Tickets, Extra data and Mods asked for names before their rows were in the page, and the queue dropped them: fixed.
+
+- [x] On the New 3DS XL (2027-01-02): 137 of its 138 system tickets and its 133 system titles have a name, and they agree with the
+  banners of those that have one. Two banners had no real name ("???", a space): the table's is used there too.
+- [x] On the New 3DS XL (2027-01-02): a system ticket's two questions, with an ID that does not exist. A game's and the unused ones: Azahar only.
+- [x] With the HOME theme, a system ticket's second question pulled down by its handle: nothing is deleted (same console, same made-up ID).
+
 - [ ] Menus and lists smoother (2026-12-31, `perf/ui-lists`, #83). Measured with the new DEBUG `SITE PROF <ms>`
   (`source/core/uiprof.h`: microseconds and calls a frame of each part) while holding a direction, frames a second on the
   2DS: main menu 29, Files 23, Titles 20 (the New 3DS XL: 56, 60 and 35). What it was, biggest first:
@@ -242,6 +264,12 @@ What `release` holds, in the order it was built:
   changed, and it did not happen on the 2DS (Down tapped while the Store loads, a dozen times; a new reading every 4 ms). Since then
   `input_scan` takes a reading older than 150 ms as nothing held, and a DEBUG build writes any direction held for 2.5 s to
   `sdmc:/nsa/input-log.txt`, with the raw buttons and Circle Pad: look there if it happens again.
+  Again on 2027-01-02, in Tickets while it loaded (up held, released, then the focus went on to the right for some seconds), with
+  nothing in the log: not the buttons. Each title found was sorted into its place and the selection followed its item, so every one
+  that went in above it pushed the focus a place on. Reproduced on the New 3DS XL; now Tickets, Titles, Extra data and Mods do not sort
+  while loading once the user has moved, only once at the end (the focus may change place then, with its item). Same
+  steps after: still for the whole load in Tickets (227) and Titles (162). Extra data and Mods: same change, not tried. The Store sorts once per
+  fill, not as its icons load, so its case of 2026-12-31 is not explained by this.
 - [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
   game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
   under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that

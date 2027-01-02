@@ -6,6 +6,7 @@
 
 #include "uitask.h"
 #include "listtickets.h"
+#include "systemtitles.h"
 #include "../resources.h"
 #include "../../core/core.h"
 
@@ -132,6 +133,13 @@ static void task_populate_tickets_thread(void* arg) {
             task_ticket_lookup(info);
             if(info->hasMeta && !string_is_empty(info->meta.shortDescription)) {
                 string_copy(item->name, info->meta.shortDescription, LIST_ITEM_NAME_MAX);
+                info->named = true;
+            } else {
+                char name[128];
+                if(task_system_title_name(info->titleId, name, sizeof(name))) {
+                    string_copy(item->name, name, LIST_ITEM_NAME_MAX);
+                    info->named = true;
+                }
             }
 
             info->readyTime = osGetTime();

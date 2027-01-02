@@ -16,6 +16,7 @@ typedef struct ticket_info_s {
     bool looked;
     FS_MediaType mediaType;
     bool hasMeta;
+    bool named;       // The list item has a name, the banner's or the console's own title's (systemtitles.h), not the ID.
     meta_info meta;
 
     // The list screen shows a ticket's row at once and fills in its title

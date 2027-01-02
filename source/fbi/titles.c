@@ -1429,7 +1429,9 @@ static void titles_update(ui_view* view, void* data, linked_list* items, list_it
 
     // Sorted as titles load: loaded ones in order at the top, the rest
     // after; the selected title keeps its place on screen meanwhile.
-    if(!listData->populateData.finished && loaded != listData->sortedLoaded) {
+    // Not once the user has moved to one: the selection follows its item, so each one sorted in above it would push the
+    // focus a place on, as if a direction were held. The order is put right in one go at the end.
+    if(!listData->populateData.finished && loaded != listData->sortedLoaded && !list_selection_chosen(view)) {
         linked_list_sort(items, listData, titles_compare);
         listData->sortedLoaded = loaded;
     } else if(listData->populateData.finished && !listData->sorted) {

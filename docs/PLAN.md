@@ -263,6 +263,12 @@ Tickets, Extra data and Mods asked for names before their rows were in the page,
   changed, and it did not happen on the 2DS (Down tapped while the Store loads, a dozen times; a new reading every 4 ms). Since then
   `input_scan` takes a reading older than 150 ms as nothing held, and a DEBUG build writes any direction held for 2.5 s to
   `sdmc:/nsa/input-log.txt`, with the raw buttons and Circle Pad: look there if it happens again.
+  Again on 2027-01-02, in Tickets while it loaded (up held, released, then the focus went on to the right for some seconds), with
+  nothing in the log: not the buttons. Each title found was sorted into its place and the selection followed its item, so every one
+  that went in above it pushed the focus a place on. Reproduced on the New 3DS XL; now Tickets, Titles, Extra data and Mods do not sort
+  while loading once the user has moved, only once at the end (the focus may change place then, with its item). Same
+  steps after: still for the whole load in Tickets (227) and Titles (162). Extra data and Mods: same change, not tried. The Store sorts once per
+  fill, not as its icons load, so its case of 2026-12-31 is not explained by this.
 - [ ] Store: Universal-DB's new categories (2026-12-31, `feat/store-categories`). It dropped "app" and "firm" and added
   game-port, tool, creative, chat, ai and fun (Universal-Team/db#758): the filter's *Apps* was empty and 150 of 502 fell
   under *Other*. The filter has them all now (13, in two lines of icons), an app shows with any of its categories (games that

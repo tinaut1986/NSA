@@ -1,4 +1,5 @@
 #include <malloc.h>
+#include <stdio.h>
 
 #include <3ds.h>
 
@@ -71,7 +72,7 @@ static void action_delete_title_onresponse(ui_view* view, void* data, u32 respon
 
 // The second question about a system title: A cancels, so that two presses of A can't delete it.
 static void action_delete_title_system_answer(ui_view* view, void* data, u32 response) {
-    if(response != 1) {
+    if(response != PROMPT_YES) {
         free(data);
         return;
     }
@@ -89,12 +90,8 @@ static void action_delete_title_onresponse(ui_view* view, void* data, u32 respon
     delete_title_data* deleteData = (delete_title_data*) data;
     u64 titleId = ((title_info*) deleteData->selected->data)->titleId;
     if(title_is_system(titleId) && !deleteData->systemConfirmed) {
-        static const char* options[2];
-        static u32 buttons[] = {KEY_A, KEY_X};
-        options[0] = _("Cancel");
-        options[1] = _("Delete anyway");
-        prompt_display_multi_choice("Confirmation", _("Delete it anyway? It can't be undone, and the console may not start without it."),
-                                    COLOR_TEXT, options, buttons, 2, data, action_delete_title_draw_top, action_delete_title_system_answer);
+        prompt_display_warning_again("Confirmation", _("Delete it anyway? It can't be undone, and the console may not start without it."),
+                                     "Delete anyway", data, action_delete_title_draw_top, action_delete_title_system_answer);
         return;
     }
 
@@ -122,6 +119,19 @@ static void action_delete_title_internal(linked_list* items, list_item* selected
     if(title_is_system(((title_info*) selected->data)->titleId)) {
         message = ticket ? _("This is part of the console's own software, not a game or app you installed. Deleting it can stop the console from starting, or break one of its features. Delete it only if you know exactly what it is.\n\nDelete the selected title and ticket?")
                          : _("This is part of the console's own software, not a game or app you installed. Deleting it can stop the console from starting, or break one of its features. Delete it only if you know exactly what it is.\n\nDelete the selected title?");
+    }
+
+    // Which one: on the console the top screen shows it, but the web page only has the question.
+    char named[1024];
+    title_info* info = (title_info*) selected->data;
+    if(title_is_system(info->titleId)) {
+        if(info->named) {
+            snprintf(named, sizeof(named), "%s, %016llX\n\n%s", selected->name, info->titleId, message);
+        } else {
+            snprintf(named, sizeof(named), "%016llX\n\n%s", info->titleId, message);
+        }
+
+        message = named;
     }
 
     prompt_display_warning("Confirmation", message, COLOR_TEXT, data, action_delete_title_draw_top, action_delete_title_onresponse);

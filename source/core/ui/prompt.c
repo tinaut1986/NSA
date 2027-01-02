@@ -18,7 +18,7 @@
 
 typedef struct {
     const char* text;
-    char sourceText[512];   // Before translation: the tests read it, and it is drawn when there is no translation.
+    char sourceText[1024];  // Before translation: the tests read it, and it is drawn when there is no translation.
     u32 color;
     u32 icon;          // The header's icon and its colour, by kind of dialog.
     u32 iconColor;
@@ -33,7 +33,9 @@ typedef struct {
     widget_press press;   // Touched button, answered on release over it.
     u64 opened;           // For the card's entrance.
     float width;          // Set by the layout: the card, or the whole screen for a sheet.
-    bool danger;          // A warning: the card, icon and first button in a soft red.
+    bool danger;          // A warning: the card, the icon and the button that goes ahead in a soft red.
+    u32 dangerOption;     // That button: the first one, or the second when the first cancels.
+    bool again;           // prompt_display_warning_again: its first button backs out and the second goes ahead.
 
     // A message taller than the room above the buttons scrolls: D-Pad / Circle Pad up and down, a finger dragging
     // it, or its scrollbar.
@@ -91,7 +93,7 @@ bool prompt_web_answer(u32 id, u32 option) {
 }
 
 // Called by the question on top every frame: keeps its copy fresh and takes an answer from the web page, -1 with none.
-int prompt_web_offer(const void* owner, const char* title, const char* text, const char* const* options, u32 numOptions, bool danger) {
+int prompt_web_offer(const void* owner, const char* title, const char* text, const char* const* options, u32 numOptions, int danger) {
     int answer = -1;
     LightLock_Lock(&prompt_web_lock);
     if(prompt_web_owner != owner || prompt_web_seen == 0) {
@@ -129,6 +131,7 @@ void prompt_web_forget(const void* owner) {
 
 // Set by prompt_display_warning for the prompt it is about to create.
 static bool prompt_next_danger = false;
+static u32 prompt_next_danger_option = 0;
 
 #define PROMPT_WIDTH 288
 #define PROMPT_PAD 12
@@ -186,12 +189,22 @@ static void prompt_clamp_scroll(prompt_data* promptData, float textH, float visi
 
 #define PROMPT_SCROLL_STEP 3
 
+// The answer that backs out (No, Cancel): the last one, but the first in a second warning.
+static u32 prompt_back_option(prompt_data* promptData) {
+    return promptData->again ? 0 : promptData->numOptions - 1;
+}
+
 static void prompt_notify_response(ui_view* view, prompt_data* promptData, u32 response) {
     prompt_web_forget(promptData);
     ui_pop();
 
-    // The last of two or more answers backs out (No, Cancel); any other goes ahead.
-    if(promptData->numOptions < 2 || response != promptData->numOptions - 1) {
+    // The one of two or more answers that backs out is not confirmed; any other goes ahead.
+    bool back = promptData->numOptions >= 2 && response == prompt_back_option(promptData);
+    if(promptData->again) {
+        response = back ? PROMPT_NO : PROMPT_YES;
+    }
+
+    if(!back) {
         sheet_confirmed();
     }
 
@@ -213,7 +226,7 @@ static void prompt_update(ui_view* view, void* data, float bx1, float by1, float
         promptData->pulled += 8 + promptData->pulled * 0.25f;
         ui_wake();
         if(promptData->pulled > leaveH + WIDGET_HINT_BAR_HEIGHT) {
-            prompt_notify_response(view, promptData, promptData->numOptions - 1);
+            prompt_notify_response(view, promptData, prompt_back_option(promptData));
         }
 
         return;
@@ -225,7 +238,7 @@ static void prompt_update(ui_view* view, void* data, float bx1, float by1, float
         webOptions[i] = promptData->options[i];
     }
 
-    int webAnswer = prompt_web_offer(promptData, promptData->title, promptData->text, webOptions, webCount, promptData->danger);
+    int webAnswer = prompt_web_offer(promptData, promptData->title, promptData->text, webOptions, webCount, promptData->danger ? (int) promptData->dangerOption : -1);
     if(webAnswer >= 0 && (u32) webAnswer < promptData->numOptions) {
         prompt_notify_response(view, promptData, (u32) webAnswer);
         return;
@@ -459,14 +472,16 @@ static void prompt_draw_bottom(ui_view* view, void* data, float x1, float y1, fl
         prompt_button_to_string(button, sizeof(button), promptData->optionButtons[i]);
         snprintf(label, sizeof(label), "%s  %s", button, promptData->options[i]);
 
-        // The first option (Yes, OK) is the one that goes ahead.
-        if(promptData->danger && i == 0) {
+        // The first option (Yes, OK) is the one that goes ahead; in a warning, the red one.
+        bool red = promptData->danger && i == promptData->dangerOption;
+        bool primary = !promptData->danger && i == 0;
+        if(red) {
             widget_button_centered_danger(x, y, w, PROMPT_BUTTON_HEIGHT, label, true);
         } else {
-            widget_button_centered(x, y, w, PROMPT_BUTTON_HEIGHT, label, i == 0);
+            widget_button_centered(x, y, w, PROMPT_BUTTON_HEIGHT, label, primary);
         }
 
-        widget_press_draw(&promptData->press, (int) i, x, y, w, PROMPT_BUTTON_HEIGHT, t->def->radiusSmall, i == 0 ? (promptData->danger ? (t->night ? t->palette->background : t->onAccent) : t->onAccent) : t->palette->text, false);
+        widget_press_draw(&promptData->press, (int) i, x, y, w, PROMPT_BUTTON_HEIGHT, t->def->radiusSmall, red ? (t->night ? t->palette->background : t->onAccent) : primary ? t->onAccent : t->palette->text, false);
     }
 
     screen_set_offset(0, 0);
@@ -523,7 +538,9 @@ ui_view* prompt_display_multi_choice(const char* name, const char* text, u32 col
     promptData->onResponse = onResponse;
 
     promptData->danger = prompt_next_danger;
+    promptData->dangerOption = prompt_next_danger_option;
     prompt_next_danger = false;
+    prompt_next_danger_option = 0;
     if(promptData->danger) {
         promptData->icon = ICON_ALERT_TRIANGLE;
         promptData->iconColor = t->palette->danger;
@@ -578,5 +595,21 @@ ui_view* prompt_display_warning(const char* name, const char* text, u32 color, v
     prompt_next_danger = true;
     ui_view* view = prompt_display_yes_no(name, text, color, data, drawTop, onResponse);
     prompt_next_danger = false;
+    return view;
+}
+
+ui_view* prompt_display_warning_again(const char* name, const char* text, const char* goAhead, void* data, void (*drawTop)(ui_view* view, void* data, float x1, float y1, float x2, float y2),
+                                      void (*onResponse)(ui_view* view, void* data, u32 response)) {
+    const char* options[2] = {"Cancel", goAhead};
+    u32 optionButtons[2] = {KEY_A, KEY_X};
+    prompt_next_danger = true;
+    prompt_next_danger_option = 1;
+    ui_view* view = prompt_display_multi_choice(name, text, COLOR_TEXT, options, optionButtons, 2, data, drawTop, onResponse);
+    prompt_next_danger = false;
+    prompt_next_danger_option = 0;
+    if(view != NULL) {
+        ((prompt_data*) view->data)->again = true;
+    }
+
     return view;
 }
